@@ -1,0 +1,151 @@
+# FFmpeg Node Editor
+
+A node-based media editor for FFmpeg, built on **.NET 8** with an **Avalonia** window. You build a graph of
+nodes (inputs, cuts, filters, audio, subtitles, encoders, outputs, analysis), the program checks it as you work,
+shows you the exact FFmpeg command it stands for, previews any node, and runs it.
+
+## Start it
+
+You need the **.NET 8 SDK**, and **FFmpeg** (ffmpeg, ffprobe, ffplay).
+
+| System | Command |
+|---|---|
+| Windows | double-click `run.bat` (build a copy to keep with `build.bat`) |
+| Linux / macOS | `./run.sh` |
+
+The first start restores the Avalonia packages. If you have them in a folder, put it next to `run.bat` and name it
+`packages-offline`; the scripts use it automatically.
+
+FFmpeg is found in this order: the path you pick in **Settings**, the `FFMPEG_PATH` variable, next to the program
+(`ffmpeg.exe`, or `ffmpeg\bin`, or `tools`), then `PATH`. ffprobe and ffplay are taken from the same folder.
+Without FFmpeg the editor still opens and builds graphs and shows commands (Export mode); it just cannot inspect,
+preview or run.
+
+## What is in the window
+
+**Canvas** — pan (middle-drag or Alt-drag), zoom to the cursor with the wheel, box select (drag on empty canvas),
+multi-select, duplicate (Ctrl+D), copy / cut / paste (Ctrl+C/X/V), delete, undo / redo (Ctrl+Z / Ctrl+Y).
+Drag from a socket to connect; the socket under the cursor lights up green (will connect) or dims (will not) and
+a sentence says why. Drop a line on empty canvas to get a list of nodes that can take it, already wired.
+A connection that only needs a bridge node (frames → clip) gets it added for you.
+
+**Organising** — double-click a line to add a *reroute point* (drag it, double-click to remove); *frames* group nodes
+under a title and colour (Ctrl+G, drag by the title, resize by the corner); alignment guides while dragging; optional
+grid snapping; Arrange ▾ aligns and distributes the selection; **Fit** (F / Home); minimap with click-to-jump.
+Select nodes and *Save as reusable group* to keep them in **My groups** in the palette (stored in
+`%APPDATA%\FfmpegNodeEditor\groups`); three ready-made groups ship with it (logo watermark, fade in/out, title text).
+
+**Adding nodes** — the palette (categorised, searchable, click or drag onto the canvas), or press **Space** / double-click
+empty canvas for a quick-add popup. Right-click a node, line, frame or empty canvas for its menu.
+
+**Catalog (69 node types, 12 categories)** — Input & Source · Stream Management · Sequential Editing · Video Processing ·
+Audio Processing · Subtitle Processing · Filtering & Compositing · Encoding & Decoding · Container & Muxing · Streaming ·
+Analysis & Inspection · Advanced. Highlights: trim by time or frame, concatenate with automatic format matching, change speed, transitions (crossfades),
+scale / crop / fit to frame / rotate / flip / frame rate / deinterlace, colour adjust / hue / black & white, blur / sharpen /
+denoise, overlay, blend, mask, text, subtitle burn-in / extract / convert / retime, audio mix / join / volume / fade /
+delay / loudness normalise / frequency filter / channel layout, *clips* that carry picture and sound together, export to
+video, audio, GIF, still image and HLS, streaming out to a network address, analysis nodes (volume, loudness, silence,
+black borders, black frames, scene changes), and custom video / audio filter nodes for anything not covered.
+
+**Preview** — select a node and press **Preview** (Ctrl+P): the program renders what that node produces and plays it in
+the Preview tab. Play / pause (Space), frame step (`,` and `.`), seek bar, loop, mute and volume, quality
+(Full / Half / Quarter / Proxy / Cached), a time range to preview, full-screen window (double-click the picture, F11),
+and **before / after compare** (split with a draggable divider, or side by side). Renders are cached on disk, so
+previewing an unchanged node again is instant.
+
+**Help** — every node, setting, option and socket type has a quick, a detailed and a technical explanation
+(hover, or *Learn more* in the inspector). Errors say what is wrong and how to fix it. The **Ask** tab answers
+*Why this codec?*, *Why is this connection incompatible?*, *What is the difference between these two options?* and
+*What happens if I change this setting?* — the last one by actually compiling the graph both ways and showing the
+difference between the two commands; the codec answer also reports what your installed FFmpeg says about the encoder.
+
+**Running** — **Show command** displays the command(s); **Run** executes them. Each output node is one FFmpeg job.
+Independent outputs run side by side (the number is in Settings; GPU encoders are limited separately), a failing output
+does not stop the others, **Cancel** stops everything, analysis results appear in the Run log, and streaming outputs run
+until you press Cancel. Progress is shown per job.
+
+**Two modes, one graph** — *Local* inspects real files and your FFmpeg. *Export* produces commands for another machine
+and checks nothing locally. Switching never changes the graph.
+
+**Files** — Ctrl+N / O / S (Shift+S for Save as). Workflows are JSON (schema-versioned; unknown nodes and settings are
+kept, never dropped). You are asked before unsaved changes are thrown away.
+
+## Keyboard
+
+| Key | Does |
+|---|---|
+| Space | on the canvas: quick-add popup; when a preview is loaded and focus is not in a box: play / pause |
+| Ctrl+P | preview the selected node |
+| `,` / `.` | previous / next frame |
+| F, Home | fit everything in view |
+| Ctrl+G | frame around the selection |
+| Ctrl+D / C / X / V | duplicate, copy, cut, paste |
+| Ctrl+A, Delete | select all, delete |
+| Ctrl+Z, Ctrl+Y | undo, redo |
+| Ctrl+N / O / S | new, open, save |
+| F11, Esc | preview window full screen, close |
+
+## Command line
+
+```
+dotnet build
+CLI="dotnet src/NodeEditor.Cli/bin/Debug/net8.0/NodeEditor.Cli.dll"
+$CLI probe clip.mp4                     # what is inside a file
+$CLI sample wf.json a.mp4 b.mp4         # trim each input to 2 s, join, export
+$CLI validate wf.json                   # explain any problems
+$CLI compile wf.json --shell powershell # show the FFmpeg command
+$CLI run wf.json                        # execute it (independent outputs in parallel)
+$CLI doc libx265                        # built-in help; also: doc crf, doc node/clip.trim
+$CLI catalog                            # all node types
+$CLI caps                               # what your FFmpeg supports
+```
+Add `--mode export` to validate / compile / run to see Export-mode behaviour without editing the file.
+
+## Tests
+
+```
+test.bat                                              # Windows: engine tests, then window tests
+dotnet run --project tests/NodeEditor.Tests            # engine + view models + real FFmpeg runs (no NuGet needed)
+dotnet run --project tests/NodeEditor.Tests -- Trim    # filter by name
+dotnet run --project tests/NodeEditor.App.Tests -- ./screenshots   # drives the real window headlessly, saves screenshots
+```
+Tests that need FFmpeg skip themselves if it is not installed. The engine tests use a small in-repo xunit-compatible
+harness (`tests/NodeEditor.Tests/Harness`) because they were written where NuGet was unreachable; they use the normal
+`[Fact]` / `Assert.*` API and can move to real xunit by swapping the harness for the packages.
+
+## What has and has not been verified
+
+Verified by automated tests against a real FFmpeg 6.1: compile output and the files it produces (durations, streams,
+pixel colours at given times, loudness, subtitles, chapters, metadata), every node's documentation, validation,
+undo / redo, the whole canvas and window behaviour with simulated mouse and keyboard, preview rendering / frame
+stepping / split compare, parallel jobs, cancellation, failure isolation, settings persistence.
+
+**Not verified** (there was no display, sound card or GPU where this was built):
+- how it looks and feels on a real screen (headless screenshots were checked, a real monitor was not);
+- sound: ffplay is started and stopped correctly, but nothing was heard. The picture clock is delayed by an estimated
+  `AudioLatencySeconds = 0.15` so sound and picture line up; the right value depends on the sound device;
+- real drag-and-drop from the palette (the drop handler is tested, the operating system's drag session is not);
+- hardware encoding: NVENC is the only hardware encoder offered in the Encode Video node (other encoders can be used through the extra-arguments box or a custom node); its commands are generated and the GPU limit is tested with stand-ins only, never on a GPU;
+- Windows itself: the code is cross-platform and the paths and command styles are tested, but it was built on Linux.
+
+Known limits: final exports are always rendered (only previews are cached); an export node's trim still decodes from
+the start of the file (correct, just slower than input-side seeking); one window / one document at a time.
+
+## Layout
+```
+src/NodeEditor.Media         media model, ffprobe, capability detection             (no dependencies)
+src/NodeEditor.Core          sockets, graph, editor, node catalog, validation, docs (-> Media)
+src/NodeEditor.Ffmpeg        compiler, command formatting, job runner, scheduler   (-> Core, Media)
+src/NodeEditor.Presentation  view models and playback, no UI toolkit               (-> Core, Media, Ffmpeg)
+src/NodeEditor.App           the Avalonia window (not in the .sln: it needs NuGet)
+src/NodeEditor.Cli           command-line host
+tests/NodeEditor.Tests       engine / view-model tests
+tests/NodeEditor.App.Tests   headless window tests
+docs/ARCHITECTURE.md         decisions and how the pieces fit
+```
+
+## Adding a node
+1. Define it in `Core/Library/StandardNodes.cs` or `ExtendedNodes.cs`: ports, settings, validation, and its help text
+   (`NodeHelp`, `Help`, `ChoiceH` sit right next to the definition).
+2. Add its compiler in `Ffmpeg/StandardCompilers.cs` or `ExtendedCompilers.cs`.
+3. Run the tests: the documentation-coverage test fails until every node, port, setting, choice and socket it introduces is explained.

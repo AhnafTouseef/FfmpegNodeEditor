@@ -1,0 +1,18 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:app="using:NodeEditor.App"
+        x:Class="NodeEditor.App.PreviewWindow"
+        Title="Preview" Width="1100" Height="680" Background="Black" WindowStartupLocation="CenterOwner">
+  <Grid RowDefinitions="*,Auto">
+    <app:VideoView Name="Video" Grid.Row="0" />
+    <Border Grid.Row="1" Background="#CC111111" Padding="10,6">
+      <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto">
+        <Button Grid.Column="0" Content="◀ Frame" Command="{Binding StepBackCommand}" Margin="0,0,6,0" />
+        <Button Grid.Column="1" Content="{Binding PlayLabel}" Command="{Binding PlayPauseCommand}" MinWidth="70" Margin="0,0,6,0" />
+        <Button Grid.Column="2" Content="Frame ▶" Command="{Binding StepForwardCommand}" Margin="0,0,10,0" />
+        <Slider Grid.Column="3" Name="Seek" Minimum="0" Maximum="1" VerticalAlignment="Center" />
+        <TextBlock Grid.Column="4" Text="{Binding PositionText}" VerticalAlignment="Center" Margin="10,0,0,0" Foreground="White" />
+      </Grid>
+    </Border>
+  </Grid>
+</Window>

@@ -1,0 +1,454 @@
+using System.Collections.ObjectModel;
+using NodeEditor.Core.Graph;
+using NodeEditor.Core.Nodes;
+using NodeEditor.Core.Sockets;
+using NodeEditor.Core.Validation;
+using NodeEditor.Media.Capabilities;
+
+namespace NodeEditor.Presentation;
+
+/// <summary>
+/// Everything the node canvas shows and does, with no UI toolkit involved: nodes and connections with
+/// positions, selection, moving, dragging new connections with live "can I drop here?" feedback,
+/// undo/redo and live validation. A window only draws this and forwards pointer events.
+/// </summary>
+public sealed partial class CanvasViewModel : ObservableObject
+{
+    private readonly NodeCatalog _catalog;
+    private readonly BackgroundMediaInfo _media;
+    private readonly HashSet<Guid> _selected = new();
+    private IDisposable? _moveScope;
+    private ConnectionDraft? _draft;
+    private string _status = "";
+    private FfmpegCapabilities? _capabilities;
+
+    public CanvasViewModel(WorkflowEditor editor, NodeCatalog catalog, HelpService help, BackgroundMediaInfo media)
+    {
+        Editor = editor; _catalog = catalog; Help = help; _media = media;
+        help.Target = () => Workflow.Target;
+        Editor.Changed += Refresh;
+        _media.Updated += () => UiInvoke(Revalidate);
+        Refresh();
+    }
+
+    public WorkflowEditor Editor { get; }
+    public Workflow Workflow => Editor.Workflow;
+    public HelpService Help { get; }
+    public NodeCatalog Catalog => _catalog;
+
+    /// <summary>The shell sets this to marshal to its UI thread (background probing finishes elsewhere).</summary>
+    public Action<Action> UiInvoke { get; set; } = a => a();
+
+    public ObservableCollection<NodeViewModel> Nodes { get; } = new();
+    public ObservableCollection<ConnectionViewModel> Connections { get; } = new();
+    public ObservableCollection<IssueViewModel> Issues { get; } = new();
+    public ValidationReport Report { get; private set; } = new();
+
+    public event Action? SelectionChanged;
+
+    /// <summary>Raised whenever anything the canvas draws has changed. A renderer just redraws.</summary>
+    public event Action? Invalidated;
+    private void Invalidate() => Invalidated?.Invoke();
+
+    public string Status { get => _status; private set => Set(ref _status, value); }
+    /// <summary>The last pair of sockets the user tried to connect and was refused, so "why?" can be answered without asking again.</summary>
+    public (PortViewModel From, PortViewModel To)? LastRefused { get; private set; }
+    public ConnectionDraft? Draft { get => _draft; private set => Set(ref _draft, value); }
+
+    public FfmpegCapabilities? Capabilities
+    {
+        get => _capabilities;
+        set { _capabilities = value; Help.Capabilities = value; Revalidate(); }
+    }
+
+    public int ErrorCount => Report.Errors.Count();
+    public int WarningCount => Report.Warnings.Count();
+
+    // ------------------------------------------------------------------ refresh
+
+    public void Refresh()
+    {
+        var desired = new List<NodeViewModel>();
+        var existing = Nodes.ToDictionary(n => n.Id);
+        foreach (var node in Workflow.Nodes)
+        {
+            if (!existing.TryGetValue(node.Id, out var vm))
+            {
+                vm = new NodeViewModel(node, _catalog.Find(node.TypeId));
+            }
+            vm.Title = string.IsNullOrWhiteSpace(node.Label) ? vm.TypeName : node.Label!;
+            vm.Quick = vm.Definition is null
+                ? $"This workflow uses a node type ('{node.TypeId}') this version doesn't know. It is kept as it is and will be saved unchanged."
+                : Help.Quick(vm.Definition.DocId, vm.Definition.DisplayName);
+            RebuildPortsIfNeeded(vm);
+            desired.Add(vm);
+        }
+        Sync(Nodes, desired);
+
+        _selected.RemoveWhere(id => desired.All(n => n.Id != id));
+        foreach (var n in desired) n.IsSelected = _selected.Contains(n.Id);
+
+        foreach (var n in desired) n.RefreshGeometry();
+        SyncFrames();
+        RefreshConnections(desired);
+
+        RequestProbes();
+        Revalidate();
+        Raise(nameof(CanUndo)); Raise(nameof(CanRedo));
+        Raise(nameof(UndoName)); Raise(nameof(RedoName));
+        SelectionChanged?.Invoke();
+        if (Draft is not null) UpdatePortStates();
+        Invalidate();
+    }
+
+    private void RebuildPortsIfNeeded(NodeViewModel vm)
+    {
+        if (vm.Definition is null) return;
+        var settings = _catalog.Settings(vm.Node);
+        var inputs = vm.Definition.GetInputs(settings);
+        var outputs = vm.Definition.GetOutputs(settings);
+        var signature = string.Join(";", inputs.Select(p => $"i:{p.Id}:{p.Type.Id}:{p.DisplayName}"))
+                      + "|" + string.Join(";", outputs.Select(p => $"o:{p.Id}:{p.Type.Id}:{p.DisplayName}"));
+        if (signature == vm.PortSignature) return;
+
+        string Tip(PortDefinition p, bool isInput)
+        {
+            var quick = Help.Quick(p.ResolveDocId(vm.TypeId, isInput), p.DisplayName);
+            var extra = p.Optional ? " (optional)" : "";
+            return $"{quick}\n{p.Type.DisplayName}{extra}";
+        }
+
+        vm.Inputs = inputs.Select((p, i) => new PortViewModel(vm, p, i, true) { Tooltip = Tip(p, true) }).ToList();
+        vm.Outputs = outputs.Select((p, i) => new PortViewModel(vm, p, i, false) { Tooltip = Tip(p, false) }).ToList();
+        vm.PortSignature = signature;
+    }
+
+    private void RefreshConnections(List<NodeViewModel> nodes)
+    {
+        var byId = nodes.ToDictionary(n => n.Id);
+        var existing = Connections.ToDictionary(c => c.Id);
+        var desired = new List<ConnectionViewModel>();
+
+        foreach (var n in nodes)
+            foreach (var p in n.Inputs.Concat(n.Outputs)) p.IsConnected = false;
+
+        foreach (var c in Workflow.Connections)
+        {
+            if (!existing.TryGetValue(c.Id, out var vm)) vm = new ConnectionViewModel(c);
+            vm.From = byId.GetValueOrDefault(c.FromNode)?.Outputs.FirstOrDefault(p => p.Id == c.FromPort);
+            vm.To = byId.GetValueOrDefault(c.ToNode)?.Inputs.FirstOrDefault(p => p.Id == c.ToPort);
+            vm.IsBroken = vm.From is null || vm.To is null;
+            if (vm.From is not null) vm.From.IsConnected = true;
+            if (vm.To is not null) vm.To.IsConnected = true;
+
+            var a = vm.From ?? vm.To;
+            var b = vm.To ?? vm.From;
+            if (a is not null && b is not null) vm.SetEndpoints(a.X, a.Y, b.X, b.Y);
+            desired.Add(vm);
+        }
+        Sync(Connections, desired);
+    }
+
+    private static void Sync<T>(ObservableCollection<T> target, List<T> desired) where T : class
+    {
+        for (var i = target.Count - 1; i >= 0; i--)
+            if (!desired.Contains(target[i])) target.RemoveAt(i);
+        for (var i = 0; i < desired.Count; i++)
+        {
+            if (i < target.Count && ReferenceEquals(target[i], desired[i])) continue;
+            var at = target.IndexOf(desired[i]);
+            if (at >= 0) target.Move(at, i); else target.Insert(i, desired[i]);
+        }
+    }
+
+    private void RequestProbes()
+    {
+        foreach (var n in Workflow.Nodes.Where(n => n.TypeId == "media.input"))
+        {
+            var path = _catalog.Settings(n).OptionalString("path");
+            if (path is not null && File.Exists(path)) _media.Request(path);
+        }
+    }
+
+    // ------------------------------------------------------------------ validation
+
+    public ValidationEnvironment Environment => new()
+    {
+        Catalog = _catalog,
+        Media = _media,
+        Capabilities = Workflow.Target.Mode == WorkflowMode.Local ? _capabilities : null,
+    };
+
+    public void Revalidate()
+    {
+        Report = WorkflowValidator.Validate(Workflow, Environment);
+
+        foreach (var n in Nodes)
+        {
+            var items = Report.ForNode(n.Id).OrderByDescending(d => d.Severity).ToList();
+            n.Diagnostics = items;
+            n.Severity = items.Count == 0 ? null : items.Max(d => d.Severity);
+        }
+        foreach (var c in Connections)
+        {
+            var items = Report.Items.Where(d => d.ConnectionId == c.Id).ToList();
+            c.Severity = items.Count == 0 ? null : items.Max(d => d.Severity);
+        }
+
+        Issues.Clear();
+        foreach (var d in Report.Items.OrderByDescending(d => d.Severity))
+            Issues.Add(new IssueViewModel
+            {
+                Diagnostic = d,
+                NodeTitle = d.NodeId is { } id ? Nodes.FirstOrDefault(n => n.Id == id)?.Title ?? "" : "",
+            });
+        Raise(nameof(ErrorCount)); Raise(nameof(WarningCount)); Raise(nameof(Report));
+        Invalidate();
+    }
+
+    // ------------------------------------------------------------------ selection
+
+    public IReadOnlyList<NodeViewModel> SelectedNodes => Nodes.Where(n => n.IsSelected).ToList();
+    public IReadOnlyCollection<Guid> SelectedIds => _selected;
+
+    public void Select(NodeViewModel? node, bool additive = false)
+    {
+        if (!additive) _selected.Clear();
+        if (node is not null)
+        {
+            if (additive && !_selected.Add(node.Id)) _selected.Remove(node.Id);
+            else _selected.Add(node.Id);
+        }
+        ApplySelection();
+    }
+
+    public void SelectAll() { _selected.Clear(); foreach (var n in Nodes) _selected.Add(n.Id); ApplySelection(); }
+    public void ClearSelection() { _selected.Clear(); ApplySelection(); }
+
+    /// <summary>Rubber-band selection: every node that overlaps the rectangle.</summary>
+    public void SelectInRect(double x1, double y1, double x2, double y2, bool additive = false)
+    {
+        double l = Math.Min(x1, x2), r = Math.Max(x1, x2), t = Math.Min(y1, y2), b = Math.Max(y1, y2);
+        if (!additive) _selected.Clear();
+        foreach (var n in Nodes)
+            if (n.X <= r && n.Right >= l && n.Y <= b && n.Bottom >= t) _selected.Add(n.Id);
+        ApplySelection();
+    }
+
+    private void ApplySelection()
+    {
+        if (_selected.Count > 0) ClearFrameSelection();
+        foreach (var n in Nodes) n.IsSelected = _selected.Contains(n.Id);
+        SelectionChanged?.Invoke();
+        Invalidate();
+    }
+
+    /// <summary>The node under a canvas point, topmost first (later nodes draw on top).</summary>
+    public NodeViewModel? NodeAt(double x, double y) => Nodes.LastOrDefault(n => n.Contains(x, y));
+
+    /// <summary>The socket under a canvas point, within a comfortable grab radius.</summary>
+    public PortViewModel? PortAt(double x, double y, double radius = NodeLayout.PortRadius + 4)
+    {
+        PortViewModel? best = null; var bestDistance = double.MaxValue;
+        foreach (var n in Nodes)
+            foreach (var p in n.Inputs.Concat(n.Outputs))
+            {
+                var d = Math.Sqrt((p.X - x) * (p.X - x) + (p.Y - y) * (p.Y - y));
+                if (d <= radius && d < bestDistance) { best = p; bestDistance = d; }
+            }
+        return best;
+    }
+
+    /// <summary>The connection line passing within <paramref name="tolerance"/> of a canvas point (for click-to-delete and highlighting).</summary>
+    public ConnectionViewModel? ConnectionAt(double x, double y, double tolerance = 6) => ConnectionHit(x, y, tolerance)?.Connection;
+
+    /// <summary>The line near a point, and which of its curves (0 = the first stretch after the output) is nearest.</summary>
+    public (ConnectionViewModel Connection, int Segment)? ConnectionHit(double x, double y, double tolerance = 6)
+    {
+        (ConnectionViewModel, int)? best = null; var bestDistance = tolerance;
+        foreach (var c in Connections)
+        {
+            if (c.IsBroken) continue;
+            for (var s = 0; s < c.Segments.Count; s++)
+            {
+                var seg = c.Segments[s];
+                double px = seg.X1, py = seg.Y1;
+                for (var i = 1; i <= 24; i++)
+                {
+                    var (qx, qy) = seg.At(i / 24.0);
+                    var d = DistanceToSegment(x, y, px, py, qx, qy);
+                    if (d <= bestDistance) { best = (c, s); bestDistance = d; }
+                    px = qx; py = qy;
+                }
+            }
+        }
+        return best;
+    }
+
+    private static double DistanceToSegment(double x, double y, double x1, double y1, double x2, double y2)
+    {
+        double dx = x2 - x1, dy = y2 - y1;
+        var len2 = dx * dx + dy * dy;
+        var t = len2 == 0 ? 0 : Math.Clamp(((x - x1) * dx + (y - y1) * dy) / len2, 0, 1);
+        double cx = x1 + t * dx, cy = y1 + t * dy;
+        return Math.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy));
+    }
+
+    // ------------------------------------------------------------------ editing
+
+    public bool CanUndo => Editor.CanUndo;
+    public bool CanRedo => Editor.CanRedo;
+    public string? UndoName => Editor.NextUndoName;
+    public string? RedoName => Editor.NextRedoName;
+
+    public NodeViewModel? AddNode(string typeId, double x, double y)
+    {
+        var node = Editor.AddNode(typeId, x, y);
+        var vm = Nodes.FirstOrDefault(n => n.Id == node.Id);
+        Select(vm);
+        return vm;
+    }
+
+    public void DeleteSelection()
+    {
+        if (_selected.Count == 0 && SelectedFrame is { } frame) { DeleteFrame(frame); return; }
+        if (_selected.Count == 0) return;
+        Editor.RemoveNodes(_selected.ToList());
+    }
+
+    public void DeleteConnection(ConnectionViewModel connection) => Editor.Disconnect(connection.Id);
+
+    public void DuplicateSelection()
+    {
+        if (_selected.Count == 0) return;
+        var copies = Editor.Duplicate(_selected.ToList());
+        _selected.Clear();
+        foreach (var c in copies) _selected.Add(c.Id);
+        ApplySelection();
+    }
+
+    public void Undo() { EndMove(); CancelConnection(); Editor.Undo(); }
+    public void Redo() { EndMove(); CancelConnection(); Editor.Redo(); }
+
+    // Moving: a whole drag is one undo step.
+
+    public void BeginMove() { _moveScope ??= Editor.BeginGroup("Move nodes"); CaptureMoveOrigin(); }
+    public void MoveBy(double dx, double dy) { if (_selected.Count > 0) Editor.MoveNodes(_selected.ToList(), dx, dy); }
+    public void EndMove() { _moveScope?.Dispose(); _moveScope = null; _moveOrigin = null; if (_guides.Count > 0) { _guides.Clear(); Invalidate(); } }
+
+    public void SetLabel(NodeViewModel node, string? label) => Editor.SetLabel(node.Id, string.IsNullOrWhiteSpace(label) ? null : label);
+
+    // ------------------------------------------------------------------ connecting
+
+    public DropFeedback Evaluate(PortViewModel a, PortViewModel b)
+    {
+        if (a.IsInput == b.IsInput)
+            return new(false, a.IsInput ? "Both are inputs." : "Both are outputs.", "Drag from an output to an input.");
+
+        var (from, to) = a.IsInput ? (b, a) : (a, b);
+        if (from.Owner == to.Owner)
+            return new(false, "A node can't be connected to itself.");
+
+        var compat = SocketCompatibility.Check(from.Type, to.Type);
+        if (!compat.IsCompatible)
+        {
+            if (Editor.FindBridge(from.Owner.Id, from.Id, to.Owner.Id, to.Id) is { } bridge)
+                return new(true, $"{from.Owner.Title} · {from.Name}  →  {to.Owner.Title} · {to.Name}",
+                    $"A '{bridge.DisplayName}' node will be added between them to convert the data.");
+            var (message, hint) = Explanations.ForConnection(compat, from.Type, to.Type,
+                from.Owner.Title, from.Name, to.Owner.Title, to.Name);
+            return new(false, message, hint);
+        }
+
+        var incoming = Workflow.IncomingTo(to.Owner.Id, to.Id).ToList();
+        if (incoming.Any(c => c.FromNode == from.Owner.Id && c.FromPort == from.Id))
+            return new(false, "These two sockets are already connected.");
+        if (Workflow.WouldCreateCycle(from.Owner.Id, to.Owner.Id))
+            return new(false, "That connection would make the workflow loop back on itself.",
+                "A workflow must flow in one direction, from inputs to outputs.");
+
+        var message2 = $"{from.Owner.Title} · {from.Name}  →  {to.Owner.Title} · {to.Name}";
+        string? note = null;
+        if (compat.IsImplicitWidening) note = "A single item is accepted as a collection of one.";
+        if (!to.AllowsMultiple && incoming.Count > 0)
+            note = (note is null ? "" : note + " ") + "This replaces the connection already on that input.";
+        return new(true, message2, note);
+    }
+
+    public void BeginConnection(PortViewModel source, double cursorX, double cursorY)
+    {
+        EndMove();
+        Draft = new ConnectionDraft(source) { CursorX = cursorX, CursorY = cursorY };
+        UpdatePortStates();
+    }
+
+    /// <summary>Call as the pointer moves. <paramref name="hover"/> is the socket under it, if any.</summary>
+    public void UpdateConnection(double cursorX, double cursorY, PortViewModel? hover)
+    {
+        if (Draft is null) return;
+        Draft.CursorX = cursorX; Draft.CursorY = cursorY;
+        Draft.Hover = hover is not null && hover != Draft.Source ? hover : null;
+        Draft.Feedback = Draft.Hover is null ? null : Evaluate(Draft.Source, Draft.Hover);
+        Status = Draft.Feedback is { } f ? f.Message + (f.Hint is null ? "" : "  " + f.Hint) : "";
+        Invalidate();
+    }
+
+    /// <summary>Release the pointer. Returns the result, or null when nothing was dropped on a socket.</summary>
+    public ConnectResult? CompleteConnection(PortViewModel? target)
+    {
+        var draft = Draft;
+        CancelConnection();
+        if (draft is not null && target is null)
+        {
+            // Dropped on empty canvas after a real drag: offer nodes that can take (or feed) the socket.
+            var moved = Math.Abs(draft.CursorX - draft.Source.X) + Math.Abs(draft.CursorY - draft.Source.Y);
+            if (moved > 30) SearchRequested?.Invoke(draft.CursorX, draft.CursorY, draft.Source);
+            return null;
+        }
+        if (draft is null || target is null || target == draft.Source) return null;
+
+        var feedback = Evaluate(draft.Source, target);
+        var (from, to) = draft.Source.IsInput ? (target, draft.Source) : (draft.Source, target);
+        if (!feedback.CanConnect && from.IsInput != to.IsInput) LastRefused = (from, to);
+        var result = Editor.TryConnectWithBridge(from.Owner.Id, from.Id, to.Owner.Id, to.Id, out var bridge);
+        Status = result.Success
+            ? feedback.Message + (bridge is null ? "" : $"  (added '{Catalog.Find(bridge.TypeId)?.DisplayName}' between them)")
+            : result.Problem is { } p ? p.Message + (p.Hint is null ? "" : "  " + p.Hint) : "Could not connect.";
+        return result;
+    }
+
+    public void CancelConnection()
+    {
+        if (Draft is not null) Status = "";
+        Draft = null;
+        foreach (var n in Nodes)
+            foreach (var p in n.Inputs.Concat(n.Outputs)) p.DragState = PortDragState.None;
+        Invalidate();
+    }
+
+    private void UpdatePortStates()
+    {
+        if (Draft is null) return;
+        foreach (var n in Nodes)
+            foreach (var p in n.Inputs.Concat(n.Outputs))
+                p.DragState = p == Draft.Source ? PortDragState.Source
+                            : p.IsInput == Draft.Source.IsInput ? PortDragState.Incompatible
+                            : Evaluate(Draft.Source, p).CanConnect ? PortDragState.Compatible : PortDragState.Incompatible;
+        Invalidate();
+    }
+
+    // ------------------------------------------------------------------ mode
+
+    /// <summary>A checkbox-friendly view of <see cref="Mode"/>.</summary>
+    public bool IsExportMode
+    {
+        get => Mode == WorkflowMode.Export;
+        set => Mode = value ? WorkflowMode.Export : WorkflowMode.Local;
+    }
+
+    public WorkflowMode Mode
+    {
+        get => Workflow.Target.Mode;
+        set { if (value != Workflow.Target.Mode) Editor.SetMode(value); Raise(); Raise(nameof(IsExportMode)); Revalidate(); }
+    }
+}

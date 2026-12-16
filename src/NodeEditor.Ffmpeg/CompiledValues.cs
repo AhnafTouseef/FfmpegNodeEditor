@@ -1,0 +1,56 @@
+using NodeEditor.Media;
+
+namespace NodeEditor.Ffmpeg;
+
+/// <summary>
+/// A stream reference inside an FFmpeg command: either an input stream specifier such as
+/// <c>0:2</c> or <c>1:a:m:language:eng</c>, or the label of a filtergraph output such as <c>v3</c>.
+/// </summary>
+/// <param name="Origin">
+/// For a filter output: the input stream it ultimately derives from (e.g. <c>0:2</c>). FFmpeg does not carry a
+/// stream's language/title through a filter, so the output step copies those tags back from the origin.
+/// </param>
+public sealed record MediaRef(string Pad, bool IsFilterOutput, string? Origin = null)
+{
+    /// <summary>A filter output produced from this stream; remembers where the data originally came from.</summary>
+    public MediaRef Derive(string label) => new(label, true, Origin ?? (IsFilterOutput ? null : Pad));
+
+    /// <summary>The input stream this data came from: itself when mapped directly, otherwise the remembered origin.</summary>
+    public string? OriginPad => IsFilterOutput ? Origin : Pad;
+
+    /// <summary>As the input of a filter: always bracketed, e.g. <c>[0:2]</c> or <c>[v3]</c>.</summary>
+    public string AsFilterInput => $"[{Pad}]";
+
+    /// <summary>As the argument of <c>-map</c>: filter outputs are bracketed, input streams are not.</summary>
+    public string AsMapArgument => IsFilterOutput ? $"[{Pad}]" : Pad;
+}
+
+/// <summary>What is known about a clip's pictures and sound. Null means "not known".</summary>
+public sealed record ClipFormat(
+    int? Width, int? Height, double? Fps, string? FpsText,
+    string? SampleAspectRatio, int? SampleRate, int? Channels, double? Duration = null);
+
+/// <summary>The value flowing along a connection while compiling. One subtype per socket form.</summary>
+public abstract record CompiledValue;
+
+/// <summary>A whole clip: its picture and sound as decoded-capable references plus what is known about their format.</summary>
+public sealed record ClipValue(MediaRef? Video, MediaRef? Audio, ClipFormat Format) : CompiledValue;
+
+/// <summary>
+/// The streams of one kind in an input file. <paramref name="Known"/> holds the real streams when the
+/// file was inspected, otherwise it is null and selections are expressed symbolically.
+/// </summary>
+public sealed record StreamCollectionValue(int InputIndex, MediaKind Kind, IReadOnlyList<StreamInfo>? Known) : CompiledValue;
+
+/// <summary>How a stream is written to the output: <c>-c:v:0 libx264 -crf:v:0 20 ...</c>.</summary>
+public sealed record EncoderSpec(MediaKind Kind, IReadOnlyList<KeyValuePair<string, string>> Options, IReadOnlyList<string> ExtraArguments);
+
+/// <summary>An encoded stream. <paramref name="Encoder"/> null means "copy the stream unchanged".</summary>
+public sealed record EncodedStreamValue(MediaRef Source, MediaKind Kind, EncoderSpec? Encoder) : CompiledValue;
+
+/// <summary>Raw frames or samples, ready for filtering or encoding.</summary>
+/// <param name="Format">What is known about the frames or samples (size, frame rate, sample rate, duration), carried along so later nodes can adapt to it.</param>
+public sealed record DecodedValue(MediaRef Ref, MediaKind Kind, ClipFormat? Format = null) : CompiledValue;
+
+public sealed record ChaptersValue(int InputIndex) : CompiledValue;
+public sealed record MetadataValue(int InputIndex) : CompiledValue;

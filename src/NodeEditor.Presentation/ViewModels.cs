@@ -1,0 +1,247 @@
+using NodeEditor.Media;
+using System.Collections.ObjectModel;
+using NodeEditor.Core.Graph;
+using NodeEditor.Core.Nodes;
+using NodeEditor.Core.Sockets;
+using NodeEditor.Core.Validation;
+
+namespace NodeEditor.Presentation;
+
+public enum PortDragState { None, Source, Compatible, Incompatible }
+
+public sealed class PortViewModel : ObservableObject
+{
+    private PortDragState _dragState;
+    private bool _isConnected;
+    private double _x, _y;
+
+    public PortViewModel(NodeViewModel owner, PortDefinition definition, int index, bool isInput)
+    {
+        Owner = owner; Definition = definition; Index = index; IsInput = isInput;
+    }
+
+    public NodeViewModel Owner { get; }
+    public PortDefinition Definition { get; }
+    public int Index { get; }
+    public bool IsInput { get; }
+
+    public string Id => Definition.Id;
+    public string Name => Definition.DisplayName;
+    public SocketType Type => Definition.Type;
+    public string TypeName => Definition.Type.DisplayName;
+    public bool IsOptional => Definition.Optional;
+    public bool AllowsMultiple => Definition.AllowMultiple;
+
+    /// <summary>Colour family for the socket: clip, video, audio, subtitle, data, attachment, chapters, metadata.</summary>
+    public string Category => Type.Form switch
+    {
+        DataForm.Clip => "clip",
+        DataForm.Chapters => "chapters",
+        DataForm.Metadata => "metadata",
+        _ => Type.Media.Noun(),
+    };
+
+    /// <summary>Hover text: what this socket is for, then what kind of data it carries.</summary>
+    public string Tooltip { get; internal set; } = "";
+
+    public double X { get => _x; internal set => Set(ref _x, value); }
+    public double Y { get => _y; internal set => Set(ref _y, value); }
+
+    public bool IsConnected { get => _isConnected; internal set => Set(ref _isConnected, value); }
+    public PortDragState DragState { get => _dragState; internal set => Set(ref _dragState, value); }
+}
+
+public sealed class NodeViewModel : ObservableObject
+{
+    private bool _isSelected;
+    private string _title = "";
+    private double _x, _y;
+    private Severity? _severity;
+    private IReadOnlyList<Diagnostic> _diagnostics = Array.Empty<Diagnostic>();
+
+    internal NodeViewModel(NodeInstance node, NodeDefinition? definition)
+    {
+        Node = node; Definition = definition;
+    }
+
+    public NodeInstance Node { get; }
+    public NodeDefinition? Definition { get; }
+    public Guid Id => Node.Id;
+
+    /// <summary>True when this version has no definition for the node type (a file from a newer version, say). It is kept and shown, not hidden.</summary>
+    public bool IsUnknown => Definition is null;
+
+    public string TypeId => Node.TypeId;
+    public string Category => Definition?.Category.Display() ?? "Unknown";
+    public string Title { get => _title; internal set => Set(ref _title, value); }
+    public string TypeName => Definition?.DisplayName ?? Node.TypeId;
+    public string Quick { get; internal set; } = "";
+
+    public double X { get => _x; internal set { if (Set(ref _x, value)) Raise(nameof(Right)); } }
+    public double Y { get => _y; internal set { if (Set(ref _y, value)) Raise(nameof(Bottom)); } }
+    public double Width => NodeLayout.Width;
+    public double Height => NodeLayout.HeightFor(Math.Max(Inputs.Count, Outputs.Count));
+    public double Right => X + Width;
+    public double Bottom => Y + Height;
+
+    public IReadOnlyList<PortViewModel> Inputs { get; internal set; } = Array.Empty<PortViewModel>();
+    public IReadOnlyList<PortViewModel> Outputs { get; internal set; } = Array.Empty<PortViewModel>();
+    internal string PortSignature { get; set; } = "";
+
+    public bool IsSelected { get => _isSelected; internal set => Set(ref _isSelected, value); }
+
+    /// <summary>The worst problem on this node: Error, Warning, Info or null when it is fine.</summary>
+    public Severity? Severity { get => _severity; internal set => Set(ref _severity, value); }
+
+    public IReadOnlyList<Diagnostic> Diagnostics
+    {
+        get => _diagnostics;
+        internal set { _diagnostics = value; Raise(); Raise(nameof(DiagnosticSummary)); }
+    }
+
+    public string DiagnosticSummary => string.Join("\n", _diagnostics.Select(d => d.Message));
+
+    internal void RefreshGeometry()
+    {
+        X = Node.X; Y = Node.Y;
+        foreach (var p in Inputs.Concat(Outputs))
+        {
+            var (px, py) = NodeLayout.PortAnchor(X, Y, p.Index, p.IsInput);
+            p.X = px; p.Y = py;
+        }
+        Raise(nameof(Height)); Raise(nameof(Bottom));
+    }
+
+    public bool Contains(double x, double y) => x >= X && x <= Right && y >= Y && y <= Bottom;
+}
+
+/// <summary>One cubic piece of a connection line.</summary>
+public readonly record struct CurveSegment(double X1, double Y1, double C1X, double C1Y, double C2X, double C2Y, double X2, double Y2)
+{
+    public (double X, double Y) At(double t)
+    {
+        var u = 1 - t;
+        return (u * u * u * X1 + 3 * u * u * t * C1X + 3 * u * t * t * C2X + t * t * t * X2,
+                u * u * u * Y1 + 3 * u * u * t * C1Y + 3 * u * t * t * C2Y + t * t * t * Y2);
+    }
+}
+
+public sealed class ConnectionViewModel : ObservableObject
+{
+    private double _x1, _y1, _x2, _y2, _c1x, _c1y, _c2x, _c2y;
+    private bool _isBroken;
+    private Severity? _severity;
+    private IReadOnlyList<CurveSegment> _segments = Array.Empty<CurveSegment>();
+
+    internal ConnectionViewModel(Connection connection) => Connection = connection;
+
+    public Connection Connection { get; }
+    public Guid Id => Connection.Id;
+    public PortViewModel? From { get; internal set; }
+    public PortViewModel? To { get; internal set; }
+
+    /// <summary>One end refers to a port that does not exist (unknown node type, a removed dynamic input). Kept and drawn dashed.</summary>
+    public bool IsBroken { get => _isBroken; internal set => Set(ref _isBroken, value); }
+    public Severity? Severity { get => _severity; internal set => Set(ref _severity, value); }
+    public string Category => From?.Category ?? To?.Category ?? "clip";
+
+    public double X1 { get => _x1; internal set => Set(ref _x1, value); }
+    public double Y1 { get => _y1; internal set => Set(ref _y1, value); }
+    public double X2 { get => _x2; internal set => Set(ref _x2, value); }
+    public double Y2 { get => _y2; internal set => Set(ref _y2, value); }
+    public double C1X { get => _c1x; internal set => Set(ref _c1x, value); }
+    public double C1Y { get => _c1y; internal set => Set(ref _c1y, value); }
+    public double C2X { get => _c2x; internal set => Set(ref _c2x, value); }
+    public double C2Y { get => _c2y; internal set => Set(ref _c2y, value); }
+
+    /// <summary>The line as one or more curves: a single curve without reroute points, one per stretch with them.</summary>
+    public IReadOnlyList<CurveSegment> Segments => _segments;
+    public IReadOnlyList<Waypoint> Waypoints => Connection.Waypoints;
+
+    internal void SetEndpoints(double x1, double y1, double x2, double y2)
+    {
+        X1 = x1; Y1 = y1; X2 = x2; Y2 = y2;
+        var (c1, c2) = NodeLayout.Curve(x1, y1, x2, y2);
+        C1X = c1.X; C1Y = c1.Y; C2X = c2.X; C2Y = c2.Y;
+        _segments = NodeLayout.Route(x1, y1, Connection.Waypoints, x2, y2);
+    }
+}
+
+public sealed class FrameViewModel : ObservableObject
+{
+    private string _title = "";
+    private string _color = "blue";
+    private double _x, _y, _w, _h;
+    private bool _isSelected;
+
+    internal FrameViewModel(FrameBox frame) => Frame = frame;
+
+    public FrameBox Frame { get; }
+    public Guid Id => Frame.Id;
+    public string Title { get => _title; internal set => Set(ref _title, value); }
+    public string Color { get => _color; internal set => Set(ref _color, value); }
+    public double X { get => _x; internal set => Set(ref _x, value); }
+    public double Y { get => _y; internal set => Set(ref _y, value); }
+    public double Width { get => _w; internal set => Set(ref _w, value); }
+    public double Height { get => _h; internal set => Set(ref _h, value); }
+    public double Right => X + Width;
+    public double Bottom => Y + Height;
+    public bool IsSelected { get => _isSelected; internal set => Set(ref _isSelected, value); }
+
+    public const double TitleHeight = 28;
+    public const double GripSize = 18;
+
+    public bool InTitle(double x, double y) => x >= X && x <= Right && y >= Y && y <= Y + TitleHeight;
+    public bool InGrip(double x, double y) => x >= Right - GripSize && x <= Right && y >= Bottom - GripSize && y <= Bottom;
+    public bool Contains(double x, double y) => x >= X && x <= Right && y >= Y && y <= Bottom;
+
+    internal void Sync()
+    {
+        Title = Frame.Title; Color = Frame.Color; X = Frame.X; Y = Frame.Y; Width = Frame.Width; Height = Frame.Height;
+        Raise(nameof(Right)); Raise(nameof(Bottom));
+    }
+}
+
+/// <summary>One entry of a context menu, described without any UI toolkit.</summary>
+public sealed class MenuEntry
+{
+    public MenuEntry(string header, Action? invoke = null, bool enabled = true, IReadOnlyList<MenuEntry>? children = null)
+    { Header = header; Invoke = invoke; IsEnabled = enabled; Children = children; }
+
+    public string Header { get; }
+    public Action? Invoke { get; }
+    public bool IsEnabled { get; }
+    public IReadOnlyList<MenuEntry>? Children { get; }
+    public bool IsSeparator => Header == "-";
+    public static MenuEntry Separator { get; } = new("-");
+}
+
+/// <summary>One line in the problems panel.</summary>
+public sealed class IssueViewModel
+{
+    public required Diagnostic Diagnostic { get; init; }
+    public Guid? NodeId => Diagnostic.NodeId;
+    public required string NodeTitle { get; init; }
+    public Severity Severity => Diagnostic.Severity;
+    public string Message => Diagnostic.Message;
+    public string? Hint => Diagnostic.Hint;
+    public string? DocId => Diagnostic.DocId;
+}
+
+/// <summary>What a drag would do if released on the hovered socket.</summary>
+public sealed record DropFeedback(bool CanConnect, string Message, string? Hint = null);
+
+/// <summary>The line being dragged out of a socket.</summary>
+public sealed class ConnectionDraft : ObservableObject
+{
+    private double _cursorX, _cursorY;
+    private PortViewModel? _hover;
+    private DropFeedback? _feedback;
+
+    internal ConnectionDraft(PortViewModel source) => Source = source;
+    public PortViewModel Source { get; }
+    public double CursorX { get => _cursorX; internal set => Set(ref _cursorX, value); }
+    public double CursorY { get => _cursorY; internal set => Set(ref _cursorY, value); }
+    public PortViewModel? Hover { get => _hover; internal set => Set(ref _hover, value); }
+    public DropFeedback? Feedback { get => _feedback; internal set => Set(ref _feedback, value); }
+}

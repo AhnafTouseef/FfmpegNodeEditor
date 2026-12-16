@@ -1,0 +1,169 @@
+using NodeEditor.Core.Documentation;
+using NodeEditor.Core.Graph;
+using NodeEditor.Core.Nodes;
+using NodeEditor.Media.Capabilities;
+using NodeEditor.Media.Probing;
+
+namespace NodeEditor.Presentation;
+
+/// <summary>The whole window: one document with its canvas, inspector, palette and run panel.</summary>
+public sealed class MainViewModel : ObservableObject
+{
+    private readonly NodeCatalog _catalog;
+    private readonly DocumentationCatalog _docs;
+    private readonly BackgroundMediaInfo _media;
+    private long _savedRevision;
+    private string? _filePath;
+    private CanvasViewModel _canvas = null!;
+    private InspectorViewModel _inspector = null!;
+    private ExecutionViewModel _execution = null!;
+    private FfmpegCapabilities? _capabilities;
+    private Playback.PreviewViewModel _preview = null!;
+
+    public MainViewModel(NodeCatalog catalog, DocumentationCatalog docs, BackgroundMediaInfo media, TemplateLibrary? templates = null, AppSettings? settings = null)
+    {
+        _catalog = catalog; _docs = docs; _media = media;
+        Settings = settings ?? AppSettings.Load();
+        SettingsPanel = new SettingsViewModel(this);
+        Help = new HelpService(docs);
+        Templates = templates ?? new TemplateLibrary();
+        Palette = new PaletteViewModel(catalog, Help, Templates);
+        Prompt = new PromptViewModel();
+        UndoCommand = new RelayCommand(() => Canvas.Undo(), () => Canvas.CanUndo);
+        RedoCommand = new RelayCommand(() => Canvas.Redo(), () => Canvas.CanRedo);
+        DeleteCommand = new RelayCommand(() => Canvas.DeleteSelection());
+        DuplicateCommand = new RelayCommand(() => Canvas.DuplicateSelection());
+        SelectAllCommand = new RelayCommand(() => Canvas.SelectAll());
+        Attach(new Workflow());
+    }
+
+    /// <summary>Builds the real thing: embedded docs, standard catalog, ffprobe if installed.</summary>
+    public static MainViewModel CreateDefault()
+    {
+        var settings = AppSettings.Load();
+        settings.ApplyToolPaths();
+        var ffprobe = FfmpegTools.FindFfprobe();
+        var media = new BackgroundMediaInfo(ffprobe is null ? null : new FfprobeRunner(ffprobe));
+        return new MainViewModel(NodeCatalog.CreateStandard(), DocumentationCatalog.LoadEmbedded(), media, null, settings);
+    }
+
+    /// <summary>What is kept between sessions.</summary>
+    public AppSettings Settings { get; }
+    /// <summary>The settings dialog's state.</summary>
+    public SettingsViewModel SettingsPanel { get; }
+
+    public HelpService Help { get; }
+    public PaletteViewModel Palette { get; }
+    public TemplateLibrary Templates { get; }
+    public PromptViewModel Prompt { get; }
+    private NodeSearchViewModel _search = null!;
+    /// <summary>The quick "add a node" popup for the current document.</summary>
+    public NodeSearchViewModel Search { get => _search; private set => Set(ref _search, value); }
+    private AskViewModel _ask = null!;
+    /// <summary>The "Ask" help panel for the current document.</summary>
+    public AskViewModel Ask { get => _ask; private set => Set(ref _ask, value); }
+    /// <summary>Raised when the canvas asks for the label box of a node to be focused (the Rename… menu entry).</summary>
+    public event Action<NodeViewModel>? RenameNodeRequested;
+    public BackgroundMediaInfo Media => _media;
+
+    public CanvasViewModel Canvas { get => _canvas; private set => Set(ref _canvas, value); }
+    public InspectorViewModel Inspector { get => _inspector; private set => Set(ref _inspector, value); }
+    public ExecutionViewModel Execution { get => _execution; private set => Set(ref _execution, value); }
+    public Playback.PreviewViewModel Preview { get => _preview; private set => Set(ref _preview, value); }
+    public Action<Action> UiInvoke { get; set; } = a => a();
+
+    public RelayCommand UndoCommand { get; }
+    public RelayCommand RedoCommand { get; }
+    public RelayCommand DeleteCommand { get; }
+    public RelayCommand DuplicateCommand { get; }
+    public RelayCommand SelectAllCommand { get; }
+
+    private string _message = "";
+    /// <summary>A line for the status bar from the shell (file errors and the like).</summary>
+    public string Message { get => _message; set => Set(ref _message, value); }
+
+    public string ModeHelp => Help.Quick("concept/workflow-modes", "Local or Export mode");
+
+    public string? FilePath { get => _filePath; private set { if (Set(ref _filePath, value)) Raise(nameof(WindowTitle)); } }
+    public bool IsDirty => Canvas.Workflow.Revision != _savedRevision;
+    public string DocumentName => FilePath is null ? Canvas.Workflow.Name : Path.GetFileNameWithoutExtension(FilePath);
+    public string WindowTitle => $"{(IsDirty ? "• " : "")}{DocumentName} — FFmpeg Node Editor";
+
+    /// <summary>Detect the installed FFmpeg once, off the UI thread, then let every panel use the result.</summary>
+    public async Task DetectFfmpegAsync()
+    {
+        var ffmpeg = FfmpegTools.FindFfmpeg();
+        if (ffmpeg is null) { Execution.FfmpegPath = null; return; }
+        var ffprobe = FfmpegTools.FindFfprobe();
+        if (ffprobe is not null) _media.SetRunner(new FfprobeRunner(ffprobe));
+        _capabilities = await FfmpegCapabilities.DetectAsync(ffmpeg);
+        Canvas.Capabilities = _capabilities;
+        Execution.FfmpegPath = ffmpeg;
+    }
+
+    // ------------------------------------------------------------------ documents
+
+    public void New() { Attach(new Workflow()); FilePath = null; }
+
+    public void Open(string path)
+    {
+        var wf = WorkflowSerializer.FromJson(File.ReadAllText(path));
+        Attach(wf);
+        FilePath = path;
+    }
+
+    public void Save(string? path = null)
+    {
+        path ??= FilePath ?? throw new InvalidOperationException("This workflow has not been saved yet; give a file path.");
+        if (FilePath is null || path != FilePath) Canvas.Workflow.Name = Path.GetFileNameWithoutExtension(path);
+        var json = WorkflowSerializer.ToJson(Canvas.Workflow);
+        var temp = path + ".tmp";
+        File.WriteAllText(temp, json);            // never leave a half-written project behind
+        File.Move(temp, path, overwrite: true);
+        FilePath = path;
+        _savedRevision = Canvas.Workflow.Revision;
+        Raise(nameof(IsDirty)); Raise(nameof(WindowTitle)); Raise(nameof(DocumentName));
+    }
+
+    private void Attach(Workflow workflow)
+    {
+        var editor = new WorkflowEditor(workflow, _catalog);
+        var canvas = new CanvasViewModel(editor, _catalog, Help, _media) { Capabilities = _capabilities, Templates = Templates };
+        if (_canvas is not null) canvas.UiInvoke = _canvas.UiInvoke;
+        Canvas = canvas;
+        Inspector = new InspectorViewModel(canvas);
+        var oldPreview = _preview;
+        Execution = new ExecutionViewModel(canvas, _media) { FfmpegPath = _execution?.FfmpegPath, Scheduler = Settings.ToSchedulerOptions() };
+        canvas.ShowMinimap = Settings.ShowMinimap; canvas.SnapToGrid = Settings.SnapToGrid; canvas.AlignGuides = Settings.AlignGuides;
+        canvas.PropertyChanged += (_, e) =>
+        {
+            switch (e.PropertyName)
+            {
+                case nameof(CanvasViewModel.ShowMinimap): Settings.ShowMinimap = canvas.ShowMinimap; break;
+                case nameof(CanvasViewModel.SnapToGrid): Settings.SnapToGrid = canvas.SnapToGrid; break;
+                case nameof(CanvasViewModel.AlignGuides): Settings.AlignGuides = canvas.AlignGuides; break;
+                default: return;
+            }
+            Settings.Save();
+        };
+        Preview = new Playback.PreviewViewModel(canvas, _media, () => Execution.FfmpegPath) { UiInvoke = a => UiInvoke(a) };
+        Preview.TrimCache(TimeSpan.FromDays(7));
+        oldPreview?.Dispose();
+        Search = new NodeSearchViewModel(canvas, Help, Templates);
+        Ask = new AskViewModel(canvas, () => Execution.FfmpegPath);
+        canvas.PreviewRequested += id => { _ = Preview.PreviewAsync(id); };
+        canvas.RenameNodeRequested += n => RenameNodeRequested?.Invoke(n);
+        canvas.RenameFrameRequested += f => Prompt.Open("Group name", f.Title, text => canvas.SetFrameTitle(f, text));
+        canvas.SaveTemplateRequested += ids =>
+            Prompt.Open("Name for this reusable group", "My group", name => { if (canvas.SaveSelectionAsTemplate(name)) Message = $"Saved the group '{name}'. Find it under My groups."; });
+        _savedRevision = workflow.Revision;
+
+        canvas.Editor.Changed += () =>
+        {
+            UndoCommand.RaiseCanExecuteChanged(); RedoCommand.RaiseCanExecuteChanged();
+            Raise(nameof(IsDirty)); Raise(nameof(WindowTitle));
+        };
+        UndoCommand.RaiseCanExecuteChanged(); RedoCommand.RaiseCanExecuteChanged();
+        Raise(nameof(IsDirty)); Raise(nameof(WindowTitle)); Raise(nameof(DocumentName));
+    }
+}

@@ -1,0 +1,451 @@
+using System.Globalization;
+using NodeEditor.Core.Library;
+using NodeEditor.Media;
+using static NodeEditor.Core.Library.StandardNodeIds;
+
+namespace NodeEditor.Ffmpeg;
+
+/// <summary>How each standard node becomes FFmpeg arguments, filters and stream maps.</summary>
+public static class StandardCompilers
+{
+    public static CompilerRegistry RegisterAll(CompilerRegistry r)
+    {
+        r.Register(MediaInput, CompileMediaInput);
+        r.Register(SelectVideo, c => CompileSelector(c));
+        r.Register(SelectAudio, c => CompileSelector(c));
+        r.Register(SelectSubtitle, c => CompileSelector(c));
+        r.Register(DecodeVideo, c => CompileDecode(c, MediaKind.Video, "frames"));
+        r.Register(DecodeAudio, c => CompileDecode(c, MediaKind.Audio, "samples"));
+        r.Register(VideoScale, CompileScale);
+        r.Register(AudioVolume, CompileVolume);
+        r.Register(EncodeVideo, CompileEncodeVideo);
+        r.Register(EncodeAudio, CompileEncodeAudio);
+        r.Register(ClipTrim, CompileTrim);
+        r.Register(ClipConcat, CompileConcat);
+        r.Register(ClipExport, CompileExport);
+        r.Register(OutputMux, CompileMux);
+        ExtendedCompilers.Register(r);
+        return r;
+    }
+
+    internal static string Num(double v) => v.ToString("0.######", CultureInfo.InvariantCulture);
+
+    // ====================================================================== input
+
+    private static void CompileMediaInput(NodeCompileContext c)
+    {
+        var path = c.Settings.String("path");
+        var index = c.Session.RegisterInput(path);
+        var info = c.Probe(path);
+
+        MediaRef? video, audio;
+        ClipFormat format;
+        if (info is not null)
+        {
+            var v = info.PrimaryVideo;
+            var a = info.PrimaryAudio;
+            video = v is null ? null : new MediaRef($"{index}:{v.Index}", false);
+            audio = a is null ? null : new MediaRef($"{index}:{a.Index}", false);
+            format = new ClipFormat(v?.Width, v?.Height, v?.FrameRate, v?.FrameRateText,
+                v?.SampleAspectRatio, a?.SampleRate, a?.Channels, info.DurationSeconds);
+        }
+        else
+        {
+            // Export mode without the file: use what the author declared on the node.
+            var hasV = c.Settings.Bool("assumeVideo");
+            var hasA = c.Settings.Bool("assumeAudio");
+            var fps = c.Settings.Double("assumeFps");
+            video = hasV ? new MediaRef($"{index}:v:0", false) : null;
+            audio = hasA ? new MediaRef($"{index}:a:0", false) : null;
+            format = new ClipFormat(
+                hasV ? c.Settings.Int("assumeWidth") : null,
+                hasV ? c.Settings.Int("assumeHeight") : null,
+                hasV ? fps : null,
+                hasV ? Num(fps) : null,
+                hasV ? "1:1" : null,
+                hasA ? c.Settings.Int("assumeSampleRate") : null,
+                hasA ? 2 : null);
+        }
+
+        c.SetOutput("clip", new ClipValue(video, audio, format));
+        c.SetOutput("video", new StreamCollectionValue(index, MediaKind.Video, info?.OfKind(MediaKind.Video).ToList()));
+        c.SetOutput("audio", new StreamCollectionValue(index, MediaKind.Audio, info?.OfKind(MediaKind.Audio).ToList()));
+        c.SetOutput("subtitle", new StreamCollectionValue(index, MediaKind.Subtitle, info?.OfKind(MediaKind.Subtitle).ToList()));
+        c.SetOutput("data", new StreamCollectionValue(index, MediaKind.Data, info?.OfKind(MediaKind.Data).ToList()));
+        c.SetOutput("attachments", new StreamCollectionValue(index, MediaKind.Attachment, info?.OfKind(MediaKind.Attachment).ToList()));
+        c.SetOutput("chapters", new ChaptersValue(index));
+        c.SetOutput("metadata", new MetadataValue(index));
+    }
+
+    // ====================================================================== stream selection / decode
+
+    private static void CompileSelector(NodeCompileContext c)
+    {
+        var collection = c.Require<StreamCollectionValue>("collection");
+        var mode = c.Settings.String("mode");
+        var value = c.Settings.String("value");
+
+        string spec;
+        if (collection.Known is not null)
+        {
+            var chosen = StreamSelector.Resolve(collection.Known, mode, value, out var problem)
+                         ?? throw c.Fail(problem ?? "No stream matches this selection.");
+            spec = $"{collection.InputIndex}:{chosen.Index}";
+        }
+        else
+        {
+            var symbolic = StreamSelector.SymbolicSpecifier(collection.Kind, mode, value, out var problem)
+                           ?? throw c.Fail(problem ?? "This selection cannot be used without inspecting the file.");
+            spec = $"{collection.InputIndex}:{symbolic}";
+        }
+        c.SetOutput("stream", new EncodedStreamValue(new MediaRef(spec, false), collection.Kind, null));
+    }
+
+    private static void CompileDecode(NodeCompileContext c, MediaKind kind, string outputPort)
+    {
+        var stream = c.Require<EncodedStreamValue>("stream");
+        if (stream.Encoder is not null)
+            throw c.Fail(
+                "This stream comes out of an Encode node, so it would have to be decoded again from a temporary file.",
+                "Connect the Decode node to the original input stream instead, or filter the frames before encoding. Chaining through an intermediate file needs multi-step execution, which is not implemented yet.");
+        c.SetOutput(outputPort, new DecodedValue(stream.Source, kind));
+    }
+
+    // ====================================================================== processing
+
+    private static void CompileScale(NodeCompileContext c)
+    {
+        var frames = c.Require<DecodedValue>("frames");
+        var label = c.Session.NewLabel("v");
+        var algorithm = c.Settings.String("algorithm");
+        c.Session.AddFilter(
+            $"{frames.Ref.AsFilterInput}scale={c.Settings.Int("width")}:{c.Settings.Int("height")}:flags={algorithm}[{label}]");
+        var w = c.Settings.Int("width"); var h = c.Settings.Int("height");
+        var f = frames.Format;
+        int? nw = w > 0 ? w : null, nh = h > 0 ? h : null;
+        if (f?.Width is { } fw && f.Height is { } fh)
+        {
+            if (nw is null && nh is not null) nw = (int)Math.Round(fw * (double)nh.Value / fh / 2) * 2;
+            if (nh is null && nw is not null) nh = (int)Math.Round(fh * (double)nw.Value / fw / 2) * 2;
+        }
+        c.SetOutput("frames", new DecodedValue(frames.Ref.Derive(label), MediaKind.Video,
+            f is null ? null : f with { Width = nw, Height = nh }));
+    }
+
+    private static void CompileVolume(NodeCompileContext c)
+    {
+        var samples = c.Require<DecodedValue>("samples");
+        var label = c.Session.NewLabel("a");
+        var gain = Num(c.Settings.Double("gain"));
+        var amount = c.Settings.String("unit") == "db" ? $"{gain}dB" : gain;
+        c.Session.AddFilter($"{samples.Ref.AsFilterInput}volume={amount}[{label}]");
+        c.SetOutput("samples", new DecodedValue(samples.Ref.Derive(label), MediaKind.Audio, samples.Format));
+    }
+
+    private static void CompileEncodeVideo(NodeCompileContext c)
+    {
+        var frames = c.Require<DecodedValue>("frames");
+        var spec = EncoderArgs.Video(
+            c.Settings.String("codec"), c.Settings.Int("quality"),
+            c.Settings.OptionalString("preset"), c.Settings.OptionalString("pixelFormat"),
+            SafeTokens(c, c.Settings.String("extraArgs")));
+        c.SetOutput("stream", new EncodedStreamValue(frames.Ref, MediaKind.Video, spec));
+    }
+
+    private static void CompileEncodeAudio(NodeCompileContext c)
+    {
+        var samples = c.Require<DecodedValue>("samples");
+        var spec = EncoderArgs.Audio(
+            c.Settings.String("codec"), c.Settings.OptionalString("bitrate"),
+            SafeTokens(c, c.Settings.String("extraArgs")));
+        c.SetOutput("stream", new EncodedStreamValue(samples.Ref, MediaKind.Audio, spec));
+    }
+
+    private static List<string> SafeTokens(NodeCompileContext c, string text)
+    {
+        try { return CommandLine.Tokenize(text); }
+        catch (FormatException ex) { throw c.Fail(ex.Message, "Close the quote or remove it."); }
+    }
+
+    // ====================================================================== trim
+
+    private static void CompileTrim(NodeCompileContext c)
+    {
+        var clip = c.Require<ClipValue>("clip");
+
+        string? videoArgs, audioArgs;
+        if (c.Settings.String("unit") == "frames")
+        {
+            var start = c.Settings.Int("startFrame");
+            var end = c.Settings.OptionalInt("endFrame");
+            if (start == 0 && end is null) { c.SetOutput("clip", clip); return; }
+
+            var vParts = new List<string>();
+            if (start > 0) vParts.Add($"start_frame={start}");
+            if (end is { } e) vParts.Add($"end_frame={e}");
+            videoArgs = string.Join(':', vParts);
+
+            audioArgs = null;
+            if (clip.Audio is not null)
+            {
+                // Audio has no frames; convert frame numbers to seconds with the clip's frame rate.
+                var fps = clip.Format.Fps ?? throw c.Fail(
+                    "Trimming by frame number needs the clip's frame rate, which is not known.",
+                    "Trim by time instead, or (in Export mode) set the assumed frame rate on the Media Input.");
+                var aParts = new List<string>();
+                if (start > 0) aParts.Add($"start={Num(start / fps)}");
+                if (end is { } e2) aParts.Add($"end={Num(e2 / fps)}");
+                audioArgs = string.Join(':', aParts);
+            }
+        }
+        else
+        {
+            TimeSpec.TryParseSeconds(c.Settings.OptionalString("start") ?? "0", out var start);
+            double? end = TimeSpec.TryParseSeconds(c.Settings.OptionalString("end"), out var e) ? e : null;
+            double? duration = TimeSpec.TryParseSeconds(c.Settings.OptionalString("duration"), out var d) ? d : null;
+            if (start == 0 && end is null && duration is null) { c.SetOutput("clip", clip); return; }
+
+            var parts = new List<string>();
+            if (start > 0) parts.Add($"start={Num(start)}");
+            if (end is { } e3) parts.Add($"end={Num(e3)}");
+            if (duration is { } d3) parts.Add($"duration={Num(d3)}");
+            videoArgs = audioArgs = string.Join(':', parts);
+        }
+
+        MediaRef? video = clip.Video, audio = clip.Audio;
+        if (video is not null)
+        {
+            var label = c.Session.NewLabel("v");
+            c.Session.AddFilter($"{video.AsFilterInput}trim={videoArgs},setpts=PTS-STARTPTS[{label}]");
+            video = video.Derive(label);
+        }
+        if (audio is not null && !string.IsNullOrEmpty(audioArgs))
+        {
+            var label = c.Session.NewLabel("a");
+            c.Session.AddFilter($"{audio.AsFilterInput}atrim={audioArgs},asetpts=PTS-STARTPTS[{label}]");
+            audio = audio.Derive(label);
+        }
+        double? newDuration = clip.Format.Duration;
+        if (c.Settings.String("unit") != "frames")
+        {
+            TimeSpec.TryParseSeconds(c.Settings.OptionalString("start") ?? "0", out var ts);
+            double? te = TimeSpec.TryParseSeconds(c.Settings.OptionalString("end"), out var tev) ? tev : null;
+            double? td = TimeSpec.TryParseSeconds(c.Settings.OptionalString("duration"), out var tdv) ? tdv : null;
+            var from = ts;
+            var to = td is not null ? ts + td : te;
+            if (newDuration is { } full) newDuration = Math.Max(0, Math.Min(to ?? full, full) - from);
+            else if (to is not null) newDuration = to - from;
+        }
+        else newDuration = null;
+        c.SetOutput("clip", new ClipValue(video, audio, clip.Format with { Duration = newDuration }));
+    }
+
+    // ====================================================================== concat
+
+    private static void CompileConcat(NodeCompileContext c)
+    {
+        var count = c.Settings.Int("inputCount");
+        var clips = Enumerable.Range(1, count).Select(i => c.Require<ClipValue>($"clip{i}")).ToList();
+
+        var anyVideo = clips.Any(x => x.Video is not null);
+        var anyAudio = clips.Any(x => x.Audio is not null);
+        if (!anyVideo && !anyAudio)
+            throw c.Fail("None of the clips has any video or audio to join.");
+        for (var i = 0; i < clips.Count; i++)
+        {
+            if (anyVideo && clips[i].Video is null)
+                throw c.Fail($"Clip {i + 1} has no video, but other clips do. Concatenation needs every clip to have the same kinds of streams.",
+                    "Remove the clip, or use clips that all contain video.");
+            if (anyAudio && clips[i].Audio is null)
+                throw c.Fail($"Clip {i + 1} has no audio, but other clips do. Concatenation needs every clip to have the same kinds of streams.",
+                    "Use clips that all contain audio, or generate silence for the missing one (a node for that is planned).");
+        }
+
+        // The common format every segment is converted to (unless it already matches).
+        var first = clips[0].Format;
+        var width = c.Settings.Int("width") > 0 ? c.Settings.Int("width") : first.Width ?? 1920;
+        var height = c.Settings.Int("height") > 0 ? c.Settings.Int("height") : first.Height ?? 1080;
+        var fpsSetting = c.Settings.Double("fps");
+        var fpsText = fpsSetting > 0 ? Num(fpsSetting) : first.FpsText ?? "30";
+        var fps = fpsSetting > 0 ? fpsSetting : first.Fps ?? 30;
+        var sampleRate = c.Settings.Int("sampleRate") > 0 ? c.Settings.Int("sampleRate") : first.SampleRate ?? 48000;
+        var channels = first.Channels is 1 or 6 ? first.Channels!.Value : 2;
+        var layout = channels switch { 1 => "mono", 6 => "5.1", _ => "stereo" };
+        var normalize = c.Settings.Bool("normalize");
+
+        var pads = new System.Text.StringBuilder();
+        foreach (var clip in clips)
+        {
+            if (anyVideo)
+            {
+                var v = clip.Video!;
+                if (normalize && !VideoMatches(clip.Format, width, height, fps))
+                {
+                    var label = c.Session.NewLabel("v");
+                    c.Session.AddFilter(
+                        $"{v.AsFilterInput}scale={width}:{height}:force_original_aspect_ratio=decrease," +
+                        $"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fpsText}[{label}]");
+                    v = v.Derive(label);
+                }
+                pads.Append(v.AsFilterInput);
+            }
+            if (anyAudio)
+            {
+                var a = clip.Audio!;
+                if (normalize && !(clip.Format.SampleRate == sampleRate && clip.Format.Channels == channels))
+                {
+                    var label = c.Session.NewLabel("a");
+                    c.Session.AddFilter(
+                        $"{a.AsFilterInput}aformat=sample_fmts=fltp:sample_rates={sampleRate}:channel_layouts={layout}[{label}]");
+                    a = a.Derive(label);
+                }
+                pads.Append(a.AsFilterInput);
+            }
+        }
+
+        MediaRef? outV = null, outA = null;
+        var outputs = new System.Text.StringBuilder();
+        if (anyVideo) { outV = clips[0].Video!.Derive(c.Session.NewLabel("v")); outputs.Append(outV.AsFilterInput); }
+        if (anyAudio) { outA = clips[0].Audio!.Derive(c.Session.NewLabel("a")); outputs.Append(outA.AsFilterInput); }
+
+        c.Session.AddFilter($"{pads}concat=n={count}:v={(anyVideo ? 1 : 0)}:a={(anyAudio ? 1 : 0)}{outputs}");
+        c.SetOutput("clip", new ClipValue(outV, outA,
+            new ClipFormat(anyVideo ? width : null, anyVideo ? height : null, anyVideo ? fps : null, anyVideo ? fpsText : null,
+                anyVideo ? "1:1" : null, anyAudio ? sampleRate : null, anyAudio ? channels : null,
+                clips.All(x => x.Format.Duration is not null) ? clips.Sum(x => x.Format.Duration!.Value) : null)));
+    }
+
+    private static bool VideoMatches(ClipFormat f, int width, int height, double fps) =>
+        f.Width == width && f.Height == height && f.SampleAspectRatio == "1:1"
+        && f.Fps is { } actual && Math.Abs(actual - fps) < 0.001;
+
+    // ====================================================================== outputs
+
+    private static void CompileExport(NodeCompileContext c)
+    {
+        var clip = c.Require<ClipValue>("clip");
+        var path = c.Settings.String("path");
+        var container = ContainerRules.ForPath(path);
+
+        if (container is { AudioOnly: true } && clip.Video is not null)
+            throw c.Fail($"{container.DisplayName} files hold audio only, but this clip contains video.",
+                "Export to a video container such as .mp4 or .mkv.");
+
+        var args = new List<string>();
+        var extension = ContainerRules.ExtensionOf(path);
+
+        if (clip.Video is not null) { args.Add("-map"); args.Add(clip.Video.AsMapArgument); }
+        if (clip.Audio is not null) { args.Add("-map"); args.Add(clip.Audio.AsMapArgument); }
+
+        var extra = SafeTokens(c, c.Settings.String("extraArgs"));
+
+        if (clip.Video is not null)
+        {
+            var spec = EncoderArgs.Video(c.Settings.String("videoCodec"), c.Settings.Int("quality"),
+                c.Settings.OptionalString("preset"), c.Settings.OptionalString("pixelFormat"), Array.Empty<string>());
+            args.AddRange(EncoderArgs.Emit(EncoderArgs.ForContainer(spec, extension), 0));
+        }
+        if (clip.Audio is not null)
+        {
+            var spec = EncoderArgs.Audio(c.Settings.String("audioCodec"), c.Settings.OptionalString("audioBitrate"), Array.Empty<string>());
+            args.AddRange(EncoderArgs.Emit(spec, 0));
+        }
+
+        var outputStreams = new List<(MediaRef, MediaKind, int, bool)>();
+        if (clip.Video is not null) outputStreams.Add((clip.Video, MediaKind.Video, 0, true));
+        if (clip.Audio is not null) outputStreams.Add((clip.Audio, MediaKind.Audio, 0, true));
+        args.AddRange(EncoderArgs.StreamMetadata(outputStreams)!);
+
+        if (c.Settings.Bool("faststart") && container is { SupportsFastStart: true })
+        {
+            args.Add("-movflags"); args.Add("+faststart");
+        }
+
+        args.AddRange(extra);
+        args.Add(path);
+        c.Session.SetSink(path, c.Settings.Bool("overwrite"), args);
+    }
+
+    private static void CompileMux(NodeCompileContext c)
+    {
+        var path = c.Settings.String("path");
+        var container = ContainerRules.ForPath(path);
+        var extension = ContainerRules.ExtensionOf(path);
+
+        // Expand everything connected to 'streams' into individual output streams, in connection order.
+        var items = new List<(EncodedStreamValue Stream, bool UnknownCount)>();
+        foreach (var value in c.Inputs("streams"))
+        {
+            switch (value)
+            {
+                case EncodedStreamValue s:
+                    items.Add((s, false));
+                    break;
+                case StreamCollectionValue { Known: { } known } coll:
+                    foreach (var s in known)
+                        items.Add((new EncodedStreamValue(new MediaRef($"{coll.InputIndex}:{s.Index}", false), coll.Kind, null), false));
+                    break;
+                case StreamCollectionValue coll:
+                    // File not inspected: map every stream of that kind; how many there are is unknown.
+                    items.Add((new EncodedStreamValue(new MediaRef($"{coll.InputIndex}:{coll.Kind.Letter()}", false), coll.Kind, null), true));
+                    break;
+                default:
+                    throw c.Fail("Only streams can be connected to the 'Streams' input of a Mux node.");
+            }
+        }
+        if (items.Count == 0) throw c.Fail("Nothing is connected to the Mux node's 'Streams' input.");
+
+        var maps = new List<string>();
+        var encoders = new List<string>();
+        var anyCopy = false;
+        var perKind = new Dictionary<MediaKind, int>();
+        var unknownKinds = new HashSet<MediaKind>();
+        var outputStreams = new List<(MediaRef, MediaKind, int, bool)>();
+
+        foreach (var (stream, unknown) in items)
+        {
+            maps.Add("-map"); maps.Add(stream.Source.AsMapArgument);
+            perKind.TryGetValue(stream.Kind, out var index);
+
+            if (stream.Encoder is null) anyCopy = true;
+            else
+            {
+                if (unknownKinds.Contains(stream.Kind))
+                    throw c.Fail($"An un-inspected {stream.Kind.Noun()} stream collection comes before an encoded {stream.Kind.Noun()} stream, so the encoded stream's position in the output is unknown.",
+                        $"Connect the encoded {stream.Kind.Noun()} stream before the collection, or make the input file available so it can be inspected.");
+                encoders.AddRange(EncoderArgs.Emit(EncoderArgs.ForContainer(stream.Encoder, extension), index));
+                encoders.AddRange(stream.Encoder.ExtraArguments);
+            }
+
+            outputStreams.Add((stream.Source, stream.Kind, index, !unknown && !unknownKinds.Contains(stream.Kind)));
+            if (unknown) unknownKinds.Add(stream.Kind);
+            perKind[stream.Kind] = index + 1;
+        }
+
+        var metadata = EncoderArgs.StreamMetadata(outputStreams)
+            ?? throw c.Fail("A stream that goes through a filter is combined with an un-inspected stream collection, so the output position of each stream (needed to keep its language and title) is unknown.",
+                "Make the input file available so it can be inspected, or pick individual streams with Select Stream nodes instead of connecting the whole collection.");
+
+        var args = new List<string>(maps);
+        if (anyCopy) { args.Add("-c"); args.Add("copy"); }   // base rule; the more specific encoder options below override it
+        args.AddRange(encoders);
+        args.AddRange(metadata);
+
+        // What is not connected is not carried over. Connect chapters/metadata to keep them.
+        // ":g" limits -map_metadata to the file's global tags. Without it, "-map_metadata -1" would
+        // also strip every stream's language and title, which are stream-level metadata.
+        args.Add("-map_chapters");
+        args.Add(c.Input("chapters") is ChaptersValue ch ? ch.InputIndex.ToString(CultureInfo.InvariantCulture) : "-1");
+        args.Add("-map_metadata:g");
+        args.Add(c.Input("metadata") is MetadataValue md ? md.InputIndex.ToString(CultureInfo.InvariantCulture) : "-1");
+
+        if (c.Settings.Bool("faststart") && container is { SupportsFastStart: true })
+        {
+            args.Add("-movflags"); args.Add("+faststart");
+        }
+
+        args.AddRange(SafeTokens(c, c.Settings.String("extraArgs")));
+        args.Add(path);
+        c.Session.SetSink(path, c.Settings.Bool("overwrite"), args);
+    }
+}

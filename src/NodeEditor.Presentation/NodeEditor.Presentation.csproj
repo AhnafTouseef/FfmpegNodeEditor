@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- UI-framework-free view models: everything a node-editor window needs, testable without a window. -->
+  <ItemGroup>
+    <ProjectReference Include="..\NodeEditor.Core\NodeEditor.Core.csproj" />
+    <ProjectReference Include="..\NodeEditor.Media\NodeEditor.Media.csproj" />
+    <ProjectReference Include="..\NodeEditor.Ffmpeg\NodeEditor.Ffmpeg.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>

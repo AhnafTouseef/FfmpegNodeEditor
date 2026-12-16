@@ -1,0 +1,1467 @@
+{
+ "schema": 1,
+ "entries": [
+  {
+   "id": "concept/encoded-vs-decoded",
+   "title": "Encoded vs decoded streams",
+   "quick": "Encoded streams are compressed (H.264, AAC). Decoded streams are raw frames or samples that filters can change. You decode to edit and encode to save.",
+   "what": "A file stores video and audio compressed by a codec. To change the picture or sound (scale, mix, overlay) FFmpeg first decodes it into raw frames or samples, applies the change, then encodes the result again.",
+   "why": "Keeping the two forms as different socket types stops you from, for example, feeding compressed H.264 into a scaler. The editor shows what is missing and offers a Decode or Encode node.",
+   "whenToUse": "Decode when you want to change the content. Skip decoding and encoding entirely when you only cut at keyframes or rearrange streams (a stream copy), because it is fast and loses no quality.",
+   "limitations": [
+    "Every decode-edit-encode round trip is lossy for lossy codecs such as H.264 and AAC."
+   ],
+   "performance": [
+    "Decoding and encoding are by far the slowest parts of most jobs; stream copy is nearly instant."
+   ],
+   "related": [
+    "node/stream.decode_video",
+    "node/encode.video",
+    "concept/container-vs-codec"
+   ],
+   "technical": {
+    "notes": "In FFmpeg terms: demux -> decode -> filter -> encode -> mux. Stream copy (-c copy) skips decode, filter and encode."
+   }
+  },
+  {
+   "id": "concept/container-vs-codec",
+   "title": "Container vs codec",
+   "quick": "A container (MP4, MKV, WebM) is the box a file is stored in. A codec (H.264, AAC) is how the video or audio inside is compressed.",
+   "what": "The container holds several streams together with timing, chapters, subtitles and metadata. Each stream inside is compressed with its own codec.",
+   "why": "Not every codec fits in every container. WebM, for example, only allows VP8/VP9/AV1 video with Vorbis/Opus audio. The editor checks the combination and tells you what does not fit.",
+   "whenToUse": "Choose the container by where the file will be played or uploaded; choose codecs by quality, size and compatibility.",
+   "compatibility": [
+    "MP4/MOV: H.264, H.265, AV1 with AAC, AC-3, MP3, Opus.",
+    "MKV: nearly everything.",
+    "WebM: VP8/VP9/AV1 with Vorbis/Opus only."
+   ],
+   "related": [
+    "node/output.mux",
+    "node/clip.export"
+   ]
+  },
+  {
+   "id": "concept/crf",
+   "title": "Constant Rate Factor (CRF)",
+   "quick": "CRF targets a constant visual quality instead of a file size. Lower numbers mean better quality and bigger files.",
+   "what": "With CRF the encoder spends as many bits as each scene needs to reach the same perceived quality. Simple scenes are small, busy scenes are larger.",
+   "why": "It is the simplest way to get good quality without guessing a bitrate. You trade file size against quality with one number.",
+   "whenToUse": "Use CRF for archives and general exports. Use a fixed bitrate only when a platform or the file size must hit a hard limit.",
+   "examples": [
+    "libx264: 18 is visually near lossless, 23 is the default, 28 is small and clearly softer.",
+    "libx265: 28 gives roughly the quality of x264 at 23."
+   ],
+   "limitations": [
+    "File size is not predictable in advance.",
+    "The scale differs per encoder: x264/x265 use 0-51, VP9 and AV1 use 0-63."
+   ],
+   "related": [
+    "setting/shared/quality"
+   ],
+   "technical": {
+    "ffmpegOptions": [
+     "-crf N",
+     "-cq N (NVENC)",
+     "-b:v 0 -crf N (VP9)"
+    ]
+   }
+  },
+  {
+   "id": "concept/pixel-format",
+   "title": "Pixel format and chroma subsampling",
+   "quick": "The pixel format sets how many colours and how much colour detail each frame stores. yuv420p is the safest choice for playback.",
+   "what": "Video usually stores brightness at full resolution and colour at lower resolution (4:2:0 means colour is halved in both directions). Bit depth (8 or 10) sets how smooth gradients can be.",
+   "why": "Many players and hardware decoders only handle yuv420p. Other formats keep more detail but may not play on phones, TVs or browsers.",
+   "whenToUse": "Pick yuv420p unless you have a reason: 10-bit for HDR or banding-free gradients, 4:2:2 or 4:4:4 for professional or screen-capture workflows.",
+   "related": [
+    "setting/shared/pixel-format",
+    "choice/pixel-format/yuv420p"
+   ]
+  },
+  {
+   "id": "concept/stream-selection",
+   "title": "Choosing a stream from a collection",
+   "quick": "A file can hold many video, audio and subtitle streams. A Select node picks exactly one so later nodes know which to use.",
+   "what": "Media Input outputs whole collections. A Select node turns a collection into a single stream by track number, absolute stream index, language, title or default flag.",
+   "why": "Collections and single streams are different types on purpose: picking the wrong audio track silently is a classic mistake. Here the choice is a visible node.",
+   "whenToUse": "Pick by language when you want 'the Japanese track' regardless of order; by track number when you know the layout; by index only when you need exact FFmpeg indices.",
+   "limitations": [
+    "Selecting by language or title needs the file to be inspected; without it the choice is passed to FFmpeg as a symbolic selector."
+   ],
+   "related": [
+    "node/stream.select_audio",
+    "node/media.input"
+   ]
+  },
+  {
+   "id": "concept/workflow-modes",
+   "title": "Local and Export mode",
+   "quick": "Local runs on this computer with its FFmpeg. Export builds commands for another machine and assumes nothing about this one.",
+   "what": "Both modes edit the same workflow. In Local mode the editor inspects your real files and checks what your installed FFmpeg supports. In Export mode it only uses what you state: the 'assumed' file details on Media Input and the target's FFmpeg version and encoders.",
+   "why": "You can design a workflow without owning the right FFmpeg build, then hand the commands to a server or another computer. Switching modes never removes or changes nodes or settings.",
+   "whenToUse": "Use Local to run here. Use Export to prepare commands for a render machine, a colleague or a script.",
+   "limitations": [
+    "In Export mode this editor cannot know whether the other machine has an encoder or file; it can only warn based on your stated assumptions.",
+    "Running is only available in Local mode."
+   ],
+   "related": [
+    "node/media.input",
+    "node/clip.export"
+   ]
+  },
+  {
+   "id": "socket/clip",
+   "title": "Clip",
+   "quick": "A complete piece of media: its video, audio and subtitles together, ready to trim, join or export."
+  },
+  {
+   "id": "socket/collection:video",
+   "title": "Video stream collection",
+   "quick": "All video streams found in a file. Pick one with a Select Video Stream node.",
+   "related": [
+    "concept/stream-selection"
+   ]
+  },
+  {
+   "id": "socket/collection:audio",
+   "title": "Audio stream collection",
+   "quick": "All audio tracks found in a file. Pick one with a Select Audio Stream node.",
+   "related": [
+    "concept/stream-selection"
+   ]
+  },
+  {
+   "id": "socket/collection:subtitle",
+   "title": "Subtitle stream collection",
+   "quick": "All subtitle tracks found in a file. Pick one with a Select Subtitle Stream node.",
+   "related": [
+    "concept/stream-selection"
+   ]
+  },
+  {
+   "id": "socket/collection:data",
+   "title": "Data stream collection",
+   "quick": "Non-audio, non-video data tracks such as timecodes or telemetry.",
+   "related": [
+    "concept/stream-selection"
+   ]
+  },
+  {
+   "id": "socket/collection:attachment",
+   "title": "Attachment collection",
+   "quick": "Files embedded in the container, such as fonts or cover images.",
+   "related": [
+    "concept/stream-selection"
+   ]
+  },
+  {
+   "id": "socket/collection:media",
+   "title": "Any stream collection",
+   "quick": "A set of streams of any kind. The Mux node accepts these to build the final file.",
+   "related": [
+    "concept/stream-selection"
+   ]
+  },
+  {
+   "id": "socket/stream:video",
+   "title": "Video stream",
+   "quick": "One compressed (encoded) video stream.",
+   "related": [
+    "concept/encoded-vs-decoded"
+   ]
+  },
+  {
+   "id": "socket/stream:audio",
+   "title": "Audio stream",
+   "quick": "One compressed (encoded) audio stream.",
+   "related": [
+    "concept/encoded-vs-decoded"
+   ]
+  },
+  {
+   "id": "socket/stream:subtitle",
+   "title": "Subtitle stream",
+   "quick": "One subtitle track.",
+   "related": [
+    "concept/encoded-vs-decoded"
+   ]
+  },
+  {
+   "id": "socket/decoded:video",
+   "title": "Decoded video frames",
+   "quick": "Raw video frames that filters can change. Must be encoded again before saving.",
+   "related": [
+    "concept/encoded-vs-decoded"
+   ]
+  },
+  {
+   "id": "socket/decoded:audio",
+   "title": "Decoded audio samples",
+   "quick": "Raw audio samples that filters can change. Must be encoded again before saving.",
+   "related": [
+    "concept/encoded-vs-decoded"
+   ]
+  },
+  {
+   "id": "socket/chapters",
+   "title": "Chapters",
+   "quick": "The chapter markers of a file (title and start/end times)."
+  },
+  {
+   "id": "socket/metadata",
+   "title": "Metadata",
+   "quick": "File-level tags such as title, artist or comment."
+  },
+  {
+   "id": "node/media.input",
+   "title": "Media Input",
+   "quick": "Loads a media file and exposes the whole clip plus every stream, chapter and tag inside it.",
+   "what": "Reads a file (inspecting it with ffprobe when it can) and outputs the complete Clip, collections of video, audio, subtitle, data and attachment streams, plus chapters and metadata.",
+   "why": "It is the starting point of every graph. Splitting the file into typed outputs lets you work on the whole thing or on exactly the stream you need.",
+   "whenToUse": "Add one per source file. Use the Clip output for cutting and joining; use the stream outputs when you need to treat video and audio separately.",
+   "examples": [
+    "Connect Clip to Trim Clip to cut a segment.",
+    "Connect Audio streams to Select Audio Stream to pick the commentary track."
+   ],
+   "limitations": [
+    "Without the file (for example in Export mode on another machine) streams are assumed from the 'Assume...' settings and may differ from the real file."
+   ],
+   "related": [
+    "concept/stream-selection",
+    "node/clip.trim"
+   ],
+   "technical": {
+    "ffmpegOptions": [
+     "-i <file>"
+    ],
+    "notes": "Probing uses ffprobe -show_streams -show_format -show_chapters."
+   }
+  },
+  {
+   "id": "node/stream.select_video",
+   "title": "Select Video Stream",
+   "quick": "Picks one video stream out of a collection so it can be decoded or encoded.",
+   "what": "Turns a video stream collection into one video stream, chosen by track number, index, language, title or default flag.",
+   "why": "Files can contain several video streams (alternate angles, cover art). Choosing explicitly avoids surprises.",
+   "whenToUse": "Before decoding, scaling or muxing a single video stream from a file.",
+   "related": [
+    "concept/stream-selection",
+    "node/stream.decode_video"
+   ],
+   "technical": {
+    "ffmpegOptions": [
+     "-map 0:v:N"
+    ]
+   }
+  },
+  {
+   "id": "node/stream.select_audio",
+   "title": "Select Audio Stream",
+   "quick": "Picks one audio track out of a collection, for example the Japanese or the commentary track.",
+   "what": "Turns an audio stream collection into one audio stream, chosen by track number, index, language, title or default flag.",
+   "why": "Multi-audio files are common (languages, commentary, surround/stereo). The selection is visible in the graph instead of hidden in a command.",
+   "whenToUse": "Whenever a file has more than one audio track and you want a specific one.",
+   "examples": [
+    "Select by language 'jpn' to keep the Japanese track regardless of its position."
+   ],
+   "related": [
+    "concept/stream-selection",
+    "node/stream.decode_audio"
+   ],
+   "technical": {
+    "ffmpegOptions": [
+     "-map 0:a:N",
+     "-map 0:a:m:language:xxx"
+    ]
+   }
+  },
+  {
+   "id": "node/stream.select_subtitle",
+   "title": "Select Subtitle Stream",
+   "quick": "Picks one subtitle track out of a collection so it can be placed in the output.",
+   "what": "Turns a subtitle stream collection into one subtitle stream, chosen by track number, index, language, title or default flag.",
+   "why": "Files often carry several subtitle languages; this picks the one you want to keep.",
+   "whenToUse": "When you want a specific subtitle track in the output file.",
+   "limitations": [
+    "Subtitles are copied, not re-encoded. Text subtitles such as SRT or ASS fit MKV, but MP4 only accepts mov_text, so FFmpeg may refuse some combinations. The editor does not check this yet."
+   ],
+   "related": [
+    "concept/stream-selection",
+    "node/output.mux"
+   ],
+   "technical": {
+    "ffmpegOptions": [
+     "-map 0:s:N",
+     "-c:s copy"
+    ]
+   }
+  },
+  {
+   "id": "node/stream.decode_video",
+   "title": "Decode Video",
+   "quick": "Turns a compressed video stream into raw frames so filters such as Scale can change it.",
+   "what": "Decodes an encoded video stream into decoded video frames.",
+   "why": "Filters can only work on raw frames. This node makes the change from compressed to raw explicit.",
+   "whenToUse": "Before any video filter. Not needed if you only trim or copy the whole clip.",
+   "performance": [
+    "Decoding is CPU-intensive for high resolutions and HEVC/AV1."
+   ],
+   "related": [
+    "concept/encoded-vs-decoded",
+    "node/video.scale",
+    "node/encode.video"
+   ]
+  },
+  {
+   "id": "node/stream.decode_audio",
+   "title": "Decode Audio",
+   "quick": "Turns a compressed audio stream into raw samples so filters such as Volume can change it.",
+   "what": "Decodes an encoded audio stream into decoded audio samples.",
+   "why": "Audio filters work on raw samples, so decoding must be a visible step.",
+   "whenToUse": "Before any audio filter. Audio decoding is cheap compared with video.",
+   "related": [
+    "concept/encoded-vs-decoded",
+    "node/audio.volume",
+    "node/encode.audio"
+   ]
+  },
+  {
+   "id": "node/video.scale",
+   "title": "Scale Video",
+   "quick": "Changes the resolution of video frames. Use -2 for width or height to keep the original shape.",
+   "what": "Resizes decoded video to a new width and height with the chosen scaling algorithm.",
+   "why": "Smaller files, platform size limits and matching clips of different sizes all need scaling.",
+   "whenToUse": "When exporting for a target resolution such as 1280x720 or when clips differ in size.",
+   "examples": [
+    "Width 1280, height -2: 720p-ish while keeping the aspect ratio and an even height.",
+    "Width 1920, height 1080 forces exactly 1920x1080 and can distort the picture."
+   ],
+   "limitations": [
+    "Enlarging never adds detail.",
+    "Most encoders need even dimensions; -2 guarantees that."
+   ],
+   "performance": [
+    "Bicubic is a good default; Lanczos is sharper but slower."
+   ],
+   "related": [
+    "setting/video.scale/algorithm",
+    "concept/encoded-vs-decoded"
+   ],
+   "technical": {
+    "ffmpegOptions": [
+     "-vf scale=W:H:flags=ALGO"
+    ]
+   }
+  },
+  {
+   "id": "node/audio.volume",
+   "title": "Audio Volume",
+   "quick": "Makes audio louder or quieter, either in decibels or as a multiplier.",
+   "what": "Applies a gain to decoded audio samples.",
+   "why": "Fixes quiet recordings or balances tracks before mixing or joining.",
+   "whenToUse": "After decoding audio, before encoding it.",
+   "examples": [
+    "+6 dB is about double the amplitude; -6 dB is about half.",
+    "Multiplier 0.5 halves the amplitude."
+   ],
+   "limitations": [
+    "Raising the volume past full scale clips (distorts) the sound. This is not loudness normalisation."
+   ],
+   "related": [
+    "setting/audio.volume/gain",
+    "node/stream.decode_audio"
+   ],
+   "technical": {
+    "ffmpegOptions": [
+     "-af volume=3dB",
+     "-af volume=0.5"
+    ]
+   }
+  },
+  {
+   "id": "node/encode.video",
+   "title": "Encode Video",
+   "quick": "Compresses raw video frames with the codec, quality and preset set on the export node.",
+   "what": "Turns decoded frames back into an encoded video stream.",
+   "why": "Raw frames are huge; encoding makes them small enough to store and share. Making it a node shows exactly where quality is lost.",
+   "whenToUse": "After any video filter, before muxing into a file.",
+   "performance": [
+    "The slowest step in most graphs."
+   ],
+   "related": [
+    "concept/encoded-vs-decoded",
+    "concept/crf",
+    "node/output.mux"
+   ],
+   "technical": {
+    "ffmpegOptions": [
+     "-c:v <codec>",
+     "-crf N",
+     "-preset P",
+     "-pix_fmt F"
+    ]
+   }
+  },
+  {
+   "id": "node/encode.audio",
+   "title": "Encode Audio",
+   "quick": "Compresses raw audio samples with the chosen codec and bitrate.",
+   "what": "Turns decoded audio samples back into an encoded audio stream.",
+   "why": "Raw audio is large; encoding makes it practical for distribution.",
+   "whenToUse": "After any audio filter, before muxing into a file.",
+   "related": [
+    "concept/encoded-vs-decoded",
+    "node/output.mux"
+   ],
+   "technical": {
+    "ffmpegOptions": [
+     "-c:a <codec>",
+     "-b:a <bitrate>"
+    ]
+   }
+  },
+  {
+   "id": "node/clip.trim",
+   "title": "Trim Clip",
+   "quick": "Keeps only part of a clip, by time or by frame numbers. Video, audio and subtitles are cut together.",
+   "what": "Outputs a new Clip containing just the chosen range. Time starts at the beginning of the file; the end is exclusive.",
+   "why": "Cutting a segment is the most common edit. Working on the Clip type keeps picture and sound in sync automatically.",
+   "whenToUse": "To remove intros/outros, extract a scene, or cut pieces before joining them.",
+   "examples": [
+    "Start 00:01:00, End 00:02:30 keeps 90 seconds.",
+    "Frame trim: start 100, end 250 keeps frames 100 to 249."
+   ],
+   "limitations": [
+    "The trim filter reads the file from the start, so cutting far into a long file takes time; faster input seeking is planned.",
+    "Re-encodes the kept part."
+   ],
+   "related": [
+    "node/clip.concat",
+    "node/clip.export"
+   ],
+   "technical": {
+    "ffmpegOptions": [
+     "-filter_complex trim=start=S:end=E,setpts=PTS-STARTPTS",
+     "atrim=..., asetpts=PTS-STARTPTS"
+    ]
+   }
+  },
+  {
+   "id": "node/clip.concat",
+   "title": "Concatenate Clips",
+   "quick": "Joins clips one after another into a single clip. Clips can be mismatched; they are matched automatically.",
+   "what": "Plays clip 1, then clip 2, and so on. When 'Match clips to a common format' is on, every clip is fitted to the same size, frame rate and audio format first.",
+   "why": "FFmpeg's concat filter refuses clips with different sizes, shapes or sample rates. Normalising makes it work with real-world files.",
+   "whenToUse": "Assembling a video from several recordings, or reordering parts of one file.",
+   "examples": [
+    "Intro + main + outro, even when recorded at different resolutions."
+   ],
+   "limitations": [
+    "Every clip must have the same kinds of streams: if one clip has no audio while others do, compiling stops with an explanation. Generating silence is planned.",
+    "Different aspect ratios are letterboxed, not stretched."
+   ],
+   "performance": [
+    "Re-encodes everything."
+   ],
+   "related": [
+    "node/clip.trim",
+    "setting/clip.concat/normalize"
+   ],
+   "technical": {
+    "ffmpegOptions": [
+     "concat=n=N:v=1:a=1",
+     "scale=W:H:force_original_aspect_ratio=decrease,pad=...,setsar=1,fps=F",
+     "aformat=sample_rates=R:channel_layouts=L"
+    ]
+   }
+  },
+  {
+   "id": "node/clip.export",
+   "title": "Export Clip",
+   "quick": "Saves a clip to a file with the codecs and quality you choose. The quickest way to an output.",
+   "what": "Encodes the clip's video and audio, copies subtitles, chapters and tags, and writes the file.",
+   "why": "Most exports are 'take this clip and save it'; this node does it without wiring decode and encode nodes by hand.",
+   "whenToUse": "At the end of a Clip-based graph. Use Mux Streams instead when you need to hand-pick exactly which streams go in.",
+   "related": [
+    "node/output.mux",
+    "concept/container-vs-codec",
+    "concept/crf"
+   ],
+   "technical": {
+    "ffmpegOptions": [
+     "-c:v",
+     "-crf",
+     "-preset",
+     "-c:a",
+     "-b:a",
+     "-movflags +faststart"
+    ]
+   }
+  },
+  {
+   "id": "node/output.mux",
+   "title": "Mux Streams",
+   "quick": "Builds the final file from individually chosen streams, plus optional chapters and tags.",
+   "what": "Collects encoded streams (and optionally chapters and metadata) into one output container.",
+   "why": "Gives full control over exactly which streams end up in the file and in what order.",
+   "whenToUse": "When the output is assembled from separate streams, or when you want to copy streams without re-encoding.",
+   "limitations": [
+    "The container must support every stream's codec; the validator tells you when it does not."
+   ],
+   "related": [
+    "concept/container-vs-codec",
+    "node/clip.export"
+   ],
+   "technical": {
+    "ffmpegOptions": [
+     "-map ...",
+     "-map_metadata:g",
+     "-map_chapters"
+    ]
+   }
+  },
+  {
+   "id": "port/media.input/out/clip",
+   "title": "Clip",
+   "quick": "The whole file as one clip: video, audio and subtitles together."
+  },
+  {
+   "id": "port/media.input/out/video",
+   "title": "Video streams",
+   "quick": "Every video stream in the file."
+  },
+  {
+   "id": "port/media.input/out/audio",
+   "title": "Audio streams",
+   "quick": "Every audio track in the file."
+  },
+  {
+   "id": "port/media.input/out/subtitle",
+   "title": "Subtitle streams",
+   "quick": "Every subtitle track in the file."
+  },
+  {
+   "id": "port/media.input/out/data",
+   "title": "Data streams",
+   "quick": "Data tracks such as timecode or telemetry."
+  },
+  {
+   "id": "port/media.input/out/attachments",
+   "title": "Attachments",
+   "quick": "Files embedded in the container, such as fonts or cover images."
+  },
+  {
+   "id": "port/media.input/out/chapters",
+   "title": "Chapters",
+   "quick": "Chapter markers of the file."
+  },
+  {
+   "id": "port/media.input/out/metadata",
+   "title": "Metadata",
+   "quick": "File-level tags such as title and artist."
+  },
+  {
+   "id": "port/stream.select/in/collection",
+   "title": "Streams",
+   "quick": "The collection to choose a stream from."
+  },
+  {
+   "id": "port/stream.select/out/stream",
+   "title": "Selected stream",
+   "quick": "The one stream that matched your selection."
+  },
+  {
+   "id": "port/stream.decode_video/in/stream",
+   "title": "Video stream",
+   "quick": "A compressed video stream to decode."
+  },
+  {
+   "id": "port/stream.decode_video/out/frames",
+   "title": "Frames",
+   "quick": "Raw video frames ready for filters."
+  },
+  {
+   "id": "port/stream.decode_audio/in/stream",
+   "title": "Audio stream",
+   "quick": "A compressed audio stream to decode."
+  },
+  {
+   "id": "port/stream.decode_audio/out/samples",
+   "title": "Samples",
+   "quick": "Raw audio samples ready for filters."
+  },
+  {
+   "id": "port/video.scale/in/frames",
+   "title": "Frames",
+   "quick": "Raw video frames to resize."
+  },
+  {
+   "id": "port/video.scale/out/frames",
+   "title": "Frames",
+   "quick": "The resized video frames."
+  },
+  {
+   "id": "port/audio.volume/in/samples",
+   "title": "Samples",
+   "quick": "Raw audio samples to adjust."
+  },
+  {
+   "id": "port/audio.volume/out/samples",
+   "title": "Samples",
+   "quick": "The audio with the volume change applied."
+  },
+  {
+   "id": "port/encode.video/in/frames",
+   "title": "Frames",
+   "quick": "Raw video frames to compress."
+  },
+  {
+   "id": "port/encode.video/out/stream",
+   "title": "Video stream",
+   "quick": "The compressed video, ready to mux."
+  },
+  {
+   "id": "port/encode.audio/in/samples",
+   "title": "Samples",
+   "quick": "Raw audio samples to compress."
+  },
+  {
+   "id": "port/encode.audio/out/stream",
+   "title": "Audio stream",
+   "quick": "The compressed audio, ready to mux."
+  },
+  {
+   "id": "port/clip.trim/in/clip",
+   "title": "Clip",
+   "quick": "The clip to cut."
+  },
+  {
+   "id": "port/clip.trim/out/clip",
+   "title": "Clip",
+   "quick": "The part of the clip that was kept."
+  },
+  {
+   "id": "port/clip.concat/in/clip",
+   "title": "Clip",
+   "quick": "A clip to add to the sequence, in order from the top."
+  },
+  {
+   "id": "port/clip.concat/out/clip",
+   "title": "Clip",
+   "quick": "All input clips joined end to end."
+  },
+  {
+   "id": "port/clip.export/in/clip",
+   "title": "Clip",
+   "quick": "The clip to save to a file."
+  },
+  {
+   "id": "port/output.mux/in/streams",
+   "title": "Streams",
+   "quick": "Encoded streams to place in the file. You can connect several."
+  },
+  {
+   "id": "port/output.mux/in/chapters",
+   "title": "Chapters",
+   "quick": "Optional chapters to write. Leave empty to drop chapters."
+  },
+  {
+   "id": "port/output.mux/in/metadata",
+   "title": "Metadata",
+   "quick": "Optional file-level tags to write. Leave empty to drop them."
+  },
+  {
+   "id": "setting/media.input/path",
+   "title": "File",
+   "quick": "Path to the media file. It is inspected so the graph knows its streams."
+  },
+  {
+   "id": "setting/media.input/assumeVideo",
+   "title": "Assume it has video",
+   "quick": "Used when the file can't be inspected (Export mode): pretend the file has a video stream."
+  },
+  {
+   "id": "setting/media.input/assumeAudio",
+   "title": "Assume it has audio",
+   "quick": "Used when the file can't be inspected: pretend the file has an audio stream."
+  },
+  {
+   "id": "setting/media.input/assumeWidth",
+   "title": "Assumed width",
+   "quick": "Width used for planning when the real file can't be inspected."
+  },
+  {
+   "id": "setting/media.input/assumeHeight",
+   "title": "Assumed height",
+   "quick": "Height used for planning when the real file can't be inspected."
+  },
+  {
+   "id": "setting/media.input/assumeFps",
+   "title": "Assumed frame rate",
+   "quick": "Frame rate used for planning when the real file can't be inspected."
+  },
+  {
+   "id": "setting/media.input/assumeSampleRate",
+   "title": "Assumed audio sample rate",
+   "quick": "Audio sample rate used for planning when the real file can't be inspected."
+  },
+  {
+   "id": "setting/stream.select/mode",
+   "title": "Select by",
+   "quick": "How to choose the stream: track number, absolute index, language, title or default flag."
+  },
+  {
+   "id": "setting/stream.select/value",
+   "title": "Value",
+   "quick": "What to match, such as 1 for the first track or 'jpn' for Japanese."
+  },
+  {
+   "id": "setting/video.scale/width",
+   "title": "Width",
+   "quick": "Output width in pixels. Use -2 to keep the shape and an even size."
+  },
+  {
+   "id": "setting/video.scale/height",
+   "title": "Height",
+   "quick": "Output height in pixels. Use -2 to keep the shape and an even size."
+  },
+  {
+   "id": "setting/video.scale/algorithm",
+   "title": "Scaling algorithm",
+   "quick": "How pixels are recalculated when resizing. Bicubic is a good default."
+  },
+  {
+   "id": "setting/audio.volume/gain",
+   "title": "Gain",
+   "quick": "How much to change the volume, in the unit chosen below."
+  },
+  {
+   "id": "setting/audio.volume/unit",
+   "title": "Unit",
+   "quick": "Decibels (+6 is about twice as loud) or a plain multiplier (0.5 is half)."
+  },
+  {
+   "id": "setting/clip.trim/unit",
+   "title": "Trim by",
+   "quick": "Choose time ranges or exact frame numbers."
+  },
+  {
+   "id": "setting/clip.trim/start",
+   "title": "Start",
+   "quick": "Where the kept part begins. Accepts seconds or HH:MM:SS.mmm.",
+   "technical": {
+    "ffmpegOptions": [
+     "trim=start="
+    ],
+    "notes": "Time formats: 90, 90.5, 01:30, 00:01:30.500."
+   }
+  },
+  {
+   "id": "setting/clip.trim/end",
+   "title": "End",
+   "quick": "Where the kept part ends (not included). Leave empty to use Duration or keep to the end."
+  },
+  {
+   "id": "setting/clip.trim/duration",
+   "title": "Duration",
+   "quick": "How long to keep, as an alternative to an end time."
+  },
+  {
+   "id": "setting/clip.trim/startFrame",
+   "title": "Start frame",
+   "quick": "The first frame to keep, counting from 0."
+  },
+  {
+   "id": "setting/clip.trim/endFrame",
+   "title": "End frame (exclusive)",
+   "quick": "The frame after the last one to keep."
+  },
+  {
+   "id": "setting/clip.concat/inputCount",
+   "title": "Number of clips",
+   "quick": "How many clip inputs this node has."
+  },
+  {
+   "id": "setting/clip.concat/normalize",
+   "title": "Match clips to a common format",
+   "quick": "Fit all clips to one size, frame rate and audio format so mismatched files can be joined."
+  },
+  {
+   "id": "setting/clip.concat/width",
+   "title": "Target width",
+   "quick": "Width all clips are fitted to. 0 uses the first clip's width."
+  },
+  {
+   "id": "setting/clip.concat/height",
+   "title": "Target height",
+   "quick": "Height all clips are fitted to. 0 uses the first clip's height."
+  },
+  {
+   "id": "setting/clip.concat/fps",
+   "title": "Target frame rate",
+   "quick": "Frame rate all clips are converted to. 0 uses the first clip's."
+  },
+  {
+   "id": "setting/clip.concat/sampleRate",
+   "title": "Target sample rate",
+   "quick": "Audio sample rate all clips are converted to. 0 uses the first clip's."
+  },
+  {
+   "id": "setting/shared/output-path",
+   "title": "Output file",
+   "quick": "Where to write the result. The extension picks the container (.mp4, .mkv, .webm)."
+  },
+  {
+   "id": "setting/shared/overwrite",
+   "title": "Overwrite existing file",
+   "quick": "Replace the output file if it exists. Off makes FFmpeg refuse instead."
+  },
+  {
+   "id": "setting/shared/video-codec",
+   "title": "Video codec",
+   "quick": "How video is compressed. H.264 plays everywhere; H.265 and AV1 give smaller files but are slower.",
+   "related": [
+    "concept/container-vs-codec"
+   ]
+  },
+  {
+   "id": "setting/shared/quality",
+   "title": "Quality (CRF)",
+   "quick": "Lower is better quality and a bigger file. Around 18-28 for H.264 and H.265.",
+   "related": [
+    "concept/crf"
+   ],
+   "whenToUse": null
+  },
+  {
+   "id": "setting/shared/preset",
+   "title": "Encoder preset",
+   "quick": "Speed versus compression. Slower presets make smaller files at the same quality."
+  },
+  {
+   "id": "setting/shared/pixel-format",
+   "title": "Pixel format",
+   "quick": "Colour layout of the output. yuv420p plays on almost everything.",
+   "related": [
+    "concept/pixel-format"
+   ]
+  },
+  {
+   "id": "setting/shared/audio-codec",
+   "title": "Audio codec",
+   "quick": "How audio is compressed. AAC is the safe choice for MP4; Opus for WebM."
+  },
+  {
+   "id": "setting/shared/audio-bitrate",
+   "title": "Audio bitrate",
+   "quick": "Bits per second for audio, such as 128k or 192k. Ignored by lossless codecs."
+  },
+  {
+   "id": "setting/shared/faststart",
+   "title": "Fast start (MP4/MOV)",
+   "quick": "Moves the index to the file's start so web players can begin before it fully downloads.",
+   "technical": {
+    "ffmpegOptions": [
+     "-movflags +faststart"
+    ],
+    "notes": "Only applies to MP4, MOV and M4A; ignored for other containers."
+   }
+  },
+  {
+   "id": "setting/shared/extra-args",
+   "title": "Extra FFmpeg arguments",
+   "quick": "Advanced: extra options added to the command as written. Not checked by the editor.",
+   "limitations": [
+    "Arguments are appended verbatim; a wrong option makes FFmpeg fail and the editor can't predict that."
+   ]
+  },
+  {
+   "id": "choice/video-codec/libx264",
+   "title": "H.264 (libx264)",
+   "quick": "The most compatible video codec: plays on practically every device and browser.",
+   "what": "The software H.264/AVC encoder from x264. The default choice for general use.",
+   "why": "Universal playback and fast encoding, with good quality at moderate sizes.",
+   "whenToUse": "Whenever the file must play everywhere: web, phones, TVs, editors.",
+   "examples": [
+    "Web video, social uploads, sharing files with others."
+   ],
+   "limitations": [
+    "Larger files than H.265 or AV1 at the same quality."
+   ],
+   "compatibility": [
+    "Plays on essentially every device made in the last 15 years.",
+    "Fits MP4, MKV, MOV."
+   ],
+   "performance": [
+    "Fast. The best speed-to-quality balance of the common codecs."
+   ],
+   "related": [
+    "concept/crf",
+    "choice/video-codec/libx265"
+   ],
+   "technical": {
+    "ffmpegOptions": [
+     "-c:v libx264",
+     "-crf 23 (default)",
+     "-preset medium"
+    ]
+   }
+  },
+  {
+   "id": "choice/video-codec/libx265",
+   "title": "H.265 / HEVC (libx265)",
+   "quick": "Smaller files than H.264 at the same quality, but slower to encode and not supported everywhere.",
+   "what": "The software H.265/HEVC encoder from x265.",
+   "why": "Roughly 30-50% smaller than H.264 at similar quality, useful for large or archival files.",
+   "whenToUse": "When file size matters and you control where it will be played.",
+   "examples": [
+    "4K footage, archives, files for Apple devices and modern TVs."
+   ],
+   "limitations": [
+    "Slower to encode.",
+    "Some older devices and many browsers can't play it."
+   ],
+   "compatibility": [
+    "Plays on most phones, TVs and PCs from about 2016 on; browser support is patchy.",
+    "In MP4 the editor adds the hvc1 tag so Apple players accept it.",
+    "Fits MP4, MKV, MOV."
+   ],
+   "performance": [
+    "Several times slower to encode than H.264 at comparable presets."
+   ],
+   "related": [
+    "concept/crf",
+    "choice/video-codec/libx264"
+   ],
+   "technical": {
+    "ffmpegOptions": [
+     "-c:v libx265",
+     "-crf 28 (default)",
+     "-tag:v hvc1 (MP4/MOV)"
+    ]
+   }
+  },
+  {
+   "id": "choice/video-codec/libvpx-vp9",
+   "title": "VP9 (libvpx-vp9)",
+   "quick": "Open, royalty-free codec used by WebM and YouTube. Good compression, slow to encode.",
+   "what": "Google's VP9 encoder. Quality is set with CRF 0-63 together with a zero bitrate.",
+   "why": "Efficient compression without licensing, natively supported by browsers.",
+   "whenToUse": "WebM output for the web.",
+   "compatibility": [
+    "Works in all modern browsers; limited on TVs and Apple devices.",
+    "Fits WebM and MKV."
+   ],
+   "performance": [
+    "Slow, and much slower than H.264."
+   ],
+   "related": [
+    "concept/crf",
+    "choice/audio-codec/libopus"
+   ],
+   "technical": {
+    "ffmpegOptions": [
+     "-c:v libvpx-vp9",
+     "-b:v 0 -crf 31"
+    ]
+   }
+  },
+  {
+   "id": "choice/video-codec/libsvtav1",
+   "title": "AV1 (SVT-AV1)",
+   "quick": "A modern, very efficient royalty-free codec. SVT-AV1 is the fast AV1 encoder.",
+   "what": "Intel/Netflix's SVT-AV1 encoder for the AV1 codec.",
+   "why": "Smaller files than H.265 at equal quality, with no licence fees, at much more practical speeds than libaom.",
+   "whenToUse": "When you want the smallest files and the target can play AV1.",
+   "limitations": [
+    "Not available in every FFmpeg build."
+   ],
+   "compatibility": [
+    "Playback needs a recent browser, phone or GPU; older hardware decodes it in software, slowly.",
+    "Fits MP4, MKV, WebM."
+   ],
+   "performance": [
+    "Slower than H.264 but far faster than libaom."
+   ],
+   "related": [
+    "concept/crf",
+    "choice/video-codec/libaom-av1"
+   ],
+   "technical": {
+    "ffmpegOptions": [
+     "-c:v libsvtav1",
+     "-crf 30"
+    ]
+   }
+  },
+  {
+   "id": "choice/video-codec/libaom-av1",
+   "title": "AV1 (libaom)",
+   "quick": "The reference AV1 encoder. Excellent compression but very slow.",
+   "what": "The reference implementation of AV1 from the AOMedia project.",
+   "why": "Highest compression efficiency available, when time does not matter.",
+   "whenToUse": "Archival or final delivery when you can wait. Prefer SVT-AV1 for normal use.",
+   "compatibility": [
+    "Same playback requirements as any AV1 file."
+   ],
+   "performance": [
+    "Extremely slow; SVT-AV1 is usually the better choice."
+   ],
+   "related": [
+    "choice/video-codec/libsvtav1"
+   ],
+   "technical": {
+    "ffmpegOptions": [
+     "-c:v libaom-av1",
+     "-crf 30 -b:v 0"
+    ]
+   }
+  },
+  {
+   "id": "choice/video-codec/h264_nvenc",
+   "title": "H.264 (NVIDIA NVENC)",
+   "quick": "H.264 encoded by an NVIDIA graphics card. Very fast, but larger files than libx264 at equal quality.",
+   "what": "Hardware H.264 encoder on NVIDIA GPUs.",
+   "why": "Offloads encoding to the GPU for real-time or batch speed.",
+   "whenToUse": "When speed matters more than file size.",
+   "limitations": [
+    "Needs an NVIDIA GPU and driver. Appearing in FFmpeg's list does not guarantee the machine can use it."
+   ],
+   "performance": [
+    "Many times faster than software encoding."
+   ],
+   "related": [
+    "choice/video-codec/libx264"
+   ],
+   "technical": {
+    "ffmpegOptions": [
+     "-c:v h264_nvenc",
+     "-cq N"
+    ]
+   }
+  },
+  {
+   "id": "choice/video-codec/hevc_nvenc",
+   "title": "H.265 (NVIDIA NVENC)",
+   "quick": "H.265 encoded by an NVIDIA graphics card. Fast; needs a compatible GPU.",
+   "what": "Hardware HEVC encoder on NVIDIA GPUs.",
+   "why": "Fast HEVC encoding with the smaller-file benefits of H.265.",
+   "whenToUse": "Large HEVC jobs where speed matters more than the last bit of efficiency.",
+   "limitations": [
+    "Needs an NVIDIA GPU and driver. Appearing in FFmpeg's list does not guarantee the machine can use it."
+   ],
+   "performance": [
+    "Many times faster than libx265."
+   ],
+   "related": [
+    "choice/video-codec/libx265"
+   ],
+   "technical": {
+    "ffmpegOptions": [
+     "-c:v hevc_nvenc",
+     "-cq N"
+    ]
+   }
+  },
+  {
+   "id": "choice/x26x-preset/ultrafast",
+   "title": "Ultrafast",
+   "quick": "Fastest encoding, biggest files. For quick previews.",
+   "performance": [
+    "Largest files for the quality; use for tests."
+   ],
+   "related": [
+    "setting/shared/preset"
+   ],
+   "technical": {
+    "ffmpegOptions": [
+     "-preset ultrafast"
+    ]
+   }
+  },
+  {
+   "id": "choice/x26x-preset/veryfast",
+   "title": "Very fast",
+   "quick": "Quick encoding with fairly large files.",
+   "performance": [
+    "Good for drafts and long batches."
+   ],
+   "related": [
+    "setting/shared/preset"
+   ],
+   "technical": {
+    "ffmpegOptions": [
+     "-preset veryfast"
+    ]
+   }
+  },
+  {
+   "id": "choice/x26x-preset/fast",
+   "title": "Fast",
+   "quick": "A bit faster than the default, slightly bigger files.",
+   "performance": [
+    "Slightly bigger files than medium."
+   ],
+   "related": [
+    "setting/shared/preset"
+   ],
+   "technical": {
+    "ffmpegOptions": [
+     "-preset fast"
+    ]
+   }
+  },
+  {
+   "id": "choice/x26x-preset/medium",
+   "title": "Medium",
+   "quick": "The default balance of speed and file size.",
+   "performance": [
+    "The encoder's default."
+   ],
+   "related": [
+    "setting/shared/preset"
+   ],
+   "technical": {
+    "ffmpegOptions": [
+     "-preset medium"
+    ]
+   }
+  },
+  {
+   "id": "choice/x26x-preset/slow",
+   "title": "Slow",
+   "quick": "Slower encoding for smaller files at the same quality.",
+   "performance": [
+    "A good choice for final exports."
+   ],
+   "related": [
+    "setting/shared/preset"
+   ],
+   "technical": {
+    "ffmpegOptions": [
+     "-preset slow"
+    ]
+   }
+  },
+  {
+   "id": "choice/x26x-preset/veryslow",
+   "title": "Very slow",
+   "quick": "Smallest files but a long wait for a small gain.",
+   "performance": [
+    "Rarely worth it beyond slow."
+   ],
+   "related": [
+    "setting/shared/preset"
+   ],
+   "technical": {
+    "ffmpegOptions": [
+     "-preset veryslow"
+    ]
+   }
+  },
+  {
+   "id": "choice/pixel-format/yuv420p",
+   "title": "yuv420p (8-bit 4:2:0)",
+   "quick": "The standard format that plays almost everywhere. Choose this unless you need something else.",
+   "what": "8 bits per channel with colour stored at half resolution both ways.",
+   "why": "The only format all hardware decoders, browsers and phones reliably accept for H.264.",
+   "whenToUse": "Almost always for sharing or uploading.",
+   "limitations": [
+    "Slightly less colour detail on sharp coloured edges such as screen recordings."
+   ],
+   "compatibility": [
+    "Supported by essentially every player and platform."
+   ],
+   "related": [
+    "concept/pixel-format"
+   ],
+   "technical": {
+    "ffmpegOptions": [
+     "-pix_fmt yuv420p"
+    ]
+   }
+  },
+  {
+   "id": "choice/pixel-format/yuv422p",
+   "title": "yuv422p (8-bit 4:2:2)",
+   "quick": "Keeps twice the colour detail of yuv420p. Used in professional workflows; many players can't show it.",
+   "compatibility": [
+    "Many hardware decoders and browsers reject it."
+   ],
+   "related": [
+    "concept/pixel-format"
+   ],
+   "technical": {
+    "ffmpegOptions": [
+     "-pix_fmt yuv422p"
+    ]
+   }
+  },
+  {
+   "id": "choice/pixel-format/yuv444p",
+   "title": "yuv444p (8-bit 4:4:4)",
+   "quick": "Full colour resolution. Best for screen captures and graphics; poorly supported for playback.",
+   "compatibility": [
+    "Rarely supported by hardware decoders or browsers."
+   ],
+   "related": [
+    "concept/pixel-format"
+   ],
+   "technical": {
+    "ffmpegOptions": [
+     "-pix_fmt yuv444p"
+    ]
+   }
+  },
+  {
+   "id": "choice/pixel-format/yuv420p10le",
+   "title": "yuv420p10le (10-bit 4:2:0)",
+   "quick": "10 bits per channel: smoother gradients and HDR support. Needs H.265 or AV1 for good compatibility.",
+   "compatibility": [
+    "Well supported with H.265 and AV1; poorly with H.264."
+   ],
+   "performance": [
+    "Slightly slower to encode and decode than 8-bit."
+   ],
+   "related": [
+    "concept/pixel-format"
+   ],
+   "technical": {
+    "ffmpegOptions": [
+     "-pix_fmt yuv420p10le"
+    ]
+   }
+  },
+  {
+   "id": "choice/audio-codec/aac",
+   "title": "AAC",
+   "quick": "The standard audio codec for MP4. Plays everywhere. 128-192k is good for stereo.",
+   "compatibility": [
+    "Universal in MP4, MOV, MKV."
+   ],
+   "related": [
+    "setting/shared/audio-bitrate"
+   ],
+   "technical": {
+    "ffmpegOptions": [
+     "-c:a aac",
+     "-b:a 192k"
+    ]
+   }
+  },
+  {
+   "id": "choice/audio-codec/libopus",
+   "title": "Opus",
+   "quick": "Excellent quality at low bitrates. The standard for WebM and widely supported on the web.",
+   "compatibility": [
+    "Fits WebM, MKV and Ogg; newer MP4 players support it; older devices may not."
+   ],
+   "related": [
+    "choice/video-codec/libvpx-vp9"
+   ],
+   "technical": {
+    "ffmpegOptions": [
+     "-c:a libopus",
+     "-b:a 128k"
+    ]
+   }
+  },
+  {
+   "id": "choice/audio-codec/libmp3lame",
+   "title": "MP3",
+   "quick": "The old universal audio format. Works everywhere, less efficient than AAC or Opus.",
+   "compatibility": [
+    "Plays on nearly everything."
+   ],
+   "technical": {
+    "ffmpegOptions": [
+     "-c:a libmp3lame",
+     "-b:a 192k"
+    ]
+   }
+  },
+  {
+   "id": "choice/audio-codec/flac",
+   "title": "FLAC (lossless)",
+   "quick": "Lossless compression: exact audio, about half the size of raw. Large files, no bitrate setting.",
+   "limitations": [
+    "The bitrate setting is ignored."
+   ],
+   "compatibility": [
+    "Fits MKV and FLAC files; limited in MP4 players."
+   ],
+   "technical": {
+    "ffmpegOptions": [
+     "-c:a flac"
+    ]
+   }
+  },
+  {
+   "id": "choice/audio-codec/libvorbis",
+   "title": "Vorbis",
+   "quick": "An older open audio codec used in WebM and Ogg. Prefer Opus for new work.",
+   "compatibility": [
+    "Fits WebM, MKV and Ogg."
+   ],
+   "technical": {
+    "ffmpegOptions": [
+     "-c:a libvorbis",
+     "-b:a 128k"
+    ]
+   }
+  },
+  {
+   "id": "choice/audio-codec/ac3",
+   "title": "Dolby Digital (AC-3)",
+   "quick": "Surround-sound codec used on DVDs, broadcast and TVs. Usually 192-640 kbps.",
+   "compatibility": [
+    "Widely supported by TVs and receivers; fits MP4 and MKV."
+   ],
+   "technical": {
+    "ffmpegOptions": [
+     "-c:a ac3",
+     "-b:a 448k"
+    ]
+   }
+  },
+  {
+   "id": "choice/audio-codec/pcm_s16le",
+   "title": "PCM 16-bit (WAV)",
+   "quick": "Uncompressed 16-bit audio. Exact and simple, but very large files.",
+   "limitations": [
+    "The bitrate setting is ignored."
+   ],
+   "compatibility": [
+    "Fits WAV and MKV; not allowed in MP4."
+   ],
+   "technical": {
+    "ffmpegOptions": [
+     "-c:a pcm_s16le"
+    ]
+   }
+  },
+  {
+   "id": "choice/scale-algorithm/bicubic",
+   "title": "Bicubic",
+   "quick": "A good all-round default: smooth results at reasonable speed.",
+   "technical": {
+    "ffmpegOptions": [
+     "flags=bicubic"
+    ]
+   }
+  },
+  {
+   "id": "choice/scale-algorithm/bilinear",
+   "title": "Bilinear",
+   "quick": "Fast and soft. Fine for quick drafts.",
+   "technical": {
+    "ffmpegOptions": [
+     "flags=bilinear"
+    ]
+   }
+  },
+  {
+   "id": "choice/scale-algorithm/lanczos",
+   "title": "Lanczos",
+   "quick": "Sharper results when shrinking, with a small risk of ringing. A bit slower.",
+   "technical": {
+    "ffmpegOptions": [
+     "flags=lanczos"
+    ]
+   }
+  },
+  {
+   "id": "choice/scale-algorithm/neighbor",
+   "title": "Nearest neighbour",
+   "quick": "No smoothing: hard pixel edges. For pixel art and exact enlargement.",
+   "technical": {
+    "ffmpegOptions": [
+     "flags=neighbor"
+    ]
+   }
+  },
+  {
+   "id": "choice/volume-unit/db",
+   "title": "Decibels (dB)",
+   "quick": "A logarithmic scale: +6 dB is about twice the amplitude, -6 dB about half, 0 changes nothing.",
+   "technical": {
+    "ffmpegOptions": [
+     "volume=6dB"
+    ]
+   }
+  },
+  {
+   "id": "choice/volume-unit/linear",
+   "title": "Multiplier",
+   "quick": "A plain factor: 1 changes nothing, 0.5 halves the amplitude, 2 doubles it.",
+   "technical": {
+    "ffmpegOptions": [
+     "volume=0.5"
+    ]
+   }
+  },
+  {
+   "id": "choice/trim-unit/time",
+   "title": "Time",
+   "quick": "Cut by timestamps such as 00:01:30. Works for any clip."
+  },
+  {
+   "id": "choice/trim-unit/frames",
+   "title": "Frame numbers",
+   "quick": "Cut at exact frame numbers. Precise, but only video; frame numbers count from 0.",
+   "limitations": [
+    "Frame numbers refer to the video, so audio is cut at the matching time."
+   ]
+  },
+  {
+   "id": "choice/stream-select-mode/position",
+   "title": "Track number",
+   "quick": "Counts tracks of this kind starting at 1: '1' is the first audio track.",
+   "technical": {
+    "ffmpegOptions": [
+     "0:a:0"
+    ]
+   }
+  },
+  {
+   "id": "choice/stream-select-mode/index",
+   "title": "Stream index",
+   "quick": "The file's absolute stream number, as FFmpeg and ffprobe list it (starting at 0).",
+   "technical": {
+    "ffmpegOptions": [
+     "0:N"
+    ]
+   }
+  },
+  {
+   "id": "choice/stream-select-mode/language",
+   "title": "Language",
+   "quick": "Matches the language tag, such as 'eng' or 'jpn'. Independent of track order.",
+   "technical": {
+    "ffmpegOptions": [
+     "0:a:m:language:jpn"
+    ]
+   }
+  },
+  {
+   "id": "choice/stream-select-mode/title",
+   "title": "Title",
+   "quick": "Matches the track's title tag exactly, such as 'Commentary'.",
+   "technical": {
+    "ffmpegOptions": [
+     "0:a:m:title:Commentary"
+    ]
+   }
+  },
+  {
+   "id": "choice/stream-select-mode/default",
+   "title": "Default flag",
+   "quick": "Picks the track the file marks as default.",
+   "technical": {
+    "ffmpegOptions": [
+     "disposition=default"
+    ]
+   }
+  }
+ ]
+}

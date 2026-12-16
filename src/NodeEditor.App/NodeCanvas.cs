@@ -1,0 +1,579 @@
+using System.Globalization;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Controls.Primitives;
+using Avalonia.Interactivity;
+using NodeEditor.Core.Graph;
+using NodeEditor.Core.Validation;
+using NodeEditor.Presentation;
+
+namespace NodeEditor.App;
+
+/// <summary>
+/// Draws a <see cref="CanvasViewModel"/> and forwards pointer input to it. It contains no editing logic:
+/// hit-testing, selection, moving, connecting and the explanations all come from the view model.
+/// It draws its own background; headless tests confirm empty-space clicks reach it.
+/// </summary>
+public sealed class NodeCanvas : Control
+{
+    private enum Gesture { None, Pan, Move, Connect, Band, Frame, FrameResize, Waypoint, Minimap }
+
+    private CanvasViewModel? _vm;
+    private double _scale = 1;
+    private Vector _offset = new(40, 40);
+    private Gesture _gesture;
+    private Point _lastCanvas, _lastScreen, _bandStart, _bandEnd, _moveStart, _pointerCanvas;
+    private bool _moved;
+
+    private static readonly Typeface Face = new("Segoe UI, Inter, Helvetica, Arial, sans-serif");
+    private static readonly Typeface Bold = new("Segoe UI, Inter, Helvetica, Arial, sans-serif", FontStyle.Normal, FontWeight.SemiBold, FontStretch.Normal);
+
+    public NodeCanvas()
+    {
+        Focusable = true;
+        ClipToBounds = true;
+        DragDrop.SetAllowDrop(this, true);
+        AddHandler(DragDrop.DragOverEvent, OnDragOver);
+        AddHandler(DragDrop.DropEvent, OnDrop);
+    }
+
+    /// <summary>The data format the palette puts on a drag: the node type id (or "template:name").</summary>
+    public const string DragFormat = "ffmpeg-node-editor/node-type";
+
+    public double Scale => _scale;
+    public Vector Offset => _offset;
+
+    /// <summary>The last context menu that was shown (also lets tests look at it without a real popup).</summary>
+    public IReadOnlyList<MenuEntry> LastMenu { get; private set; } = Array.Empty<MenuEntry>();
+
+    private void OnDragOver(object? sender, DragEventArgs e)
+    {
+        e.DragEffects = e.Data.Contains(DragFormat) ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private void OnDrop(object? sender, DragEventArgs e)
+    {
+        if (e.Data.Get(DragFormat) is string id) DropNode(id, e.GetPosition(this));
+        e.Handled = true;
+    }
+
+    /// <summary>Adds a node type (or a saved group) so it is centred on a screen position. Used by dropping from the palette.</summary>
+    public void DropNode(string typeId, Point screen)
+    {
+        if (_vm is null) return;
+        var p = ToCanvas(screen);
+        if (typeId.StartsWith("template:")) _vm.InsertTemplate(typeId["template:".Length..], p.X - NodeLayout.Width / 2, p.Y - 20);
+        else _vm.AddNode(typeId, p.X - NodeLayout.Width / 2, p.Y - NodeLayout.HeaderHeight / 2);
+    }
+
+    // ------------------------------------------------------------------ view control
+
+    public void CenterOn(Point canvasPoint)
+    {
+        _offset = new Vector(Bounds.Width / 2 - canvasPoint.X * _scale, Bounds.Height / 2 - canvasPoint.Y * _scale);
+        InvalidateVisual();
+    }
+
+    private Rect? ContentBounds(bool selectionOnly)
+    {
+        if (_vm is null) return null;
+        var rects = new List<Rect>();
+        if (selectionOnly)
+        {
+            rects.AddRange(_vm.SelectedNodes.Select(n => new Rect(n.X, n.Y, n.Width, n.Height)));
+            if (_vm.SelectedFrame is { } sf) rects.Add(new Rect(sf.X, sf.Y, sf.Width, sf.Height));
+        }
+        else
+        {
+            rects.AddRange(_vm.Nodes.Select(n => new Rect(n.X, n.Y, n.Width, n.Height)));
+            rects.AddRange(_vm.Frames.Select(f => new Rect(f.X, f.Y, f.Width, f.Height)));
+        }
+        if (rects.Count == 0) return null;
+        return rects.Aggregate((a, b) => a.Union(b));
+    }
+
+    /// <summary>Zooms and pans so everything (or only the selection) fits in the window.</summary>
+    public void ZoomToFit(bool selectionOnly = false)
+    {
+        var box = ContentBounds(selectionOnly) ?? (selectionOnly ? ContentBounds(false) : null);
+        if (box is not { } b || Bounds.Width < 10 || Bounds.Height < 10) return;
+        const double margin = 70;
+        _scale = Math.Clamp(Math.Min((Bounds.Width - margin) / Math.Max(b.Width, 1), (Bounds.Height - margin) / Math.Max(b.Height, 1)), 0.25, 1.5);
+        CenterOn(b.Center);
+    }
+
+    // ------------------------------------------------------------------ view model wiring
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (_vm is not null) { _vm.Invalidated -= InvalidateVisual; _vm.FitRequested -= ZoomToFit; }
+        _vm = DataContext as CanvasViewModel;
+        if (_vm is not null) { _vm.Invalidated += InvalidateVisual; _vm.FitRequested += ZoomToFit; }
+        InvalidateVisual();
+    }
+
+    /// <summary>Where the middle of the visible area is, in canvas coordinates (new nodes appear here).</summary>
+    public Point ViewCenter => ToCanvas(new Point(Bounds.Width / 2, Bounds.Height / 2));
+
+    private Point ToCanvas(Point screen) => new((screen.X - _offset.X) / _scale, (screen.Y - _offset.Y) / _scale);
+
+    // ------------------------------------------------------------------ colours
+
+    private static Color CategoryColor(string category) => category switch
+    {
+        "video" => Color.Parse("#4DA3FF"),
+        "audio" => Color.Parse("#4FD18B"),
+        "subtitle" => Color.Parse("#F2C94C"),
+        "data" => Color.Parse("#B28DFF"),
+        "attachment" => Color.Parse("#C98B5B"),
+        "chapters" => Color.Parse("#FF8FB1"),
+        "metadata" => Color.Parse("#9AA5B1"),
+        "clip" => Color.Parse("#FF9F43"),
+        _ => Color.Parse("#CCCCCC"),
+    };
+
+    private static readonly Color Error = Color.Parse("#E5484D");
+    private static readonly Color Warning = Color.Parse("#F5A524");
+    private static readonly Color Good = Color.Parse("#46D369");
+
+    private static FormattedText Text(string text, double size, IBrush brush, bool bold = false) =>
+        new(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, bold ? Bold : Face, size, brush);
+
+    // ------------------------------------------------------------------ rendering
+
+    public override void Render(DrawingContext context)
+    {
+        context.DrawRectangle(new SolidColorBrush(Color.Parse("#1B1C20")), null, new Rect(Bounds.Size));
+        DrawGrid(context);
+        if (_vm is null) return;
+
+        using (context.PushTransform(Matrix.CreateScale(_scale, _scale) * Matrix.CreateTranslation(_offset.X, _offset.Y)))
+        {
+            foreach (var f in _vm.Frames) DrawFrame(context, f);
+            foreach (var c in _vm.Connections) DrawConnection(context, c);
+            foreach (var n in _vm.Nodes) DrawNode(context, n);
+            foreach (var c in _vm.Connections) DrawWaypoints(context, c);
+            DrawGuides(context);
+            DrawDraft(context);
+            if (_gesture == Gesture.Band)
+                context.DrawRectangle(new SolidColorBrush(Color.FromArgb(30, 90, 169, 255)), new Pen(new SolidColorBrush(Color.Parse("#5AA9FF")), 1 / _scale),
+                    new Rect(_bandStart, _bandEnd));
+        }
+        if (_vm.ShowMinimap) DrawMinimap(context);
+    }
+
+    private static Color FrameColor(string name) => name switch
+    {
+        "green" => Color.Parse("#4FD18B"), "orange" => Color.Parse("#FF9F43"), "purple" => Color.Parse("#B28DFF"),
+        "red" => Color.Parse("#E5484D"), "gray" => Color.Parse("#9AA5B1"), _ => Color.Parse("#4DA3FF"),
+    };
+
+    private void DrawFrame(DrawingContext context, FrameViewModel f)
+    {
+        var c = FrameColor(f.Color);
+        var body = new Rect(f.X, f.Y, f.Width, f.Height);
+        var border = new Pen(new SolidColorBrush(f.IsSelected ? Colors.White : Color.FromArgb(150, c.R, c.G, c.B)), f.IsSelected ? 2.5 : 1.5);
+        context.DrawRectangle(new SolidColorBrush(Color.FromArgb(26, c.R, c.G, c.B)), border, body, 10, 10);
+        context.DrawRectangle(new SolidColorBrush(Color.FromArgb(85, c.R, c.G, c.B)), null, new Rect(f.X + 1, f.Y + 1, f.Width - 2, FrameViewModel.TitleHeight - 1), 9, 9);
+        var title = Text(f.Title, 13, Brushes.White, bold: true);
+        title.MaxTextWidth = Math.Max(20, f.Width - 24); title.MaxLineCount = 1; title.Trimming = TextTrimming.CharacterEllipsis;
+        context.DrawText(title, new Point(f.X + 12, f.Y + 5));
+        var g = new StreamGeometry();
+        using (var ctx = g.Open())
+        {
+            ctx.BeginFigure(new Point(f.Right - 4, f.Bottom - 16), true);
+            ctx.LineTo(new Point(f.Right - 4, f.Bottom - 4)); ctx.LineTo(new Point(f.Right - 16, f.Bottom - 4));
+            ctx.EndFigure(true);
+        }
+        context.DrawGeometry(new SolidColorBrush(Color.FromArgb(170, c.R, c.G, c.B)), null, g);
+    }
+
+    private void DrawWaypoints(DrawingContext context, ConnectionViewModel c)
+    {
+        if (c.Waypoints.Count == 0) return;
+        var colour = c.Severity == Severity.Error ? Error : c.Severity == Severity.Warning ? Warning : CategoryColor(c.Category);
+        foreach (var w in c.Waypoints)
+            context.DrawEllipse(new SolidColorBrush(Color.Parse("#1B1C20")), new Pen(new SolidColorBrush(colour), 2.5), new Point(w.X, w.Y), 5.5, 5.5);
+    }
+
+    private void DrawGuides(DrawingContext context)
+    {
+        if (_vm is null || _vm.Guides.Count == 0) return;
+        var pen = new Pen(new SolidColorBrush(Color.Parse("#FF5CA8")), 1 / _scale, DashStyle.Dash);
+        foreach (var g in _vm.Guides)
+            context.DrawLine(pen, g.Vertical ? new Point(g.Position, g.From) : new Point(g.From, g.Position),
+                                  g.Vertical ? new Point(g.Position, g.To) : new Point(g.To, g.Position));
+    }
+
+    // ---- minimap
+
+    private const double MapW = 210, MapH = 140, MapMargin = 12;
+    private Rect MapRect => new(Bounds.Width - MapW - MapMargin, Bounds.Height - MapH - MapMargin, MapW, MapH);
+
+    /// <summary>The canvas area the minimap shows: all content plus the current view, with a little room.</summary>
+    private Rect MapWorld()
+    {
+        var view = new Rect(ToCanvas(new Point(0, 0)), ToCanvas(new Point(Bounds.Width, Bounds.Height)));
+        var all = ContentBounds(false);
+        var world = all is { } a ? a.Union(view) : view;
+        return world.Inflate(40);
+    }
+
+    private (double Scale, Point Origin) MapTransform(Rect world)
+    {
+        var map = MapRect;
+        var s = Math.Min(map.Width / world.Width, map.Height / world.Height);
+        return (s, new Point(map.X + (map.Width - world.Width * s) / 2 - world.X * s, map.Y + (map.Height - world.Height * s) / 2 - world.Y * s));
+    }
+
+    private void DrawMinimap(DrawingContext context)
+    {
+        if (_vm is null) return;
+        var map = MapRect;
+        context.DrawRectangle(new SolidColorBrush(Color.FromArgb(215, 18, 19, 23)), new Pen(new SolidColorBrush(Color.Parse("#4A4B55")), 1), map, 6, 6);
+        using var clip = context.PushClip(map);
+        var world = MapWorld(); var (s, o) = MapTransform(world);
+        Rect Map(double x, double y, double w, double h) => new(o.X + x * s, o.Y + y * s, Math.Max(2, w * s), Math.Max(2, h * s));
+        foreach (var f in _vm.Frames)
+        {
+            var c = FrameColor(f.Color);
+            context.DrawRectangle(new SolidColorBrush(Color.FromArgb(50, c.R, c.G, c.B)), new Pen(new SolidColorBrush(Color.FromArgb(140, c.R, c.G, c.B)), 1), Map(f.X, f.Y, f.Width, f.Height));
+        }
+        foreach (var n in _vm.Nodes)
+            context.DrawRectangle(new SolidColorBrush(n.IsSelected ? Color.Parse("#5AA9FF") : Color.Parse("#8A8C98")), null, Map(n.X, n.Y, n.Width, n.Height), 1, 1);
+        var view = new Rect(ToCanvas(new Point(0, 0)), ToCanvas(new Point(Bounds.Width, Bounds.Height)));
+        context.DrawRectangle(new SolidColorBrush(Color.FromArgb(24, 255, 255, 255)), new Pen(Brushes.White, 1.2), Map(view.X, view.Y, view.Width, view.Height));
+    }
+
+    private void MinimapTo(Point screen)
+    {
+        var world = MapWorld(); var (s, o) = MapTransform(world);
+        CenterOn(new Point((screen.X - o.X) / s, (screen.Y - o.Y) / s));
+    }
+
+    private void DrawGrid(DrawingContext context)
+    {
+        var step = 32 * _scale;
+        if (step < 8) return;
+        var pen = new Pen(new SolidColorBrush(Color.FromArgb(28, 255, 255, 255)), 1);
+        var startX = _offset.X % step; var startY = _offset.Y % step;
+        for (var x = startX; x < Bounds.Width; x += step) context.DrawLine(pen, new Point(x, 0), new Point(x, Bounds.Height));
+        for (var y = startY; y < Bounds.Height; y += step) context.DrawLine(pen, new Point(0, y), new Point(Bounds.Width, y));
+    }
+
+    private static void DrawCurve(DrawingContext context, Pen pen, double x1, double y1, double c1x, double c1y, double c2x, double c2y, double x2, double y2)
+    {
+        var geometry = new StreamGeometry();
+        using (var g = geometry.Open())
+        {
+            g.BeginFigure(new Point(x1, y1), false);
+            g.CubicBezierTo(new Point(c1x, c1y), new Point(c2x, c2y), new Point(x2, y2));
+            g.EndFigure(false);
+        }
+        context.DrawGeometry(null, pen, geometry);
+    }
+
+    private void DrawConnection(DrawingContext context, ConnectionViewModel c)
+    {
+        var color = c.Severity == Severity.Error ? Error : c.Severity == Severity.Warning ? Warning : CategoryColor(c.Category);
+        var pen = new Pen(new SolidColorBrush(color), 2.5, c.IsBroken ? DashStyle.Dash : null, PenLineCap.Round);
+        foreach (var seg in c.Segments) DrawCurve(context, pen, seg.X1, seg.Y1, seg.C1X, seg.C1Y, seg.C2X, seg.C2Y, seg.X2, seg.Y2);
+    }
+
+    private void DrawNode(DrawingContext context, NodeViewModel n)
+    {
+        var body = new Rect(n.X, n.Y, n.Width, n.Height);
+        var border = n.IsSelected ? Color.Parse("#5AA9FF")
+                   : n.Severity == Severity.Error ? Error
+                   : n.Severity == Severity.Warning ? Warning
+                   : Color.Parse("#4A4B55");
+        var thickness = n.IsSelected ? 2.5 : 1.5;
+
+        context.DrawRectangle(new SolidColorBrush(Color.Parse(n.IsUnknown ? "#3A2E2E" : "#2A2B32")),
+            new Pen(new SolidColorBrush(border), thickness, n.IsUnknown ? DashStyle.Dash : null), body, 7, 7);
+        context.DrawRectangle(new SolidColorBrush(Color.Parse("#383A44")), null, new Rect(n.X + 1, n.Y + 1, n.Width - 2, NodeLayout.HeaderHeight - 2), 6, 6);
+
+        var title = Text(n.Title, 13, Brushes.White, bold: true);
+        title.MaxTextWidth = n.Width - 44; title.MaxLineCount = 1; title.Trimming = TextTrimming.CharacterEllipsis;
+        context.DrawText(title, new Point(n.X + 10, n.Y + 6));
+
+        if (n.Severity is Severity.Error or Severity.Warning)
+        {
+            var badge = n.Severity == Severity.Error ? Error : Warning;
+            var centre = new Point(n.Right - 16, n.Y + NodeLayout.HeaderHeight / 2);
+            context.DrawEllipse(new SolidColorBrush(badge), null, centre, 8, 8);
+            context.DrawText(Text("!", 12, Brushes.Black, bold: true), new Point(centre.X - 2.5, centre.Y - 8));
+        }
+
+        foreach (var p in n.Inputs) DrawPort(context, p);
+        foreach (var p in n.Outputs) DrawPort(context, p);
+    }
+
+    private void DrawPort(DrawingContext context, PortViewModel p)
+    {
+        var colour = CategoryColor(p.Category);
+        var dim = p.DragState == PortDragState.Incompatible;
+        var fill = new SolidColorBrush(dim ? Color.FromArgb(70, colour.R, colour.G, colour.B) : colour);
+        var centre = new Point(p.X, p.Y);
+        var radius = p.DragState == PortDragState.Compatible ? NodeLayout.PortRadius + 2 : NodeLayout.PortRadius;
+
+        if (p.DragState == PortDragState.Compatible)
+            context.DrawEllipse(null, new Pen(new SolidColorBrush(Good), 2), centre, radius + 3, radius + 3);
+        if (p.DragState == PortDragState.Source)
+            context.DrawEllipse(null, new Pen(Brushes.White, 2), centre, radius + 3, radius + 3);
+
+        context.DrawEllipse(p.IsConnected ? fill : new SolidColorBrush(Color.Parse("#1B1C20")), new Pen(fill, 2), centre, radius, radius);
+
+        var label = Text(p.Name + (p.IsOptional ? " (optional)" : ""), 11.5,
+            new SolidColorBrush(dim ? Color.Parse("#6A6B73") : Color.Parse("#D5D6DC")));
+        label.MaxTextWidth = NodeLayout.Width - 28; label.MaxLineCount = 1; label.Trimming = TextTrimming.CharacterEllipsis;
+        var y = p.Y - label.Height / 2;
+        context.DrawText(label, new Point(p.IsInput ? p.X + 12 : p.X - 12 - label.Width, y));
+    }
+
+    private void DrawDraft(DrawingContext context)
+    {
+        if (_vm?.Draft is not { } d) return;
+        var colour = d.Feedback is null ? Colors.White : d.Feedback.CanConnect ? Good : Error;
+        var pen = new Pen(new SolidColorBrush(colour), 2.5, DashStyle.Dash, PenLineCap.Round);
+
+        // The line always runs output -> input visually, whichever end the drag started from.
+        double x1 = d.Source.X, y1 = d.Source.Y, x2 = d.Hover?.X ?? d.CursorX, y2 = d.Hover?.Y ?? d.CursorY;
+        if (d.Source.IsInput) (x1, y1, x2, y2) = (x2, y2, x1, y1);
+        var (c1, c2) = NodeLayout.Curve(x1, y1, x2, y2);
+        DrawCurve(context, pen, x1, y1, c1.X, c1.Y, c2.X, c2.Y, x2, y2);
+
+        if (d.Feedback is { } f)
+        {
+            var text = Text(f.Message + (f.Hint is null ? "" : "\n" + f.Hint), 12, Brushes.White);
+            text.MaxTextWidth = 340;
+            var origin = new Point(d.CursorX + 16, d.CursorY + 16);
+            var viewRight = (Bounds.Width - _offset.X) / _scale - 12;   // keep the explanation inside the visible canvas
+            var viewBottom = (Bounds.Height - _offset.Y) / _scale - 12;
+            if (origin.X + text.Width + 6 > viewRight) origin = origin.WithX(d.CursorX - 16 - text.Width - 6);
+            if (origin.Y + text.Height + 4 > viewBottom) origin = origin.WithY(d.CursorY - 16 - text.Height - 4);
+            context.DrawRectangle(new SolidColorBrush(Color.FromArgb(235, 20, 21, 26)), new Pen(new SolidColorBrush(colour), 1.5),
+                new Rect(origin.X - 6, origin.Y - 4, text.Width + 12, text.Height + 8), 5, 5);
+            context.DrawText(text, origin);
+        }
+    }
+
+    // ------------------------------------------------------------------ input
+
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        base.OnPointerPressed(e);
+        if (_vm is null) return;
+        Focus();
+
+        var point = e.GetCurrentPoint(this);
+        var screen = point.Position;
+        var p = ToCanvas(screen);
+        _pointerCanvas = p;
+        var kind = point.Properties.PointerUpdateKind;
+        var extend = e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        var reach = 8 / _scale;
+
+        if (kind == PointerUpdateKind.MiddleButtonPressed || (kind == PointerUpdateKind.LeftButtonPressed && e.KeyModifiers.HasFlag(KeyModifiers.Alt)))
+        {
+            _gesture = Gesture.Pan; _lastScreen = screen;
+        }
+        else if (kind == PointerUpdateKind.LeftButtonPressed)
+        {
+            if (_vm.ShowMinimap && MapRect.Contains(screen))
+            {
+                _gesture = Gesture.Minimap; MinimapTo(screen);
+            }
+            else if (e.ClickCount == 2 && HandleDoubleClick(p, reach))
+            {
+                e.Handled = true;
+                return;
+            }
+            else if (_vm.PortAt(p.X, p.Y) is { } port)
+            {
+                _vm.BeginConnection(port, p.X, p.Y);
+                _gesture = Gesture.Connect;
+            }
+            else if (_vm.WaypointAt(p.X, p.Y) is { } wp)
+            {
+                _vm.BeginWaypointDrag(wp.Connection, wp.Index);
+                _gesture = Gesture.Waypoint;
+            }
+            else if (_vm.NodeAt(p.X, p.Y) is { } node)
+            {
+                if (extend) _vm.Select(node, additive: true);
+                else if (!node.IsSelected) _vm.Select(node);
+                _vm.BeginMove();
+                _gesture = Gesture.Move; _lastCanvas = _moveStart = p; _moved = false;
+            }
+            else if (_vm.FrameHit(p.X, p.Y) is { } hit)
+            {
+                _vm.BeginFrameDrag(hit.Frame, hit.Part == CanvasViewModel.FramePart.Grip);
+                _gesture = hit.Part == CanvasViewModel.FramePart.Grip ? Gesture.FrameResize : Gesture.Frame;
+                _lastCanvas = p;
+            }
+            else
+            {
+                if (!extend) _vm.ClearSelection();
+                _gesture = Gesture.Band; _bandStart = _bandEnd = p;
+            }
+        }
+        else if (kind == PointerUpdateKind.RightButtonPressed)
+        {
+            ShowMenu(screen);
+            e.Handled = true;
+            return;
+        }
+        else return;
+
+        e.Pointer.Capture(this);
+        e.Handled = true;
+    }
+
+    /// <summary>Double-click: remove a reroute point, add one on a line, rename a group, or open the quick-add popup on empty canvas.</summary>
+    private bool HandleDoubleClick(Point p, double reach)
+    {
+        if (_vm is null) return false;
+        if (_vm.PortAt(p.X, p.Y) is not null) return false;
+        if (_vm.WaypointAt(p.X, p.Y) is { } wp) { _vm.RemoveWaypoint(wp.Connection, wp.Index); return true; }
+        if (_vm.NodeAt(p.X, p.Y) is not null) return false;
+        if (_vm.ConnectionHit(p.X, p.Y, reach) is { } line) { _vm.AddWaypointAt(line.Connection, line.Segment, p.X, p.Y); return true; }
+        if (_vm.FrameHit(p.X, p.Y) is { Part: CanvasViewModel.FramePart.Title } fh) { _vm.RequestRename(fh.Frame); return true; }
+        _vm.ClearSelection();
+        _vm.RequestSearch(p.X, p.Y);
+        return true;
+    }
+
+    /// <summary>Shows what a right-click at a screen position offers.</summary>
+    public void ShowMenu(Point screen)
+    {
+        if (_vm is null) return;
+        var p = ToCanvas(screen);
+        var entries = _vm.BuildMenu(p.X, p.Y, 8 / _scale);
+        LastMenu = entries;
+        var menu = new ContextMenu { ItemsSource = ToItems(entries) };
+        ContextMenu = menu;
+        menu.Open(this);
+    }
+
+    private static List<Control> ToItems(IReadOnlyList<MenuEntry> entries)
+    {
+        var items = new List<Control>();
+        foreach (var entry in entries)
+        {
+            if (entry.IsSeparator) { items.Add(new Separator()); continue; }
+            var item = new MenuItem { Header = entry.Header, IsEnabled = entry.IsEnabled };
+            if (entry.Children is { Count: > 0 }) item.ItemsSource = ToItems(entry.Children);
+            else if (entry.Invoke is { } invoke) item.Click += (_, _) => invoke();
+            items.Add(item);
+        }
+        return items;
+    }
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        if (_vm is null) return;
+        var screen = e.GetPosition(this);
+        var p = ToCanvas(screen);
+        _pointerCanvas = p;
+
+        switch (_gesture)
+        {
+            case Gesture.Pan:
+                _offset += screen - _lastScreen; _lastScreen = screen;
+                InvalidateVisual();
+                break;
+            case Gesture.Minimap:
+                MinimapTo(screen);
+                break;
+            case Gesture.Move:
+                if (!_moved && (Math.Abs(p.X - _moveStart.X) + Math.Abs(p.Y - _moveStart.Y)) * _scale < 3) break;   // a click is not a drag
+                _moved = true;
+                _vm.MoveTotal(p.X - _moveStart.X, p.Y - _moveStart.Y, 7 / _scale);
+                break;
+            case Gesture.Frame:
+            case Gesture.FrameResize:
+                _vm.DragFrameBy(p.X - _lastCanvas.X, p.Y - _lastCanvas.Y);
+                _lastCanvas = p;
+                break;
+            case Gesture.Waypoint:
+                _vm.DragWaypointTo(p.X, p.Y);
+                break;
+            case Gesture.Connect:
+                _vm.UpdateConnection(p.X, p.Y, _vm.PortAt(p.X, p.Y));
+                break;
+            case Gesture.Band:
+                _bandEnd = p;
+                InvalidateVisual();
+                break;
+            default:
+                UpdateHoverHelp(p);
+                break;
+        }
+    }
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        base.OnPointerReleased(e);
+        if (_vm is null || _gesture == Gesture.None) return;
+        var p = ToCanvas(e.GetPosition(this));
+        var extend = e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+
+        switch (_gesture)
+        {
+            case Gesture.Move: _vm.EndMove(); break;
+            case Gesture.Frame:
+            case Gesture.FrameResize: _vm.EndFrameDrag(); break;
+            case Gesture.Waypoint: _vm.EndWaypointDrag(); break;
+            case Gesture.Connect: _vm.CompleteConnection(_vm.PortAt(p.X, p.Y)); break;
+            case Gesture.Band: _vm.SelectInRect(_bandStart.X, _bandStart.Y, _bandEnd.X, _bandEnd.Y, extend); break;
+        }
+        _gesture = Gesture.None;
+        e.Pointer.Capture(null);
+        InvalidateVisual();
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (_vm is null || e.Handled) return;
+        var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        switch (e.Key)
+        {
+            case Key.Space when e.KeyModifiers == KeyModifiers.None:
+                _vm.RequestSearch(_pointerCanvas.X, _pointerCanvas.Y); e.Handled = true; break;
+            case Key.F when !ctrl: ZoomToFit(_vm.SelectedNodes.Count > 0); e.Handled = true; break;
+            case Key.Home: ZoomToFit(false); e.Handled = true; break;
+            case Key.C when ctrl: _vm.Copy(); e.Handled = true; break;
+            case Key.X when ctrl: _vm.Cut(); e.Handled = true; break;
+            case Key.V when ctrl: _vm.Paste(); e.Handled = true; break;
+            case Key.G when ctrl: { var f = _vm.GroupSelection(); if (f is not null) _vm.RequestRename(f); e.Handled = true; break; }
+        }
+    }
+
+    protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
+    {
+        base.OnPointerWheelChanged(e);
+        var screen = e.GetPosition(this);
+        var before = ToCanvas(screen);
+        _scale = Math.Clamp(_scale * Math.Pow(1.1, Math.Clamp(e.Delta.Y, -3, 3)), 0.25, 2.5);   // proportional, so touchpads scroll smoothly
+        _offset = new Vector(screen.X - before.X * _scale, screen.Y - before.Y * _scale);   // keep the point under the cursor fixed
+        InvalidateVisual();
+        e.Handled = true;
+    }
+
+    /// <summary>Hovering a socket explains it; hovering a node explains it and lists its problems.</summary>
+    private void UpdateHoverHelp(Point canvasPoint)
+    {
+        string? tip = null;
+        if (_vm?.PortAt(canvasPoint.X, canvasPoint.Y) is { } port) tip = port.Tooltip;
+        else if (_vm?.NodeAt(canvasPoint.X, canvasPoint.Y) is { } node)
+            tip = node.Quick + (node.Diagnostics.Count > 0 ? "\n\n" + node.DiagnosticSummary : "");
+        ToolTip.SetTip(this, tip);
+    }
+}

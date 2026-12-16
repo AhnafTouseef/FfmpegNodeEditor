@@ -1,0 +1,33 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="NodeEditor.App.SettingsWindow"
+        Title="Settings" Width="640" SizeToContent="Height" CanResize="False" WindowStartupLocation="CenterOwner">
+  <StackPanel Margin="18" Spacing="10">
+    <TextBlock Text="FFmpeg" FontWeight="SemiBold" FontSize="16" />
+    <TextBlock TextWrapping="Wrap" Opacity="0.8"
+               Text="Leave the path empty and the program looks for ffmpeg next to itself and then on your PATH. ffprobe and ffplay are taken from the same folder." />
+    <Grid ColumnDefinitions="*,Auto,Auto">
+      <TextBox Grid.Column="0" Name="PathBox" Text="{Binding FfmpegPath, Mode=TwoWay}" Watermark="Path to ffmpeg (ffmpeg.exe on Windows)" />
+      <Button Grid.Column="1" Content="Browse…" Click="OnBrowse" Margin="6,0,0,0" />
+      <Button Grid.Column="2" Content="Auto-detect" Margin="6,0,0,0" Command="{Binding AutoDetectCommand}" />
+    </Grid>
+    <TextBlock Name="StatusText" Text="{Binding Status}" TextWrapping="Wrap" />
+
+    <TextBlock Text="Running several outputs" FontWeight="SemiBold" FontSize="16" Margin="0,10,0,0" />
+    <TextBlock TextWrapping="Wrap" Opacity="0.8"
+               Text="Outputs that do not depend on each other run side by side. Every FFmpeg process already uses several cores, so a low number is usually fastest." />
+    <Grid ColumnDefinitions="260,120,*" RowDefinitions="Auto,Auto">
+      <TextBlock Grid.Row="0" Text="Jobs at the same time (0 = automatic)" VerticalAlignment="Center" Margin="0,0,0,8" />
+      <NumericUpDown Grid.Row="0" Grid.Column="1" Margin="0,0,10,8" Minimum="0" Maximum="16" Value="{Binding MaxParallelJobs, Mode=TwoWay}" FormatString="0" />
+      <TextBlock Grid.Row="0" Grid.Column="2" Margin="0,0,0,8" Text="{Binding AutoParallelHint}" Opacity="0.7" VerticalAlignment="Center" />
+      <TextBlock Grid.Row="1" Text="Jobs sharing one GPU encoder" VerticalAlignment="Center" />
+      <NumericUpDown Grid.Row="1" Grid.Column="1" Margin="0,0,10,0" Minimum="1" Maximum="8" Value="{Binding MaxHardwareJobs, Mode=TwoWay}" FormatString="0" />
+      <TextBlock Grid.Row="1" Grid.Column="2" Text="NVENC, Quick Sync, AMF and similar. Most graphics cards allow only a few at once." Opacity="0.7" TextWrapping="Wrap" VerticalAlignment="Center" />
+    </Grid>
+
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,12,0,0">
+      <Button Name="ApplyButton" Content="Apply" Command="{Binding ApplyCommand}" />
+      <Button Name="CloseButton" Content="Close" Click="OnClose" />
+    </StackPanel>
+  </StackPanel>
+</Window>

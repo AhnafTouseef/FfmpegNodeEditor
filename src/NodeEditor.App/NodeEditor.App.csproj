@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The Avalonia window. It is deliberately not part of FfmpegNodeEditor.sln because it needs the Avalonia
+    NuGet packages; everything else builds and tests without them.
+    All behaviour lives in NodeEditor.Presentation (unit-tested); this project only draws it and forwards input.
+    Headless input tests: tests/NodeEditor.App.Tests.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.2.1" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.2.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NodeEditor.Presentation\NodeEditor.Presentation.csproj" />
+  </ItemGroup>
+
+</Project>

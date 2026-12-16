@@ -1,0 +1,519 @@
+using NodeEditor.Core.Nodes;
+using NodeEditor.Core.Sockets;
+using NodeEditor.Core.Validation;
+
+namespace NodeEditor.Core.Graph;
+
+public sealed record ConnectResult(
+    bool Success,
+    Connection? Connection = null,
+    Diagnostic? Problem = null,
+    IReadOnlyList<Connection>? Replaced = null);
+
+/// <summary>
+/// The only way a UI (or script) should change a workflow. Every edit is undoable; connections
+/// that cannot be valid are refused with a plain-language reason instead of being created.
+/// </summary>
+public sealed class WorkflowEditor
+{
+    private sealed record Step(string Name, Action Redo, Action Undo);
+
+    private readonly NodeCatalog _catalog;
+    private readonly List<Step> _undo = new();
+    private readonly List<Step> _redo = new();
+    private List<Step>? _group;
+
+    public WorkflowEditor(Workflow workflow, NodeCatalog catalog)
+    {
+        Workflow = workflow;
+        _catalog = catalog;
+    }
+
+    public Workflow Workflow { get; }
+    public event Action? Changed;
+
+    public bool CanUndo => _undo.Count > 0;
+    public bool CanRedo => _redo.Count > 0;
+    public string? NextUndoName => _undo.Count > 0 ? _undo[^1].Name : null;
+    public string? NextRedoName => _redo.Count > 0 ? _redo[^1].Name : null;
+
+    // ---------------------------------------------------------------- undo machinery
+
+    private void Do(string name, Action redo, Action undo)
+    {
+        redo();
+        var step = new Step(name, redo, undo);
+        if (_group is not null) _group.Add(step);
+        else { _undo.Add(step); _redo.Clear(); }
+        Workflow.Revision++;
+        Changed?.Invoke();
+    }
+
+    /// <summary>Makes every edit until the returned scope is disposed a single undo step (e.g. a drag).</summary>
+    public IDisposable BeginGroup(string name)
+    {
+        if (_group is not null) throw new InvalidOperationException("Edit groups cannot be nested.");
+        _group = new List<Step>();
+        return new GroupScope(this, name);
+    }
+
+    private sealed class GroupScope : IDisposable
+    {
+        private readonly WorkflowEditor _owner;
+        private readonly string _name;
+        public GroupScope(WorkflowEditor owner, string name) { _owner = owner; _name = name; }
+
+        public void Dispose()
+        {
+            var steps = _owner._group!;
+            _owner._group = null;
+            if (steps.Count == 0) return;
+            var snapshot = steps.ToArray();
+            _owner._undo.Add(new Step(_name,
+                () => { foreach (var s in snapshot) s.Redo(); },
+                () => { foreach (var s in snapshot.Reverse()) s.Undo(); }));
+            _owner._redo.Clear();
+        }
+    }
+
+    public void Undo()
+    {
+        if (_undo.Count == 0) return;
+        var step = _undo[^1];
+        _undo.RemoveAt(_undo.Count - 1);
+        step.Undo();
+        _redo.Add(step);
+        Workflow.Revision++;
+        Changed?.Invoke();
+    }
+
+    public void Redo()
+    {
+        if (_redo.Count == 0) return;
+        var step = _redo[^1];
+        _redo.RemoveAt(_redo.Count - 1);
+        step.Redo();
+        _undo.Add(step);
+        Workflow.Revision++;
+        Changed?.Invoke();
+    }
+
+    // ---------------------------------------------------------------- nodes
+
+    public NodeInstance AddNode(string typeId, double x = 0, double y = 0)
+    {
+        var node = _catalog.CreateNode(typeId, x, y);
+        Do($"Add {_catalog.Get(typeId).DisplayName}",
+            () => Workflow.AddNode(node),
+            () => Workflow.RemoveNode(node.Id));
+        return node;
+    }
+
+    /// <summary>Deletes nodes together with every connection attached to them; undo restores both.</summary>
+    public void RemoveNodes(IEnumerable<Guid> ids)
+    {
+        var set = ids.ToHashSet();
+        var nodes = Workflow.Nodes.Where(n => set.Contains(n.Id)).ToList();
+        if (nodes.Count == 0) return;
+
+        var indexes = nodes.ToDictionary(n => n.Id, n => Workflow.IndexOfNode(n.Id));
+        var attached = Workflow.Connections.Where(c => set.Contains(c.FromNode) || set.Contains(c.ToNode)).ToList();
+
+        Do(nodes.Count == 1 ? "Delete node" : $"Delete {nodes.Count} nodes",
+            () =>
+            {
+                foreach (var c in attached) Workflow.RemoveConnection(c.Id);
+                foreach (var n in nodes) Workflow.RemoveNode(n.Id);
+            },
+            () =>
+            {
+                foreach (var n in nodes.OrderBy(n => indexes[n.Id])) Workflow.InsertNodeAt(indexes[n.Id], n);
+                foreach (var c in attached.OrderBy(c => c.Order)) Workflow.AddExistingConnection(c);
+            });
+    }
+
+    public void SetLabel(Guid nodeId, string? label)
+    {
+        var node = Require(nodeId);
+        var old = node.Label;
+        Do("Rename node", () => node.Label = label, () => node.Label = old);
+    }
+
+    public void MoveNodes(IEnumerable<Guid> ids, double dx, double dy)
+    {
+        var set = ids.ToHashSet();
+        var nodes = Workflow.Nodes.Where(n => set.Contains(n.Id)).ToList();
+        if (nodes.Count == 0 || (dx == 0 && dy == 0)) return;
+        // A line whose both ends move keeps its reroute points relative to them.
+        var lines = Workflow.Connections.Where(c => c.Waypoints.Count > 0 && set.Contains(c.FromNode) && set.Contains(c.ToNode)).ToList();
+        void Shift(double sx, double sy)
+        {
+            foreach (var n in nodes) { n.X += sx; n.Y += sy; }
+            foreach (var c in lines)
+                for (var i = 0; i < c.Waypoints.Count; i++) c.Waypoints[i] = new Waypoint(c.Waypoints[i].X + sx, c.Waypoints[i].Y + sy);
+        }
+        Do("Move", () => Shift(dx, dy), () => Shift(-dx, -dy));
+    }
+
+    /// <summary>Puts nodes at exact positions as one undo step (align, distribute, tidy).</summary>
+    public void ArrangeNodes(string name, IReadOnlyDictionary<Guid, (double X, double Y)> positions)
+    {
+        var nodes = Workflow.Nodes.Where(n => positions.ContainsKey(n.Id) && (n.X != positions[n.Id].X || n.Y != positions[n.Id].Y)).ToList();
+        if (nodes.Count == 0) return;
+        var before = nodes.ToDictionary(n => n.Id, n => (n.X, n.Y));
+        Do(name,
+            () => { foreach (var n in nodes) { n.X = positions[n.Id].X; n.Y = positions[n.Id].Y; } },
+            () => { foreach (var n in nodes) { n.X = before[n.Id].X; n.Y = before[n.Id].Y; } });
+    }
+
+    /// <summary>Copies nodes and the connections between them. Connections to nodes outside the selection are not copied.</summary>
+    public IReadOnlyList<NodeInstance> Duplicate(IEnumerable<Guid> ids, double dx = 40, double dy = 40)
+    {
+        var set = ids.ToHashSet();
+        var originals = Workflow.Nodes.Where(n => set.Contains(n.Id)).ToList();
+        var map = new Dictionary<Guid, NodeInstance>();
+        foreach (var o in originals)
+        {
+            var copy = o.CloneWithNewId();
+            copy.X += dx; copy.Y += dy;
+            map[o.Id] = copy;
+        }
+        var internalConnections = Workflow.Connections
+            .Where(c => set.Contains(c.FromNode) && set.Contains(c.ToNode))
+            .OrderBy(c => c.Order)
+            .Select(c => (c, newId: Guid.NewGuid()))
+            .ToList();
+
+        var created = new List<Connection>();
+        Do(originals.Count == 1 ? "Duplicate node" : $"Duplicate {originals.Count} nodes",
+            () =>
+            {
+                created.Clear();
+                foreach (var n in map.Values) Workflow.AddNode(n);
+                foreach (var (c, newId) in internalConnections)
+                    {
+                        var copy = Workflow.AddConnection(map[c.FromNode].Id, c.FromPort, map[c.ToNode].Id, c.ToPort, newId);
+                        foreach (var w in c.Waypoints) copy.Waypoints.Add(new Waypoint(w.X + dx, w.Y + dy));
+                        created.Add(copy);
+                    }
+            },
+            () =>
+            {
+                foreach (var c in created) Workflow.RemoveConnection(c.Id);
+                foreach (var n in map.Values) Workflow.RemoveNode(n.Id);
+            });
+        return map.Values.ToList();
+    }
+
+    // ---------------------------------------------------------------- settings & target
+
+    public void SetSetting(Guid nodeId, string settingId, object? value)
+    {
+        var node = Require(nodeId);
+        var normalized = SettingValue.Normalize(value);
+        var had = node.Settings.TryGetValue(settingId, out var old);
+        Do($"Change {settingId}",
+            () => node.Settings[settingId] = normalized,
+            () => { if (had) node.Settings[settingId] = old; else node.Settings.Remove(settingId); });
+    }
+
+    /// <summary>Switches Local/Export. Only the target changes: no node, setting or connection is touched.</summary>
+    public void SetTarget(TargetProfile target)
+    {
+        var old = Workflow.Target;
+        var next = target.Clone();
+        Do("Change target", () => Workflow.Target = next, () => Workflow.Target = old);
+    }
+
+    public void SetMode(WorkflowMode mode)
+    {
+        var next = Workflow.Target.Clone();
+        next.Mode = mode;
+        SetTarget(next);
+    }
+
+    // ---------------------------------------------------------------- connections
+
+    public ConnectResult TryConnect(Guid fromNode, string fromPort, Guid toNode, string toPort)
+    {
+        var from = Workflow.FindNode(fromNode);
+        var to = Workflow.FindNode(toNode);
+        if (from is null || to is null)
+            return Refuse("NODE_NOT_FOUND", "One of the nodes no longer exists.", null);
+
+        var fromDef = _catalog.Find(from.TypeId);
+        var toDef = _catalog.Find(to.TypeId);
+        if (fromDef is null || toDef is null)
+            return Refuse("UNKNOWN_NODE_TYPE", "Cannot connect a node whose type is not known to this version.", null);
+
+        var outPort = fromDef.GetOutputs(_catalog.Settings(from)).FirstOrDefault(p => p.Id == fromPort);
+        var inPort = toDef.GetInputs(_catalog.Settings(to)).FirstOrDefault(p => p.Id == toPort);
+        if (outPort is null) return Refuse("INVALID_PORT", $"{fromDef.DisplayName} has no output '{fromPort}'.", null);
+        if (inPort is null) return Refuse("INVALID_PORT", $"{toDef.DisplayName} has no input '{toPort}'.", null);
+
+        var compat = SocketCompatibility.Check(outPort.Type, inPort.Type);
+        if (!compat.IsCompatible)
+        {
+            var (msg, hint) = Explanations.ForConnection(compat, outPort.Type, inPort.Type,
+                from.Label ?? fromDef.DisplayName, outPort.DisplayName,
+                to.Label ?? toDef.DisplayName, inPort.DisplayName);
+            return Refuse("INCOMPATIBLE_CONNECTION", msg, hint, $"socket/{outPort.Type.Id}");
+        }
+
+        if (Workflow.IncomingTo(toNode, toPort).Any(c => c.FromNode == fromNode && c.FromPort == fromPort))
+            return Refuse("ALREADY_CONNECTED", "These two sockets are already connected.", null);
+
+        if (Workflow.WouldCreateCycle(fromNode, toNode))
+            return Refuse("CYCLE", "That connection would make the workflow loop back on itself.",
+                "A workflow must flow in one direction, from inputs to outputs.");
+
+        // A single-connection input is rewired: the old connection is replaced, and undo brings it back.
+        var replaced = inPort.AllowMultiple
+            ? new List<Connection>()
+            : Workflow.IncomingTo(toNode, toPort).ToList();
+
+        var connectionId = Guid.NewGuid();
+        Connection? created = null;
+        Do("Connect",
+            () =>
+            {
+                foreach (var r in replaced) Workflow.RemoveConnection(r.Id);
+                created = Workflow.AddConnection(fromNode, fromPort, toNode, toPort, connectionId);
+            },
+            () =>
+            {
+                Workflow.RemoveConnection(connectionId);
+                foreach (var r in replaced.OrderBy(r => r.Order)) Workflow.AddExistingConnection(r);
+            });
+        return new ConnectResult(true, created, null, replaced);
+    }
+
+    public void Disconnect(Guid connectionId)
+    {
+        var c = Workflow.FindConnection(connectionId);
+        if (c is null) return;
+        Do("Disconnect", () => Workflow.RemoveConnection(c.Id), () => Workflow.AddExistingConnection(c));
+    }
+
+    // ---------------------------------------------------------------- reroute points
+
+    public void AddWaypoint(Guid connectionId, int index, double x, double y)
+    {
+        var c = Workflow.FindConnection(connectionId) ?? throw new KeyNotFoundException("No such connection.");
+        var at = Math.Clamp(index, 0, c.Waypoints.Count);
+        Do("Add reroute point", () => c.Waypoints.Insert(at, new Waypoint(x, y)), () => c.Waypoints.RemoveAt(at));
+    }
+
+    public void MoveWaypoint(Guid connectionId, int index, double x, double y)
+    {
+        var c = Workflow.FindConnection(connectionId) ?? throw new KeyNotFoundException("No such connection.");
+        if (index < 0 || index >= c.Waypoints.Count) return;
+        var old = c.Waypoints[index];
+        if (old.X == x && old.Y == y) return;
+        Do("Move reroute point", () => c.Waypoints[index] = new Waypoint(x, y), () => c.Waypoints[index] = old);
+    }
+
+    public void RemoveWaypoint(Guid connectionId, int index)
+    {
+        var c = Workflow.FindConnection(connectionId);
+        if (c is null || index < 0 || index >= c.Waypoints.Count) return;
+        var old = c.Waypoints[index];
+        Do("Remove reroute point", () => c.Waypoints.RemoveAt(index), () => c.Waypoints.Insert(index, old));
+    }
+
+    public void ClearWaypoints(Guid connectionId)
+    {
+        var c = Workflow.FindConnection(connectionId);
+        if (c is null || c.Waypoints.Count == 0) return;
+        var old = c.Waypoints.ToList();
+        Do("Remove reroute points", () => c.Waypoints.Clear(), () => { c.Waypoints.Clear(); c.Waypoints.AddRange(old); });
+    }
+
+    // ---------------------------------------------------------------- frames (groups)
+
+    public FrameBox AddFrame(string title, double x, double y, double width, double height, string color = "blue")
+    {
+        var frame = new FrameBox { Title = title, X = x, Y = y, Width = Math.Max(40, width), Height = Math.Max(40, height), Color = FrameColors.Normalize(color) };
+        var index = Workflow.Frames.Count;
+        Do("Add group", () => Workflow.InsertFrameAt(index, frame), () => Workflow.RemoveFrame(frame.Id));
+        return frame;
+    }
+
+    public void RemoveFrame(Guid id)
+    {
+        var f = Workflow.FindFrame(id);
+        if (f is null) return;
+        var index = Workflow.IndexOfFrame(id);
+        Do("Remove group", () => Workflow.RemoveFrame(id), () => Workflow.InsertFrameAt(index, f));
+    }
+
+    /// <summary>Moves a frame together with the given nodes (and the reroute points between them).</summary>
+    public void MoveFrame(Guid id, double dx, double dy, IEnumerable<Guid> nodesInside)
+    {
+        var f = Workflow.FindFrame(id);
+        if (f is null || (dx == 0 && dy == 0)) return;
+        var ids = nodesInside.ToList();
+        using var scope = _group is null ? BeginGroup("Move group") : null;
+        Do("Move group frame", () => { f.X += dx; f.Y += dy; }, () => { f.X -= dx; f.Y -= dy; });
+        if (ids.Count > 0) MoveNodes(ids, dx, dy);
+    }
+
+    public void ResizeFrame(Guid id, double width, double height)
+    {
+        var f = Workflow.FindFrame(id);
+        if (f is null) return;
+        double w = Math.Max(40, width), h = Math.Max(40, height), ow = f.Width, oh = f.Height;
+        if (w == ow && h == oh) return;
+        Do("Resize group", () => { f.Width = w; f.Height = h; }, () => { f.Width = ow; f.Height = oh; });
+    }
+
+    public void SetFrameTitle(Guid id, string title)
+    {
+        var f = Workflow.FindFrame(id);
+        if (f is null) return;
+        var old = f.Title;
+        Do("Rename group", () => f.Title = title, () => f.Title = old);
+    }
+
+    public void SetFrameColor(Guid id, string color)
+    {
+        var f = Workflow.FindFrame(id);
+        if (f is null) return;
+        var old = f.Color; var next = FrameColors.Normalize(color);
+        Do("Colour group", () => f.Color = next, () => f.Color = old);
+    }
+
+    // ---------------------------------------------------------------- snippets (templates, clipboard)
+
+    /// <summary>
+    /// Adds a copy of a snippet with its top-left corner at (x, y): new ids everywhere, connections, reroute points and frames kept.
+    /// Returns the new nodes. One undo step.
+    /// </summary>
+    public IReadOnlyList<NodeInstance> InsertSnippet(Workflow snippet, double x, double y, string name = "Insert group")
+    {
+        var (left, top) = Snippets.TopLeft(snippet);
+        double dx = x - left, dy = y - top;
+        var map = new Dictionary<Guid, NodeInstance>();
+        foreach (var n in snippet.Nodes)
+        {
+            var copy = n.CloneWithNewId();
+            copy.X = n.X + dx; copy.Y = n.Y + dy;
+            map[n.Id] = copy;
+        }
+        var lines = snippet.Connections.Where(c => map.ContainsKey(c.FromNode) && map.ContainsKey(c.ToNode)).OrderBy(c => c.Order).Select(c => (c, id: Guid.NewGuid())).ToList();
+        var frames = snippet.Frames.Select(f => { var copy = f.Clone(); copy.X += dx; copy.Y += dy; return copy; }).ToList();
+        var made = new List<Connection>();
+        Do(name,
+            () =>
+            {
+                made.Clear();
+                foreach (var f in frames) Workflow.AddFrame(f);
+                foreach (var n in map.Values) Workflow.AddNode(n);
+                foreach (var (c, id) in lines)
+                {
+                    var created = Workflow.AddConnection(map[c.FromNode].Id, c.FromPort, map[c.ToNode].Id, c.ToPort, id);
+                    foreach (var w in c.Waypoints) created.Waypoints.Add(new Waypoint(w.X + dx, w.Y + dy));
+                    made.Add(created);
+                }
+            },
+            () =>
+            {
+                foreach (var c in made) Workflow.RemoveConnection(c.Id);
+                foreach (var n in map.Values) Workflow.RemoveNode(n.Id);
+                foreach (var f in frames) Workflow.RemoveFrame(f.Id);
+            });
+        return map.Values.ToList();
+    }
+
+    // ---------------------------------------------------------------- bridges
+
+    /// <summary>
+    /// Like <see cref="TryConnect"/>, but when the two sockets differ only by a conversion that a bridge node performs
+    /// (a clip into frames, frames into a clip's picture) the bridge is added between them. Everything is one undo step.
+    /// <see cref="ConnectResult.Replaced"/> is unchanged; <paramref name="bridge"/> is the node that was added, if any.
+    /// </summary>
+    public ConnectResult TryConnectWithBridge(Guid fromNode, string fromPort, Guid toNode, string toPort, out NodeInstance? bridge)
+    {
+        bridge = null;
+        var direct = CanConnect(fromNode, fromPort, toNode, toPort);
+        if (direct.Success) return TryConnect(fromNode, fromPort, toNode, toPort);
+
+        var from = Workflow.FindNode(fromNode); var to = Workflow.FindNode(toNode);
+        var fromDef = from is null ? null : _catalog.Find(from.TypeId);
+        var toDef = to is null ? null : _catalog.Find(to.TypeId);
+        var outPort = fromDef?.GetOutputs(_catalog.Settings(from!)).FirstOrDefault(p => p.Id == fromPort);
+        var inPort = toDef?.GetInputs(_catalog.Settings(to!)).FirstOrDefault(p => p.Id == toPort);
+        if (from is null || to is null || outPort is null || inPort is null || Workflow.WouldCreateCycle(fromNode, toNode)) return direct;
+
+        foreach (var (candidate, bIn, bOut) in BridgeCandidates(outPort, inPort))
+        {
+            NodeInstance? added = null;
+            ConnectResult? last = null;
+            using (var scope = _group is null ? BeginGroup($"Connect through {candidate.DisplayName}") : null)
+            {
+                var midX = (from.X + to.X) / 2; var midY = (from.Y + to.Y) / 2;
+                added = AddNode(candidate.TypeId, midX, midY);
+                var first = TryConnect(fromNode, fromPort, added.Id, bIn.Id);
+                last = first.Success ? TryConnect(added.Id, bOut.Id, toNode, toPort) : first;
+            }
+            if (last is { Success: true }) { bridge = added; return last; }
+            Undo();   // the group collapsed into a single step; take it back
+            _redo.Clear();
+        }
+        return direct;
+    }
+
+    private IEnumerable<(NodeDefinition Def, PortDefinition In, PortDefinition Out)> BridgeCandidates(PortDefinition outPort, PortDefinition inPort)
+    {
+        foreach (var candidate in _catalog.All.Where(d => d.IsBridge).OrderBy(d => d.DisplayName))
+        {
+            var cs = SettingsReader.For(new NodeInstance { TypeId = candidate.TypeId }, candidate);
+            var bIn = candidate.GetInputs(cs).FirstOrDefault(p => SocketCompatibility.Check(outPort.Type, p.Type).IsCompatible);
+            var bOut = candidate.GetOutputs(cs).FirstOrDefault(p => SocketCompatibility.Check(p.Type, inPort.Type).IsCompatible);
+            if (bIn is not null && bOut is not null) yield return (candidate, bIn, bOut);
+        }
+    }
+
+    /// <summary>The bridge node type that would be inserted to connect these two sockets, or null when they connect directly or no bridge helps.</summary>
+    public NodeDefinition? FindBridge(Guid fromNode, string fromPort, Guid toNode, string toPort)
+    {
+        if (CanConnect(fromNode, fromPort, toNode, toPort).Success) return null;
+        var from = Workflow.FindNode(fromNode); var to = Workflow.FindNode(toNode);
+        if (from is null || to is null || Workflow.WouldCreateCycle(fromNode, toNode)) return null;
+        var fromDef = _catalog.Find(from.TypeId); var toDef = _catalog.Find(to.TypeId);
+        var outPort = fromDef?.GetOutputs(_catalog.Settings(from)).FirstOrDefault(p => p.Id == fromPort);
+        var inPort = toDef?.GetInputs(_catalog.Settings(to)).FirstOrDefault(p => p.Id == toPort);
+        if (outPort is null || inPort is null) return null;
+        foreach (var (def, _, _) in BridgeCandidates(outPort, inPort)) return def;
+        return null;
+    }
+
+    /// <summary>Whether two sockets could be connected directly, without changing anything.</summary>
+    public ConnectResult CanConnect(Guid fromNode, string fromPort, Guid toNode, string toPort)
+    {
+        var from = Workflow.FindNode(fromNode); var to = Workflow.FindNode(toNode);
+        if (from is null || to is null) return Refuse("NODE_NOT_FOUND", "One of the nodes no longer exists.", null);
+        var fromDef = _catalog.Find(from.TypeId); var toDef = _catalog.Find(to.TypeId);
+        if (fromDef is null || toDef is null) return Refuse("UNKNOWN_NODE_TYPE", "Unknown node type.", null);
+        var outPort = fromDef.GetOutputs(_catalog.Settings(from)).FirstOrDefault(p => p.Id == fromPort);
+        var inPort = toDef.GetInputs(_catalog.Settings(to)).FirstOrDefault(p => p.Id == toPort);
+        if (outPort is null || inPort is null) return Refuse("INVALID_PORT", "No such socket.", null);
+        var compat = SocketCompatibility.Check(outPort.Type, inPort.Type);
+        if (!compat.IsCompatible)
+        {
+            var (msg, hint) = Explanations.ForConnection(compat, outPort.Type, inPort.Type,
+                from.Label ?? fromDef.DisplayName, outPort.DisplayName, to.Label ?? toDef.DisplayName, inPort.DisplayName);
+            return Refuse("INCOMPATIBLE_CONNECTION", msg, hint, $"socket/{outPort.Type.Id}");
+        }
+        if (Workflow.WouldCreateCycle(fromNode, toNode)) return Refuse("CYCLE", "That connection would make the workflow loop back on itself.", null);
+        return new ConnectResult(true);
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    private NodeInstance Require(Guid id) =>
+        Workflow.FindNode(id) ?? throw new KeyNotFoundException($"No node with id {id}.");
+
+    private static ConnectResult Refuse(string code, string message, string? hint, string? docId = null) =>
+        new(false, null, new Diagnostic(code, Severity.Error, message, hint, DocId: docId));
+}

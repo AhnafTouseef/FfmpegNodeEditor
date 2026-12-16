@@ -1,0 +1,435 @@
+using System.Text.RegularExpressions;
+using NodeEditor.Core.Graph;
+using NodeEditor.Core.Nodes;
+using NodeEditor.Core.Sockets;
+using NodeEditor.Core.Validation;
+using NodeEditor.Media;
+using static NodeEditor.Core.Library.StandardNodeIds;
+
+namespace NodeEditor.Core.Library;
+
+/// <summary>
+/// The node types shipped in this milestone: input, stream selection, decode/encode, a few
+/// processing nodes, sequential editing (trim, concatenate) and outputs. The catalog grows by
+/// adding definitions here; nothing else needs to change.
+/// </summary>
+public static class StandardNodes
+{
+    // ----- shared setting definitions (their documentation is written once) -----
+
+    private static SettingDefinition VideoCodec(string id) => SettingDefinition.Choice(id, "Video codec", "libx264", "video-codec",
+        ("libx264", "H.264 (libx264)"), ("libx265", "H.265 / HEVC (libx265)"), ("libvpx-vp9", "VP9 (libvpx-vp9)"),
+        ("libsvtav1", "AV1 (SVT-AV1)"), ("libaom-av1", "AV1 (libaom)"),
+        ("h264_nvenc", "H.264 (NVIDIA NVENC)"), ("hevc_nvenc", "H.265 (NVIDIA NVENC)")) with { DocId = "setting/shared/video-codec" };
+
+    private static SettingDefinition Quality() => SettingDefinition.Int("quality", "Quality (CRF)", 20, 0, 63) with { DocId = "setting/shared/quality" };
+
+    private static SettingDefinition Preset() => SettingDefinition.Choice("preset", "Encoder preset", "medium", "x26x-preset",
+        ("ultrafast", "Ultrafast"), ("veryfast", "Very fast"), ("fast", "Fast"), ("medium", "Medium"), ("slow", "Slow"), ("veryslow", "Very slow"))
+        with { DocId = "setting/shared/preset" };
+
+    private static SettingDefinition PixelFormat() => SettingDefinition.Choice("pixelFormat", "Pixel format", "yuv420p", "pixel-format",
+        ("yuv420p", "yuv420p (8-bit 4:2:0)"), ("yuv422p", "yuv422p (8-bit 4:2:2)"), ("yuv444p", "yuv444p (8-bit 4:4:4)"), ("yuv420p10le", "yuv420p10le (10-bit 4:2:0)"))
+        with { DocId = "setting/shared/pixel-format", Advanced = true };
+
+    private static SettingDefinition AudioCodec(string id) => SettingDefinition.Choice(id, "Audio codec", "aac", "audio-codec",
+        ("aac", "AAC"), ("libopus", "Opus"), ("libmp3lame", "MP3"), ("flac", "FLAC (lossless)"),
+        ("libvorbis", "Vorbis"), ("ac3", "Dolby Digital (AC-3)"), ("pcm_s16le", "PCM 16-bit (WAV)")) with { DocId = "setting/shared/audio-codec" };
+
+    private static SettingDefinition AudioBitrate(string id) =>
+        SettingDefinition.Text(id, "Audio bitrate", "192k") with { DocId = "setting/shared/audio-bitrate", Unit = "bits/s (e.g. 192k)" };
+
+    private static SettingDefinition ExtraArgs() =>
+        SettingDefinition.Text("extraArgs", "Extra FFmpeg arguments", "") with { DocId = "setting/shared/extra-args", Advanced = true };
+
+    private static SettingDefinition OutputPath() => SettingDefinition.Path("path", "Output file") with { DocId = "setting/shared/output-path" };
+    private static SettingDefinition Overwrite() => SettingDefinition.Bool("overwrite", "Overwrite existing file", true) with { DocId = "setting/shared/overwrite" };
+    private static SettingDefinition FastStart() => SettingDefinition.Bool("faststart", "Fast start (MP4/MOV)", true) with { DocId = "setting/shared/faststart", Advanced = true };
+
+    private static readonly Regex BitrateRegex = new(@"^\d+(\.\d+)?[kKmM]?$", RegexOptions.Compiled);
+
+    public static NodeCatalog RegisterAll(NodeCatalog catalog)
+    {
+        // ===== Input & source =====
+        catalog.Register(new NodeDef(MediaInput, "Media Input", NodeCategory.InputSource)
+        {
+            KeywordList = new[] { "file", "open", "import", "source", "video", "audio" },
+            OutputPorts = new[]
+            {
+                new PortDefinition("clip", "Clip", SocketType.Clip),
+                new PortDefinition("video", "Video streams", SocketType.Collection(MediaKind.Video)),
+                new PortDefinition("audio", "Audio streams", SocketType.Collection(MediaKind.Audio)),
+                new PortDefinition("subtitle", "Subtitle streams", SocketType.Collection(MediaKind.Subtitle)),
+                new PortDefinition("data", "Data streams", SocketType.Collection(MediaKind.Data)),
+                new PortDefinition("attachments", "Attachments", SocketType.Collection(MediaKind.Attachment)),
+                new PortDefinition("chapters", "Chapters", SocketType.Chapters),
+                new PortDefinition("metadata", "Metadata", SocketType.Metadata),
+            },
+            SettingList = new[]
+            {
+                SettingDefinition.Path("path", "File"),
+                SettingDefinition.Bool("assumeVideo", "Assume it has video", true) with { Advanced = true },
+                SettingDefinition.Bool("assumeAudio", "Assume it has audio", true) with { Advanced = true },
+                SettingDefinition.Int("assumeWidth", "Assumed width", 1920, 1, 16384) with { Advanced = true, Unit = "px" },
+                SettingDefinition.Int("assumeHeight", "Assumed height", 1080, 1, 16384) with { Advanced = true, Unit = "px" },
+                SettingDefinition.Number("assumeFps", "Assumed frame rate", 30, 1, 1000) with { Advanced = true, Unit = "fps" },
+                SettingDefinition.Int("assumeSampleRate", "Assumed audio sample rate", 48000, 8000, 384000) with { Advanced = true, Unit = "Hz" },
+            },
+            Validator = ValidateMediaInput,
+        });
+
+        // ===== Stream management: one selector per media kind =====
+        catalog.Register(MakeSelector(SelectVideo, "Select Video Stream", MediaKind.Video));
+        catalog.Register(MakeSelector(SelectAudio, "Select Audio Stream", MediaKind.Audio));
+        catalog.Register(MakeSelector(SelectSubtitle, "Select Subtitle Stream", MediaKind.Subtitle));
+
+        // ===== Encoding & decoding =====
+        catalog.Register(new NodeDef(DecodeVideo, "Decode Video", NodeCategory.EncodingDecoding)
+        {
+            KeywordList = new[] { "decode", "frames", "raw", "uncompress" },
+            InputPorts = new[] { new PortDefinition("stream", "Video stream", SocketType.Stream(MediaKind.Video)) },
+            OutputPorts = new[] { new PortDefinition("frames", "Frames", SocketType.DecodedVideo) },
+        });
+        catalog.Register(new NodeDef(DecodeAudio, "Decode Audio", NodeCategory.EncodingDecoding)
+        {
+            KeywordList = new[] { "decode", "samples", "raw", "pcm", "uncompress" },
+            InputPorts = new[] { new PortDefinition("stream", "Audio stream", SocketType.Stream(MediaKind.Audio)) },
+            OutputPorts = new[] { new PortDefinition("samples", "Samples", SocketType.DecodedAudio) },
+        });
+        catalog.Register(new NodeDef(EncodeVideo, "Encode Video", NodeCategory.EncodingDecoding)
+        {
+            KeywordList = new[] { "encode", "codec", "h264", "h265", "hevc", "av1", "vp9", "crf", "compress" },
+            InputPorts = new[] { new PortDefinition("frames", "Frames", SocketType.DecodedVideo) },
+            OutputPorts = new[] { new PortDefinition("stream", "Video stream", SocketType.Stream(MediaKind.Video)) },
+            SettingList = new[] { VideoCodec("codec"), Quality(), Preset(), PixelFormat(), ExtraArgs() },
+            Validator = ctx => ValidateVideoEncoding(ctx, "codec"),
+        });
+        catalog.Register(new NodeDef(EncodeAudio, "Encode Audio", NodeCategory.EncodingDecoding)
+        {
+            KeywordList = new[] { "encode", "codec", "aac", "opus", "mp3", "flac", "bitrate", "compress" },
+            InputPorts = new[] { new PortDefinition("samples", "Samples", SocketType.DecodedAudio) },
+            OutputPorts = new[] { new PortDefinition("stream", "Audio stream", SocketType.Stream(MediaKind.Audio)) },
+            SettingList = new[] { AudioCodec("codec"), AudioBitrate("bitrate"), ExtraArgs() },
+            Validator = ctx => ValidateAudioEncoding(ctx, "codec", "bitrate"),
+        });
+
+        // ===== Video / audio processing (decoded data) =====
+        catalog.Register(new NodeDef(VideoScale, "Scale Video", NodeCategory.VideoProcessing)
+        {
+            KeywordList = new[] { "resize", "resolution", "size", "scale", "720p", "1080p" },
+            InputPorts = new[] { new PortDefinition("frames", "Frames", SocketType.DecodedVideo) },
+            OutputPorts = new[] { new PortDefinition("frames", "Frames", SocketType.DecodedVideo) },
+            SettingList = new[]
+            {
+                SettingDefinition.Int("width", "Width", 1280, -2, 16384) with { Unit = "px" },
+                SettingDefinition.Int("height", "Height", -2, -2, 16384) with { Unit = "px" },
+                SettingDefinition.Choice("algorithm", "Scaling algorithm", "bicubic", "scale-algorithm",
+                    ("bicubic", "Bicubic"), ("bilinear", "Bilinear"), ("lanczos", "Lanczos"), ("neighbor", "Nearest neighbour")) with { Advanced = true },
+            },
+            Validator = ValidateScale,
+        });
+        catalog.Register(new NodeDef(AudioVolume, "Audio Volume", NodeCategory.AudioProcessing)
+        {
+            KeywordList = new[] { "gain", "loudness", "louder", "quieter", "db", "amplify" },
+            InputPorts = new[] { new PortDefinition("samples", "Samples", SocketType.DecodedAudio) },
+            OutputPorts = new[] { new PortDefinition("samples", "Samples", SocketType.DecodedAudio) },
+            SettingList = new[]
+            {
+                SettingDefinition.Number("gain", "Gain", 0),
+                SettingDefinition.Choice("unit", "Unit", "db", "volume-unit", ("db", "Decibels (dB)"), ("linear", "Multiplier")),
+            },
+            Validator = ctx =>
+            {
+                if (ctx.Settings.String("unit") == "linear" && ctx.Settings.Double("gain") < 0)
+                    ctx.Error("SETTING_INVALID", "A volume multiplier cannot be negative.",
+                        "Use 1 for unchanged, 0.5 for half as loud, 2 for twice as loud.", "gain");
+            },
+        });
+
+        // ===== Sequential editing on whole clips =====
+        catalog.Register(new NodeDef(ClipTrim, "Trim Clip", NodeCategory.ClipEditing)
+        {
+            KeywordList = new[] { "cut", "crop time", "start", "end", "duration", "select portion", "in out" },
+            InputPorts = new[] { new PortDefinition("clip", "Clip", SocketType.Clip) },
+            OutputPorts = new[] { new PortDefinition("clip", "Clip", SocketType.Clip) },
+            SettingList = new[]
+            {
+                SettingDefinition.Choice("unit", "Trim by", "time", "trim-unit", ("time", "Time"), ("frames", "Frame numbers")),
+                SettingDefinition.Time("start", "Start", "0") with { VisibleWhen = new SettingCondition("unit", "time") },
+                SettingDefinition.Time("end", "End") with { VisibleWhen = new SettingCondition("unit", "time") },
+                SettingDefinition.Time("duration", "Duration") with { VisibleWhen = new SettingCondition("unit", "time") },
+                SettingDefinition.Int("startFrame", "Start frame", 0, 0) with { VisibleWhen = new SettingCondition("unit", "frames") },
+                SettingDefinition.Int("endFrame", "End frame (exclusive)", null, 1) with { VisibleWhen = new SettingCondition("unit", "frames") },
+            },
+            Validator = ValidateTrim,
+        });
+        catalog.Register(new NodeDef(ClipConcat, "Concatenate Clips", NodeCategory.ClipEditing)
+        {
+            KeywordList = new[] { "join", "append", "sequence", "merge", "combine", "one after another" },
+            DynamicInputs = s => Enumerable.Range(1, Math.Clamp(s.Int("inputCount"), 1, 64))
+                .Select(i => new PortDefinition($"clip{i}", $"Clip {i}", SocketType.Clip, DocId: "port/clip.concat/in/clip"))
+                .ToList(),
+            OutputPorts = new[] { new PortDefinition("clip", "Clip", SocketType.Clip) },
+            SettingList = new[]
+            {
+                SettingDefinition.Int("inputCount", "Number of clips", 2, 2, 32),
+                SettingDefinition.Bool("normalize", "Match clips to a common format", true),
+                SettingDefinition.Int("width", "Target width (0 = first clip)", 0, 0, 16384) with { Advanced = true, Unit = "px" },
+                SettingDefinition.Int("height", "Target height (0 = first clip)", 0, 0, 16384) with { Advanced = true, Unit = "px" },
+                SettingDefinition.Number("fps", "Target frame rate (0 = first clip)", 0, 0, 1000) with { Advanced = true, Unit = "fps" },
+                SettingDefinition.Int("sampleRate", "Target sample rate (0 = first clip)", 0, 0, 384000) with { Advanced = true, Unit = "Hz" },
+            },
+            Validator = ValidateConcat,
+        });
+
+        // ===== Outputs =====
+        catalog.Register(new NodeDef(ClipExport, "Export Clip", NodeCategory.ContainerMuxing)
+        {
+            Sink = true,
+            KeywordList = new[] { "output", "render", "save", "write", "encode", "file" },
+            InputPorts = new[] { new PortDefinition("clip", "Clip", SocketType.Clip) },
+            SettingList = new[]
+            {
+                OutputPath(), Overwrite(),
+                VideoCodec("videoCodec"), Quality(), Preset(), PixelFormat(),
+                AudioCodec("audioCodec"), AudioBitrate("audioBitrate"),
+                FastStart(), ExtraArgs(),
+            },
+            Validator = ValidateExport,
+        });
+        catalog.Register(new NodeDef(OutputMux, "Mux Streams", NodeCategory.ContainerMuxing)
+        {
+            Sink = true,
+            KeywordList = new[] { "output", "remux", "container", "save", "write", "copy", "combine streams" },
+            InputPorts = new[]
+            {
+                new PortDefinition("streams", "Streams", SocketType.Collection(MediaKind.Any), AllowMultiple: true),
+                new PortDefinition("chapters", "Chapters", SocketType.Chapters, Optional: true),
+                new PortDefinition("metadata", "Metadata", SocketType.Metadata, Optional: true),
+            },
+            SettingList = new[] { OutputPath(), Overwrite(), FastStart(), ExtraArgs() },
+            Validator = ValidateMux,
+        });
+
+        ExtendedNodes.Register(catalog);
+        return catalog;
+    }
+
+    // =====================================================================================
+    // Definitions that need a little code
+    // =====================================================================================
+
+    private static NodeDef MakeSelector(string typeId, string name, MediaKind kind) => new(typeId, name, NodeCategory.StreamManagement)
+    {
+        KeywordList = new[] { "pick", "choose", "track", "language", "stream", kind.Noun() },
+        InputPorts = new[]
+        {
+            new PortDefinition("collection", $"{char.ToUpperInvariant(kind.Noun()[0])}{kind.Noun()[1..]} streams",
+                SocketType.Collection(kind), DocId: "port/stream.select/in/collection"),
+        },
+        OutputPorts = new[]
+        {
+            new PortDefinition("stream", $"{char.ToUpperInvariant(kind.Noun()[0])}{kind.Noun()[1..]} stream",
+                SocketType.Stream(kind), DocId: "port/stream.select/out/stream"),
+        },
+        SettingList = new[]
+        {
+            SettingDefinition.Choice("mode", "Select by", StreamSelector.Position, "stream-select-mode",
+                (StreamSelector.Position, "Track number"), (StreamSelector.Index, "Stream index"),
+                (StreamSelector.Language, "Language"), (StreamSelector.Title, "Title"), (StreamSelector.Default, "Default flag"))
+                with { DocId = "setting/stream.select/mode" },
+            SettingDefinition.Text("value", "Value", "1") with { DocId = "setting/stream.select/value" },
+        },
+        Validator = ctx => ValidateSelector(ctx, kind),
+    };
+
+    private static void ValidateMediaInput(NodeValidationContext ctx)
+    {
+        var path = ctx.Settings.OptionalString("path");
+        if (path is null)
+        {
+            ctx.Error("PATH_REQUIRED", "No file has been chosen for this Media Input.",
+                "Select the media file this node should read.", "path");
+            return;
+        }
+
+        var info = ctx.Environment.Media?.Get(path);
+        if (ctx.Mode == WorkflowMode.Local)
+        {
+            if (!File.Exists(path))
+            {
+                ctx.Error("INPUT_FILE_MISSING", $"The file '{path}' does not exist on this machine.",
+                    "Choose an existing file, or switch the workflow to Export mode if it will run on another machine.", "path");
+                return;
+            }
+            if (ctx.Environment.Media is not null && info is null)
+                ctx.Error("PROBE_FAILED", $"FFprobe could not read '{path}', so its streams are unknown.",
+                    "Check that the file is a valid media file and not damaged or still being written.", "path");
+            else if (ctx.Environment.Media is null)
+                ctx.Info("PROBE_UNAVAILABLE", "This file has not been inspected, so stream details are unknown.",
+                    "Run FFprobe on it to validate stream selections.", "path");
+            return;
+        }
+
+        if (info is null)
+            ctx.Info("STREAMS_ASSUMED",
+                $"Export mode: '{path}' was not inspected. The streams are taken from this node's export assumptions.",
+                "Open the node's advanced settings to say whether it has video and audio, and its size, frame rate and sample rate.", "path");
+    }
+
+    private static void ValidateSelector(NodeValidationContext ctx, MediaKind kind)
+    {
+        var mode = ctx.Settings.String("mode");
+        var value = ctx.Settings.String("value");
+        var media = ctx.SourceMedia("collection");
+
+        if (media is not null)
+        {
+            var candidates = media.OfKind(kind).ToList();
+            if (StreamSelector.Resolve(candidates, mode, value, out var problem) is null)
+            {
+                var available = candidates.Count == 0
+                    ? $"The file has no {kind.Noun()} streams."
+                    : "Available: " + string.Join("; ", candidates.Select(s => s.Describe())) + ".";
+                ctx.Error("STREAM_NOT_FOUND", $"{problem} {available}",
+                    "Change the selection, or connect a different file.", "value");
+            }
+            return;
+        }
+
+        if (StreamSelector.SymbolicSpecifier(kind, mode, value, out var symbolicProblem) is null)
+            ctx.Error(mode == StreamSelector.Default ? "SELECTOR_NEEDS_MEDIA_INFO" : "SETTING_INVALID",
+                symbolicProblem ?? "This selection is not valid.",
+                mode == StreamSelector.Default
+                    ? "Select by track number, stream index, language or title instead, or make the file available so it can be inspected."
+                    : "Correct the value.", "value");
+    }
+
+    private static void ValidateScale(NodeValidationContext ctx)
+    {
+        int w = ctx.Settings.Int("width"), h = ctx.Settings.Int("height");
+        if (w == 0 || h == 0)
+            ctx.Error("SETTING_INVALID", "Width and height cannot be 0.",
+                "Use a positive size, or -2 to keep the aspect ratio automatically.", w == 0 ? "width" : "height");
+        else if (w < 0 && h < 0)
+            ctx.Error("SETTING_INVALID", "Width and height cannot both be automatic.",
+                "Give one of them a real size and leave the other at -2.", "width");
+    }
+
+    private static void ValidateTrim(NodeValidationContext ctx)
+    {
+        if (ctx.Settings.String("unit") == "frames")
+        {
+            var start = ctx.Settings.Int("startFrame");
+            var end = ctx.Settings.OptionalInt("endFrame");
+            if (end is { } e && e <= start)
+                ctx.Error("TRIM_RANGE", $"The end frame ({e}) must be after the start frame ({start}).",
+                    "Set an end frame larger than the start frame, or clear it to keep everything to the end.", "endFrame");
+            return;
+        }
+
+        double? Parse(string id, string label)
+        {
+            var text = ctx.Settings.OptionalString(id);
+            if (text is null) return null;
+            if (TimeSpec.TryParseSeconds(text, out var s)) return s;
+            ctx.Error("SETTING_INVALID", $"'{text}' is not a valid {label}.",
+                "Write it as seconds (12.5), minutes:seconds (1:02.5) or hours:minutes:seconds (0:01:02.5).", id);
+            return null;
+        }
+
+        var startS = Parse("start", "start time") ?? 0;
+        var endS = Parse("end", "end time");
+        var durS = Parse("duration", "duration");
+
+        if (endS is not null && durS is not null)
+            ctx.Error("TRIM_CONFLICT", "Both an end time and a duration are set, which can disagree.",
+                "Use either End or Duration, and clear the other.", "duration");
+        else if (endS is { } e2 && e2 <= startS)
+            ctx.Error("TRIM_RANGE", $"The end time ({e2:0.###}s) must be after the start time ({startS:0.###}s).",
+                "Set an end time later than the start, or clear it to keep everything to the end.", "end");
+        else if (durS is { } d && d <= 0)
+            ctx.Error("TRIM_RANGE", "The duration must be longer than 0 seconds.", null, "duration");
+    }
+
+    private static void ValidateConcat(NodeValidationContext ctx)
+    {
+        var count = ctx.Settings.Int("inputCount");
+        if (count is < 2 or > 32)
+            ctx.Error("SETTING_INVALID", "Concatenate needs between 2 and 32 clips.", null, "inputCount");
+
+        int w = ctx.Settings.Int("width"), h = ctx.Settings.Int("height");
+        if ((w > 0) != (h > 0))
+            ctx.Error("SETTING_INVALID", "Set both the target width and height, or leave both at 0 to follow the first clip.", null, w > 0 ? "height" : "width");
+    }
+
+    private static void ValidateOutputPath(NodeValidationContext ctx, out ContainerInfo? container)
+    {
+        container = null;
+        var path = ctx.Settings.OptionalString("path");
+        if (path is null)
+        {
+            ctx.Error("PATH_REQUIRED", "No output file has been chosen.", "Choose where the result should be written.", "path");
+            return;
+        }
+        var ext = ContainerRules.ExtensionOf(path);
+        if (ext is null)
+        {
+            ctx.Error("EXTENSION_REQUIRED", $"'{path}' has no file extension.",
+                "FFmpeg picks the container format from the extension. Use something like .mp4, .mkv or .webm.", "path");
+            return;
+        }
+        container = ContainerRules.ForPath(path);
+        if (container is null)
+        {
+            ctx.Warning("CONTAINER_UNKNOWN", $"'.{ext}' is not a container this tool knows, so codec compatibility cannot be checked.",
+                "FFmpeg will still choose a muxer from the extension.", "path");
+            return;
+        }
+        ctx.RequireMuxer(container.Muxer, "path");
+    }
+
+    private static void ValidateVideoEncoding(NodeValidationContext ctx, string codecId, string qualityId = "quality")
+    {
+        var codec = ctx.Settings.String(codecId);
+        ctx.RequireEncoder(codec, codecId);
+
+        var q = ctx.Settings.Int(qualityId);
+        if (EncoderRules.QualityRange(codec) is { } range && (q < range.Min || q > range.Max))
+            ctx.Error("SETTING_INVALID", $"Quality {q} is outside the {range.Min}-{range.Max} range that {codec} accepts.",
+                "Lower numbers mean higher quality and bigger files. Around 18-23 is a common range for H.264/H.265.", qualityId);
+
+        if (!EncoderRules.UsesNamedPreset(codec) && ctx.Definition.FindSetting("preset") is not null)
+            ctx.Info("PRESET_IGNORED", $"The encoder preset only applies to libx264 and libx265; '{codec}' ignores it.", null, "preset");
+    }
+
+    private static void ValidateAudioEncoding(NodeValidationContext ctx, string codecId, string bitrateId)
+    {
+        var codec = ctx.Settings.String(codecId);
+        ctx.RequireEncoder(codec, codecId);
+
+        var bitrate = ctx.Settings.OptionalString(bitrateId);
+        if (EncoderRules.IsLossyAudio(codec) && bitrate is not null && !BitrateRegex.IsMatch(bitrate))
+            ctx.Error("SETTING_INVALID", $"'{bitrate}' is not a valid bitrate.",
+                "Write a number with an optional k or M suffix, for example 128k or 0.5M.", bitrateId);
+    }
+
+    private static void ValidateExport(NodeValidationContext ctx)
+    {
+        ValidateOutputPath(ctx, out var container);
+        ValidateVideoEncoding(ctx, "videoCodec");
+        ValidateAudioEncoding(ctx, "audioCodec", "audioBitrate");
+
+        if (container is null) return;
+        foreach (var p in ContainerRules.VideoCodecProblems(container, ctx.Settings.String("videoCodec")))
+            if (!container.AudioOnly)
+                ctx.Error("CONTAINER_CODEC_MISMATCH", p, "Pick a codec the container supports, or change the output file extension (for example to .mkv, which accepts almost anything).", "videoCodec");
+        foreach (var p in ContainerRules.AudioCodecProblems(container, ctx.Settings.String("audioCodec")))
+            ctx.Error("CONTAINER_CODEC_MISMATCH", p, "Pick a codec the container supports, or change the output file extension.", "audioCodec");
+    }
+
+    private static void ValidateMux(NodeValidationContext ctx)
+    {
+        ValidateOutputPath(ctx, out _);
+    }
+}

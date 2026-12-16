@@ -1,0 +1,59 @@
+using NodeEditor.Media.Probing;
+
+namespace NodeEditor.Presentation;
+
+/// <summary>The Settings dialog: where FFmpeg is and how many jobs may run together.</summary>
+public sealed class SettingsViewModel : ObservableObject
+{
+    private readonly MainViewModel _main;
+    private string _ffmpegPath;
+    private int _parallel;
+    private int _hardware;
+    private string _status = "";
+
+    public SettingsViewModel(MainViewModel main)
+    {
+        _main = main;
+        _ffmpegPath = main.Settings.FfmpegPath;
+        _parallel = main.Settings.MaxParallelJobs;
+        _hardware = main.Settings.MaxHardwareJobs;
+        ApplyCommand = new RelayCommand(() => _ = ApplyAsync());
+        AutoDetectCommand = new RelayCommand(() => { FfmpegPath = ""; _ = ApplyAsync(); });
+        Status = Describe(FfmpegTools.FindFfmpeg());
+    }
+
+    public RelayCommand ApplyCommand { get; }
+    public RelayCommand AutoDetectCommand { get; }
+
+    /// <summary>Empty means "look next to the program, then on PATH".</summary>
+    public string FfmpegPath { get => _ffmpegPath; set => Set(ref _ffmpegPath, value ?? ""); }
+    /// <summary>0 means automatic.</summary>
+    public int MaxParallelJobs { get => _parallel; set => Set(ref _parallel, Math.Clamp(value, 0, 16)); }
+    public int MaxHardwareJobs { get => _hardware; set => Set(ref _hardware, Math.Clamp(value, 1, 8)); }
+    public string Status { get => _status; private set => Set(ref _status, value); }
+    public string AutoParallelHint => $"Automatic on this computer: {NodeEditor.Ffmpeg.SchedulerOptions.DefaultParallelism()}";
+
+    private static string Describe(string? path) =>
+        path is null ? "FFmpeg was not found. Pick ffmpeg (ffmpeg.exe on Windows), or put it on PATH."
+                     : $"Using {path}";
+
+    public async Task ApplyAsync()
+    {
+        var path = FfmpegPath.Trim().Trim('"');
+        if (path.Length > 0 && !File.Exists(path))
+        {
+            Status = $"There is no file at '{path}'. Nothing was changed.";
+            return;
+        }
+        var s = _main.Settings;
+        s.FfmpegPath = path; s.MaxParallelJobs = MaxParallelJobs; s.MaxHardwareJobs = MaxHardwareJobs;
+        s.ApplyToolPaths();
+        _main.Execution.Scheduler = s.ToSchedulerOptions();
+        var saved = s.Save();
+        await _main.DetectFfmpegAsync();
+        var found = FfmpegTools.FindFfmpeg();
+        Status = Describe(found) + (found is not null && FfmpegTools.FindFfprobe() is null ? " (ffprobe was not found beside it, so files cannot be inspected.)" : "")
+                 + (saved ? "" : "  The settings could not be saved to disk.");
+        _main.Message = found is null ? "FFmpeg not found." : "Settings applied.";
+    }
+}
