@@ -350,7 +350,7 @@ public class CanvasTests
         var c = Ui.NewCanvas();
         var trim = c.Add("clip.trim");
         Assert.Contains("part of a clip", trim.Quick);
-        Assert.Contains("Complete Media Clip", trim.In("clip").Tooltip);
+        Assert.Contains("Media Clip", trim.In("clip").Tooltip);
         Assert.Contains("cut", trim.In("clip").Tooltip);
     }
 

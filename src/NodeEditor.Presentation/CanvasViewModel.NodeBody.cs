@@ -1,0 +1,103 @@
+using System.Globalization;
+using NodeEditor.Core.Graph;
+using NodeEditor.Core.Nodes;
+
+namespace NodeEditor.Presentation;
+
+/// <summary>Settings inside nodes, and changing a node's width.</summary>
+public sealed partial class CanvasViewModel
+{
+    private IDisposable? _resizeScope;
+
+    public enum EdgeSide { Left, Right }
+
+    // ------------------------------------------------------------------ settings shown in the node
+
+    /// <summary>
+    /// Keeps <see cref="NodeViewModel.Settings"/> in step with the document: the settings that apply right now (some depend on
+    /// others), the same objects the inspector uses, each reading its value from the node itself.
+    /// </summary>
+    private void RefreshNodeSettings(NodeViewModel vm)
+    {
+        if (vm.Definition is null) { if (vm.Settings.Count > 0) vm.SetSettings(Array.Empty<SettingViewModel>()); return; }
+
+        var reader = _catalog.Settings(vm.Node);
+        var visible = vm.Definition.Settings.Where(s => SettingApplies(s, reader)).ToList();
+        var signature = string.Join(",", visible.Select(s => s.Id));
+        if (signature != vm.SettingsSignature)
+        {
+            var existing = vm.Settings.ToDictionary(s => s.Id);
+            vm.SetSettings(visible.Select(s => existing.TryGetValue(s.Id, out var keep) ? keep : new SettingViewModel(this, vm, s)).ToList());
+            vm.SettingsSignature = signature;
+        }
+
+        // Tell the editors to re-read only when something about this node's values actually changed.
+        var stamp = string.Join("|", vm.Node.Settings.OrderBy(kv => kv.Key, StringComparer.Ordinal)
+            .Select(kv => kv.Key + "=" + Convert.ToString(kv.Value, CultureInfo.InvariantCulture)));
+        if (stamp != vm.SettingsStamp)
+        {
+            vm.SettingsStamp = stamp;
+            foreach (var s in vm.Settings) s.RefreshValue();
+        }
+    }
+
+    private static bool SettingApplies(SettingDefinition setting, SettingsReader reader)
+    {
+        if (setting.VisibleWhen is not { } when) return true;
+        var expected = when.Value switch { bool b => b ? "true" : "false", var o => Convert.ToString(o, CultureInfo.InvariantCulture) ?? "" };
+        return string.Equals(reader.String(when.SettingId), expected, StringComparison.Ordinal);
+    }
+
+    private void RefreshSettingAvailability()
+    {
+        foreach (var n in Nodes) foreach (var s in n.Settings) s.RefreshAvailability();
+    }
+
+    /// <summary>Opens or closes the Advanced section of a node.</summary>
+    public void ToggleAdvanced(NodeViewModel node) => Editor.SetAdvancedOpen(node.Id, !node.AdvancedOpen);
+
+    // ------------------------------------------------------------------ width
+
+    /// <summary>The node whose left or right edge is under a canvas point (and not a socket), if any.</summary>
+    public (NodeViewModel Node, EdgeSide Side)? EdgeAt(double x, double y, double grab = NodeLayout.EdgeGrab)
+    {
+        if (PortAt(x, y) is not null) return null;
+        for (var i = Nodes.Count - 1; i >= 0; i--)
+        {
+            var n = Nodes[i];
+            if (y < n.Y + 4 || y > n.Bottom - 4) continue;
+            if (Math.Abs(x - n.Right) <= grab) return (n, EdgeSide.Right);
+            if (Math.Abs(x - n.X) <= grab) return (n, EdgeSide.Left);
+            if (n.Contains(x, y)) return null;      // the node in front owns this point
+        }
+        return null;
+    }
+
+    /// <summary>Starts a width change. The whole drag becomes one undo step.</summary>
+    public void BeginResize() { EndMove(); _resizeScope ??= Editor.BeginGroup("Resize node"); }
+
+    /// <summary>
+    /// Sets the width while the edge is dragged. Dragging the right edge keeps the left edge in place; dragging the left edge
+    /// keeps the right edge in place. Connections follow because sockets are placed from the width.
+    /// </summary>
+    public void ResizeTo(NodeViewModel node, EdgeSide side, double pointerX)
+    {
+        var right = node.Right;
+        var left = node.X;
+        double width;
+        double? newX = null;
+        if (side == EdgeSide.Right) width = NodeSizing.Clamp(pointerX - left);
+        else
+        {
+            width = NodeSizing.Clamp(right - pointerX);
+            newX = right - width;
+        }
+        BeginResize();
+        Editor.ResizeNode(node.Id, width, newX);
+    }
+
+    public void EndResize() { _resizeScope?.Dispose(); _resizeScope = null; }
+
+    /// <summary>Puts a node back to the standard width.</summary>
+    public void ResetWidth(NodeViewModel node) => Editor.ResizeNode(node.Id, NodeSizing.DefaultWidth);
+}

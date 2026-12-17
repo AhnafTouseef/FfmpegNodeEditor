@@ -36,16 +36,32 @@ public sealed class RelayCommand : ICommand
 /// <summary>Layout rules shared by the canvas, hit-testing and connection drawing, so they can never disagree.</summary>
 public static class NodeLayout
 {
-    public const double Width = 220;
+    /// <summary>The standard width. A node may be wider or narrower (see <see cref="NodeEditor.Core.Graph.NodeSizing"/>).</summary>
+    public const double Width = NodeEditor.Core.Graph.NodeSizing.DefaultWidth;
+    public const double MinWidth = NodeEditor.Core.Graph.NodeSizing.MinWidth;
+    public const double MaxWidth = NodeEditor.Core.Graph.NodeSizing.MaxWidth;
     public const double HeaderHeight = 28;
     public const double RowHeight = 22;
     public const double BottomPadding = 8;
-    public const double PortRadius = 6;
+    /// <summary>Drawn size of a socket (the circle's radius; a diamond's half-diagonal is a little larger).</summary>
+    public const double PortRadius = 6.5;
+    /// <summary>How far from a socket's centre a press still grabs it.</summary>
+    public const double PortHitRadius = 13;
+    /// <summary>The height of one setting inside a node, and of the "Advanced" heading.</summary>
+    public const double SettingRowHeight = 28;
+    public const double SectionHeight = 24;
+    public const double BodyGap = 4;
+    /// <summary>How close to a node's left or right edge a press starts a resize (canvas units, before zoom).</summary>
+    public const double EdgeGrab = 5;
 
-    public static double HeightFor(int rows) => HeaderHeight + Math.Max(rows, 1) * RowHeight + BottomPadding;
+    public static double HeightFor(int rows, double bodyHeight = 0) =>
+        HeaderHeight + Math.Max(rows, 1) * RowHeight + (bodyHeight > 0 ? BodyGap + bodyHeight : 0) + BottomPadding;
 
-    public static (double X, double Y) PortAnchor(double nodeX, double nodeY, int index, bool isInput) =>
-        (isInput ? nodeX : nodeX + Width, nodeY + HeaderHeight + index * RowHeight + RowHeight / 2);
+    /// <summary>The top of the settings area of a node whose ports use <paramref name="rows"/> rows.</summary>
+    public static double BodyTop(double nodeY, int rows) => nodeY + HeaderHeight + Math.Max(rows, 1) * RowHeight + BodyGap;
+
+    public static (double X, double Y) PortAnchor(double nodeX, double nodeY, int index, bool isInput, double width = Width) =>
+        (isInput ? nodeX : nodeX + width, nodeY + HeaderHeight + index * RowHeight + RowHeight / 2);
 
     /// <summary>The two bezier control points for a connection from an output anchor to an input anchor.</summary>
     public static ((double X, double Y) C1, (double X, double Y) C2) Curve(double x1, double y1, double x2, double y2)

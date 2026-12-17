@@ -116,8 +116,8 @@ public class SnapAlignTests
         c.MoveTotal(-397, -296, 7);           // 3 px off a's left edge and 4 px off its top
         Assert.Equal(a.X, b.X); Assert.Equal(a.Y, b.Y);
         Assert.Contains(c.Guides, g => g.Vertical); Assert.Contains(c.Guides, g => !g.Vertical);
-        c.MoveTotal(-300, -200, 7);           // far away: no pull
-        Assert.Equal((100d, 100d), (b.X, b.Y));
+        c.MoveTotal(500, 1200, 7);            // far away: no pull
+        Assert.Equal((900d, 1500d), (b.X, b.Y));
         Assert.Empty(c.Guides);
         c.EndMove();
         c.Undo();

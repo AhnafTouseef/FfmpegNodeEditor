@@ -202,8 +202,8 @@ internal static class WindowTests
         vm.Canvas.Editor.MoveNodes(new[] { node.Id }, x - node.X, y - node.Y);
     }
 
-    private static double Scale(NodeCanvas c) => (double)typeof(NodeCanvas).GetField("_scale", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(c)!;
-    private static Vector Offset(NodeCanvas c) => (Vector)typeof(NodeCanvas).GetField("_offset", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(c)!;
+    private static double Scale(NodeCanvas c) => c.Scale;
+    private static Vector Offset(NodeCanvas c) => c.Offset;
 
     private static Point ToCanvas(NodeCanvas c, Window w, Point windowPoint)
     {

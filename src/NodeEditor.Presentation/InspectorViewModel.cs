@@ -39,6 +39,8 @@ public sealed class SettingViewModel : ObservableObject
     }
 
     public SettingDefinition Definition { get; }
+    /// <summary>The node this setting belongs to.</summary>
+    public NodeViewModel Owner => _node;
     public string Id => Definition.Id;
     public string Name => Definition.DisplayName;
     public SettingKind Kind => Definition.Kind;
@@ -131,7 +133,7 @@ public sealed class SettingViewModel : ObservableObject
             foreach (var c in Choices) c.Availability = _canvas.Help.EncoderAvailability(c.Value);
     }
 
-    internal void RefreshValue()
+    public void RefreshValue()
     {
         Raise(nameof(Text)); Raise(nameof(BoolValue)); Raise(nameof(SelectedChoice)); Raise(nameof(IsDefault));
         RefreshAvailability();
@@ -143,7 +145,6 @@ public sealed class InspectorViewModel : ObservableObject
 {
     private readonly CanvasViewModel _canvas;
     private NodeViewModel? _subject;
-    private string _signature = "";
 
     public InspectorViewModel(CanvasViewModel canvas)
     {
@@ -152,7 +153,10 @@ public sealed class InspectorViewModel : ObservableObject
         Refresh();
     }
 
-    public ObservableCollection<SettingViewModel> Settings { get; } = new();
+    private static readonly ObservableCollection<SettingViewModel> NoSettings = new();
+
+    /// <summary>The selected node's own setting objects: the node and this panel edit the very same ones.</summary>
+    public ObservableCollection<SettingViewModel> Settings => Subject?.Settings ?? NoSettings;
 
     public NodeViewModel? Subject { get => _subject; private set { if (Set(ref _subject, value)) Raise(nameof(HasSubject)); } }
     public bool HasSubject => _subject is not null;
@@ -182,31 +186,8 @@ public sealed class InspectorViewModel : ObservableObject
         };
         Raise(nameof(Message));
 
-        if (!ReferenceEquals(subject, Subject)) { Subject = subject; _signature = ""; }
+        if (!ReferenceEquals(subject, Subject)) { Subject = subject; Raise(nameof(Settings)); }
         Raise(nameof(Title)); Raise(nameof(TypeName)); Raise(nameof(Quick)); Raise(nameof(Detail));
         Raise(nameof(Diagnostics)); Raise(nameof(Label));
-
-        if (subject?.Definition is null) { Settings.Clear(); _signature = ""; return; }
-
-        var reader = _canvas.Catalog.Settings(subject.Node);
-        var visible = subject.Definition.Settings.Where(s => IsVisible(s, reader)).ToList();
-        var signature = subject.Id + ":" + string.Join(",", visible.Select(s => s.Id));
-        if (signature != _signature)
-        {
-            _signature = signature;
-            Settings.Clear();
-            foreach (var s in visible) Settings.Add(new SettingViewModel(_canvas, subject, s));
-        }
-        else
-        {
-            foreach (var s in Settings) s.RefreshValue();
-        }
-    }
-
-    private static bool IsVisible(SettingDefinition setting, SettingsReader reader)
-    {
-        if (setting.VisibleWhen is not { } when) return true;
-        var expected = when.Value switch { bool b => b ? "true" : "false", var o => Convert.ToString(o, CultureInfo.InvariantCulture) ?? "" };
-        return string.Equals(reader.String(when.SettingId), expected, StringComparison.Ordinal);
     }
 }

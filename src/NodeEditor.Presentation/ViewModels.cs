@@ -41,6 +41,9 @@ public sealed class PortViewModel : ObservableObject
         _ => Type.Media.Noun(),
     };
 
+    /// <summary>Colour, shape, cardinality, name and description, from the shared socket definitions.</summary>
+    public SocketAppearance Appearance => Type.Appearance;
+
     /// <summary>Hover text: what this socket is for, then what kind of data it carries.</summary>
     public string Tooltip { get; internal set; } = "";
 
@@ -79,8 +82,40 @@ public sealed class NodeViewModel : ObservableObject
 
     public double X { get => _x; internal set { if (Set(ref _x, value)) Raise(nameof(Right)); } }
     public double Y { get => _y; internal set { if (Set(ref _y, value)) Raise(nameof(Bottom)); } }
-    public double Width => NodeLayout.Width;
-    public double Height => NodeLayout.HeightFor(Math.Max(Inputs.Count, Outputs.Count));
+    /// <summary>The width the user gave the node, or the standard width.</summary>
+    public double Width => Node.Width is { } w ? NodeSizing.Clamp(w) : NodeSizing.DefaultWidth;
+    public int PortRows => Math.Max(Inputs.Count, Outputs.Count);
+    public double Height => NodeLayout.HeightFor(PortRows, BodyHeight);
+
+    /// <summary>Every visible setting, in definition order. The inspector shows this same list, so both always agree.</summary>
+    public ObservableCollection<SettingViewModel> Settings { get; } = new();
+    public IReadOnlyList<SettingViewModel> PrimarySettings { get; private set; } = Array.Empty<SettingViewModel>();
+    public IReadOnlyList<SettingViewModel> AdvancedSettings { get; private set; } = Array.Empty<SettingViewModel>();
+    public bool AdvancedOpen => Node.AdvancedOpen;
+    internal string SettingsSignature { get; set; } = "";
+    internal string SettingsStamp { get; set; } = "";
+
+    /// <summary>The height of the settings area inside the node: ordinary settings, then a heading and (when open) the advanced ones.</summary>
+    public double BodyHeight =>
+        PrimarySettings.Count * NodeLayout.SettingRowHeight
+        + (AdvancedSettings.Count > 0 ? NodeLayout.SectionHeight + (AdvancedOpen ? AdvancedSettings.Count * NodeLayout.SettingRowHeight : 0) : 0);
+
+    public double BodyTop => NodeLayout.BodyTop(Y, PortRows);
+
+    internal void SetSettings(IReadOnlyList<SettingViewModel> visible)
+    {
+        Settings.Clear();
+        foreach (var s in visible) Settings.Add(s);
+        PrimarySettings = visible.Where(s => !s.Advanced).ToList();
+        AdvancedSettings = visible.Where(s => s.Advanced).ToList();
+        Raise(nameof(PrimarySettings)); Raise(nameof(AdvancedSettings)); Raise(nameof(BodyHeight)); Raise(nameof(Height)); Raise(nameof(Bottom));
+    }
+
+    internal void RaiseSizeChanged()
+    {
+        Raise(nameof(Width)); Raise(nameof(Right)); Raise(nameof(AdvancedOpen)); Raise(nameof(BodyHeight)); Raise(nameof(BodyTop));
+        Raise(nameof(Height)); Raise(nameof(Bottom));
+    }
     public double Right => X + Width;
     public double Bottom => Y + Height;
 
@@ -106,10 +141,10 @@ public sealed class NodeViewModel : ObservableObject
         X = Node.X; Y = Node.Y;
         foreach (var p in Inputs.Concat(Outputs))
         {
-            var (px, py) = NodeLayout.PortAnchor(X, Y, p.Index, p.IsInput);
+            var (px, py) = NodeLayout.PortAnchor(X, Y, p.Index, p.IsInput, Width);
             p.X = px; p.Y = py;
         }
-        Raise(nameof(Height)); Raise(nameof(Bottom));
+        RaiseSizeChanged();
     }
 
     public bool Contains(double x, double y) => x >= X && x <= Right && y >= Y && y <= Bottom;
@@ -144,6 +179,9 @@ public sealed class ConnectionViewModel : ObservableObject
     public bool IsBroken { get => _isBroken; internal set => Set(ref _isBroken, value); }
     public Severity? Severity { get => _severity; internal set => Set(ref _severity, value); }
     public string Category => From?.Category ?? To?.Category ?? "clip";
+
+    /// <summary>The line takes the colour and name of the type it carries, the same as the sockets at its ends.</summary>
+    public SocketAppearance Appearance => (From ?? To)?.Appearance ?? SocketAppearances.Find("clip")!;
 
     public double X1 { get => _x1; internal set => Set(ref _x1, value); }
     public double Y1 { get => _y1; internal set => Set(ref _y1, value); }

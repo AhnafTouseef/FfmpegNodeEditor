@@ -139,6 +139,29 @@ public sealed class WorkflowEditor
         Do("Rename node", () => node.Label = label, () => node.Label = old);
     }
 
+    /// <summary>
+    /// Sets a node's width (and its left edge, when resized from the left) as one undo step. The width is limited to
+    /// <see cref="NodeSizing"/>; a node dragged back to the standard width goes back to "no width stored".
+    /// </summary>
+    public void ResizeNode(Guid nodeId, double width, double? newX = null)
+    {
+        var node = Require(nodeId);
+        var target = NodeSizing.ToStored(width);
+        var oldWidth = node.Width; var oldX = node.X;
+        var x = newX ?? node.X;
+        if (target == oldWidth && Math.Abs(x - oldX) < 0.001) return;
+        Do("Resize node", () => { node.Width = target; node.X = x; }, () => { node.Width = oldWidth; node.X = oldX; });
+    }
+
+    /// <summary>Opens or closes a node's Advanced section. A view preference: not an undo step and not a change to the document.</summary>
+    public void SetAdvancedOpen(Guid nodeId, bool open)
+    {
+        var node = Require(nodeId);
+        if (node.AdvancedOpen == open) return;
+        node.AdvancedOpen = open;
+        Changed?.Invoke();
+    }
+
     public void MoveNodes(IEnumerable<Guid> ids, double dx, double dy)
     {
         var set = ids.ToHashSet();

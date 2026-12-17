@@ -60,6 +60,8 @@ public static class WorkflowSerializer
         public string? Label { get; set; }
         public double X { get; set; }
         public double Y { get; set; }
+        public double? Width { get; set; }
+        public bool? AdvancedOpen { get; set; }
         public Dictionary<string, JsonElement> Settings { get; set; } = new();
     }
 
@@ -92,6 +94,8 @@ public static class WorkflowSerializer
                 Label = n.Label,
                 X = n.X,
                 Y = n.Y,
+                Width = n.Width,
+                AdvancedOpen = n.AdvancedOpen ? true : null,
                 Settings = n.Settings.ToDictionary(
                     kv => kv.Key,
                     kv => JsonSerializer.SerializeToElement(kv.Value, Options)),
@@ -139,6 +143,8 @@ public static class WorkflowSerializer
                 Label = n.Label,
                 X = n.X,
                 Y = n.Y,
+                Width = n.Width is { } w ? NodeSizing.ToStored(w) : null,
+                AdvancedOpen = n.AdvancedOpen == true,
                 Settings = n.Settings.ToDictionary(kv => kv.Key, kv => SettingValue.Normalize(kv.Value)),
             });
         }

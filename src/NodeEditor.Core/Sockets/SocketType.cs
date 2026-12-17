@@ -53,20 +53,12 @@ public readonly record struct SocketType(DataForm Form, MediaKind Media, Cardina
         _ => "unknown",
     };
 
-    public string DisplayName => Form switch
-    {
-        DataForm.Clip => "Complete Media Clip",
-        DataForm.Encoded when Cardinality == Cardinality.Many => $"{Cap(Media)} Stream Collection",
-        DataForm.Encoded => $"{Cap(Media)} Stream",
-        DataForm.Decoded when Media == MediaKind.Video => "Decoded Video Frames",
-        DataForm.Decoded when Media == MediaKind.Audio => "Decoded Audio Samples",
-        DataForm.Decoded => $"Decoded {Cap(Media)}",
-        DataForm.Chapters => "Chapter Collection",
-        DataForm.Metadata => "Media Metadata",
-        _ => "Unknown",
-    };
+    /// <summary>The name users see. It comes from the shared <see cref="SocketAppearances"/> definitions so every label agrees.</summary>
+    public string DisplayName => SocketAppearances.For(this).DisplayName;
+
+    /// <summary>Colour, shape, cardinality and tooltip text for this type.</summary>
+    public SocketAppearance Appearance => SocketAppearances.For(this);
 
     public override string ToString() => DisplayName;
 
-    private static string Cap(MediaKind k) => k == MediaKind.Any ? "Any" : char.ToUpperInvariant(k.Noun()[0]) + k.Noun()[1..];
 }

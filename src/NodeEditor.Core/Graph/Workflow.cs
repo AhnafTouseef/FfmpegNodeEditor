@@ -37,6 +37,19 @@ public sealed class TargetProfile
 }
 
 /// <summary>One node in the graph. Holds only data: its type id, settings and where it sits on the canvas.</summary>
+/// <summary>How wide a node may be. The standard width is what every node had before widths could be changed.</summary>
+public static class NodeSizing
+{
+    public const double DefaultWidth = 220;
+    public const double MinWidth = 170;
+    public const double MaxWidth = 640;
+
+    public static double Clamp(double width) => double.IsNaN(width) ? DefaultWidth : Math.Clamp(width, MinWidth, MaxWidth);
+
+    /// <summary>The width to store: null when it is the standard width, so untouched nodes save exactly what they always did.</summary>
+    public static double? ToStored(double width) => Math.Abs(Clamp(width) - DefaultWidth) < 0.5 ? null : Math.Round(Clamp(width), 1);
+}
+
 public sealed class NodeInstance
 {
     public Guid Id { get; init; } = Guid.NewGuid();
@@ -47,6 +60,12 @@ public sealed class NodeInstance
     public double X { get; set; }
     public double Y { get; set; }
 
+    /// <summary>A width the user chose, or null for the standard width. Layout only; never read by validation or compilation.</summary>
+    public double? Width { get; set; }
+
+    /// <summary>Whether the node's "Advanced" section is open in the editor. Layout only.</summary>
+    public bool AdvancedOpen { get; set; }
+
     /// <summary>Setting values keyed by setting id. Values are normalised: string, long, double, bool or null.</summary>
     public Dictionary<string, object?> Settings { get; init; } = new();
 
@@ -56,6 +75,8 @@ public sealed class NodeInstance
         Label = Label,
         X = X,
         Y = Y,
+        Width = Width,
+        AdvancedOpen = AdvancedOpen,
         Settings = new Dictionary<string, object?>(Settings),
     };
 }

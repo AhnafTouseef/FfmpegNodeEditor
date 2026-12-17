@@ -6,6 +6,7 @@ using Avalonia.Media;
 using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using NodeEditor.Core.Graph;
+using NodeEditor.Core.Sockets;
 using NodeEditor.Core.Validation;
 using NodeEditor.Presentation;
 
@@ -18,11 +19,17 @@ namespace NodeEditor.App;
 /// </summary>
 public sealed class NodeCanvas : Control
 {
-    private enum Gesture { None, Pan, Move, Connect, Band, Frame, FrameResize, Waypoint, Minimap }
+    private enum Gesture { None, Pan, Move, Connect, Band, Frame, FrameResize, Waypoint, Minimap, ResizeNode }
 
     private CanvasViewModel? _vm;
-    private double _scale = 1;
-    private Vector _offset = new(40, 40);
+    private double _scaleValue = 1;
+    private Vector _offsetValue = new(40, 40);
+    private double _scale { get => _scaleValue; set { _scaleValue = value; ViewChanged?.Invoke(); } }
+    private Vector _offset { get => _offsetValue; set { _offsetValue = value; ViewChanged?.Invoke(); } }
+    private NodeViewModel? _resizeNode;
+    private CanvasViewModel.EdgeSide _resizeSide;
+    private PortViewModel? _hoverPort;
+    private (NodeViewModel Node, CanvasViewModel.EdgeSide Side)? _hoverEdge;
     private Gesture _gesture;
     private Point _lastCanvas, _lastScreen, _bandStart, _bandEnd, _moveStart, _pointerCanvas;
     private bool _moved;
@@ -41,6 +48,12 @@ public sealed class NodeCanvas : Control
 
     /// <summary>The data format the palette puts on a drag: the node type id (or "template:name").</summary>
     public const string DragFormat = "ffmpeg-node-editor/node-type";
+
+    /// <summary>Raised whenever zoom or pan changes, so controls drawn on top of the canvas can follow at once.</summary>
+    public event Action? ViewChanged;
+
+    /// <summary>The layer drawn above the node controls (drag line, guides, minimap). Without one the canvas draws these itself.</summary>
+    public CanvasOverlay? Overlay { get; set; }
 
     public double Scale => _scale;
     public Vector Offset => _offset;
@@ -74,7 +87,7 @@ public sealed class NodeCanvas : Control
     public void CenterOn(Point canvasPoint)
     {
         _offset = new Vector(Bounds.Width / 2 - canvasPoint.X * _scale, Bounds.Height / 2 - canvasPoint.Y * _scale);
-        InvalidateVisual();
+        Redraw();
     }
 
     private Rect? ContentBounds(bool selectionOnly)
@@ -110,10 +123,10 @@ public sealed class NodeCanvas : Control
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        if (_vm is not null) { _vm.Invalidated -= InvalidateVisual; _vm.FitRequested -= ZoomToFit; }
+        if (_vm is not null) { _vm.Invalidated -= Redraw; _vm.FitRequested -= ZoomToFit; }
         _vm = DataContext as CanvasViewModel;
-        if (_vm is not null) { _vm.Invalidated += InvalidateVisual; _vm.FitRequested += ZoomToFit; }
-        InvalidateVisual();
+        if (_vm is not null) { _vm.Invalidated += Redraw; _vm.FitRequested += ZoomToFit; }
+        Redraw();
     }
 
     /// <summary>Where the middle of the visible area is, in canvas coordinates (new nodes appear here).</summary>
@@ -121,20 +134,18 @@ public sealed class NodeCanvas : Control
 
     private Point ToCanvas(Point screen) => new((screen.X - _offset.X) / _scale, (screen.Y - _offset.Y) / _scale);
 
+    /// <summary>Redraws the canvas and the overlay above it.</summary>
+    public void Redraw() { InvalidateVisual(); Overlay?.InvalidateVisual(); }
+
     // ------------------------------------------------------------------ colours
 
-    private static Color CategoryColor(string category) => category switch
-    {
-        "video" => Color.Parse("#4DA3FF"),
-        "audio" => Color.Parse("#4FD18B"),
-        "subtitle" => Color.Parse("#F2C94C"),
-        "data" => Color.Parse("#B28DFF"),
-        "attachment" => Color.Parse("#C98B5B"),
-        "chapters" => Color.Parse("#FF8FB1"),
-        "metadata" => Color.Parse("#9AA5B1"),
-        "clip" => Color.Parse("#FF9F43"),
-        _ => Color.Parse("#CCCCCC"),
-    };
+    /// <summary>A socket type's colour, from the shared definitions.</summary>
+    private static Color SocketColor(SocketAppearance a) => Color.Parse(a.ColorHex);
+
+    private static Color Mix(Color a, Color b, double t) => Color.FromRgb(
+        (byte)(a.R + (b.R - a.R) * t), (byte)(a.G + (b.G - a.G) * t), (byte)(a.B + (b.B - a.B) * t));
+
+    private static readonly Color NodeBackground = Color.Parse("#2A2B32");
 
     private static readonly Color Error = Color.Parse("#E5484D");
     private static readonly Color Warning = Color.Parse("#F5A524");
@@ -157,6 +168,16 @@ public sealed class NodeCanvas : Control
             foreach (var c in _vm.Connections) DrawConnection(context, c);
             foreach (var n in _vm.Nodes) DrawNode(context, n);
             foreach (var c in _vm.Connections) DrawWaypoints(context, c);
+        }
+        if (Overlay is null) RenderOverlay(context);
+    }
+
+    /// <summary>What is drawn above the node controls: alignment guides, the line being dragged, the selection box, the minimap.</summary>
+    public void RenderOverlay(DrawingContext context)
+    {
+        if (_vm is null) return;
+        using (context.PushTransform(Matrix.CreateScale(_scale, _scale) * Matrix.CreateTranslation(_offset.X, _offset.Y)))
+        {
             DrawGuides(context);
             DrawDraft(context);
             if (_gesture == Gesture.Band)
@@ -165,6 +186,9 @@ public sealed class NodeCanvas : Control
         }
         if (_vm.ShowMinimap) DrawMinimap(context);
     }
+
+    /// <summary>The minimap's rectangle in this control's coordinates, or null when it is hidden. Node controls stay clear of it.</summary>
+    public Rect? MinimapBounds => _vm is { ShowMinimap: true } ? MapRect : null;
 
     private static Color FrameColor(string name) => name switch
     {
@@ -195,7 +219,7 @@ public sealed class NodeCanvas : Control
     private void DrawWaypoints(DrawingContext context, ConnectionViewModel c)
     {
         if (c.Waypoints.Count == 0) return;
-        var colour = c.Severity == Severity.Error ? Error : c.Severity == Severity.Warning ? Warning : CategoryColor(c.Category);
+        var colour = c.Severity == Severity.Error ? Error : c.Severity == Severity.Warning ? Warning : SocketColor(c.Appearance);
         foreach (var w in c.Waypoints)
             context.DrawEllipse(new SolidColorBrush(Color.Parse("#1B1C20")), new Pen(new SolidColorBrush(colour), 2.5), new Point(w.X, w.Y), 5.5, 5.5);
     }
@@ -279,8 +303,16 @@ public sealed class NodeCanvas : Control
 
     private void DrawConnection(DrawingContext context, ConnectionViewModel c)
     {
-        var color = c.Severity == Severity.Error ? Error : c.Severity == Severity.Warning ? Warning : CategoryColor(c.Category);
-        var pen = new Pen(new SolidColorBrush(color), 2.5, c.IsBroken ? DashStyle.Dash : null, PenLineCap.Round);
+        var colour = c.Severity == Severity.Error ? Error : c.Severity == Severity.Warning ? Warning : SocketColor(c.Appearance);
+        // Lines that touch a selected node stand out; with a selection, the rest recede a little (dense graphs stay readable).
+        var anySelected = _vm!.SelectedNodes.Count > 0;
+        var active = c.From?.Owner.IsSelected == true || c.To?.Owner.IsSelected == true;
+        var width = active ? 3.6 : 2.4;
+        if (anySelected && !active) colour = Mix(colour, Color.Parse("#1B1C20"), 0.35);
+        if (active)
+            foreach (var seg in c.Segments)
+                DrawCurve(context, new Pen(new SolidColorBrush(Color.FromRgb(20, 21, 25)), width + 3, null, PenLineCap.Round), seg.X1, seg.Y1, seg.C1X, seg.C1Y, seg.C2X, seg.C2Y, seg.X2, seg.Y2);
+        var pen = new Pen(new SolidColorBrush(colour), width, c.IsBroken ? DashStyle.Dash : null, PenLineCap.Round);
         foreach (var seg in c.Segments) DrawCurve(context, pen, seg.X1, seg.Y1, seg.C1X, seg.C1Y, seg.C2X, seg.C2Y, seg.X2, seg.Y2);
     }
 
@@ -293,12 +325,12 @@ public sealed class NodeCanvas : Control
                    : Color.Parse("#4A4B55");
         var thickness = n.IsSelected ? 2.5 : 1.5;
 
-        context.DrawRectangle(new SolidColorBrush(Color.Parse(n.IsUnknown ? "#3A2E2E" : "#2A2B32")),
+        context.DrawRectangle(new SolidColorBrush(n.IsUnknown ? Color.Parse("#3A2E2E") : NodeBackground),
             new Pen(new SolidColorBrush(border), thickness, n.IsUnknown ? DashStyle.Dash : null), body, 7, 7);
         context.DrawRectangle(new SolidColorBrush(Color.Parse("#383A44")), null, new Rect(n.X + 1, n.Y + 1, n.Width - 2, NodeLayout.HeaderHeight - 2), 6, 6);
 
         var title = Text(n.Title, 13, Brushes.White, bold: true);
-        title.MaxTextWidth = n.Width - 44; title.MaxLineCount = 1; title.Trimming = TextTrimming.CharacterEllipsis;
+        title.MaxTextWidth = Math.Max(20, n.Width - 44); title.MaxLineCount = 1; title.Trimming = TextTrimming.CharacterEllipsis;
         context.DrawText(title, new Point(n.X + 10, n.Y + 6));
 
         if (n.Severity is Severity.Error or Severity.Warning)
@@ -309,30 +341,72 @@ public sealed class NodeCanvas : Control
             context.DrawText(Text("!", 12, Brushes.Black, bold: true), new Point(centre.X - 2.5, centre.Y - 8));
         }
 
-        foreach (var p in n.Inputs) DrawPort(context, p);
-        foreach (var p in n.Outputs) DrawPort(context, p);
+        if (n.BodyHeight > 0)
+        {
+            var top = n.BodyTop;
+            context.DrawLine(new Pen(new SolidColorBrush(Color.Parse("#3A3B45")), 1), new Point(n.X + 8, top - 2), new Point(n.Right - 8, top - 2));
+        }
+
+        foreach (var p in n.Inputs) DrawPort(context, p, n);
+        foreach (var p in n.Outputs) DrawPort(context, p, n);
+
+        // Resize grips: shown on the selected node and on the edge being hovered.
+        foreach (var side in new[] { CanvasViewModel.EdgeSide.Left, CanvasViewModel.EdgeSide.Right })
+        {
+            var hot = _hoverEdge is { } h && ReferenceEquals(h.Node, n) && h.Side == side || _resizeNode == n && _resizeSide == side;
+            if (!hot && !n.IsSelected) continue;
+            var x = side == CanvasViewModel.EdgeSide.Left ? n.X : n.Right;
+            var brush = new SolidColorBrush(hot ? Color.Parse("#8CC4FF") : Color.Parse("#5AA9FF"));
+            context.DrawRectangle(brush, null, new Rect(x - 2, n.Bottom - 22, 4, 14), 2, 2);
+        }
     }
 
-    private void DrawPort(DrawingContext context, PortViewModel p)
+    /// <summary>The solid-filled marker for a socket: a circle for one item, a diamond for a collection.</summary>
+    private static void DrawSocketShape(DrawingContext context, Point centre, double radius, SocketShape shape, IBrush fill, IPen? pen)
     {
-        var colour = CategoryColor(p.Category);
+        if (shape == SocketShape.Circle) { context.DrawEllipse(fill, pen, centre, radius, radius); return; }
+        var r = radius * 1.38;                       // a diamond's half-diagonal, sized to look as large as the circle
+        var g = new StreamGeometry();
+        using (var ctx = g.Open())
+        {
+            ctx.BeginFigure(new Point(centre.X, centre.Y - r), true);
+            ctx.LineTo(new Point(centre.X + r, centre.Y));
+            ctx.LineTo(new Point(centre.X, centre.Y + r));
+            ctx.LineTo(new Point(centre.X - r, centre.Y));
+            ctx.EndFigure(true);
+        }
+        context.DrawGeometry(fill, pen, g);
+    }
+
+    private void DrawPort(DrawingContext context, PortViewModel p, NodeViewModel owner)
+    {
+        var a = p.Appearance;
+        var colour = SocketColor(a);
         var dim = p.DragState == PortDragState.Incompatible;
-        var fill = new SolidColorBrush(dim ? Color.FromArgb(70, colour.R, colour.G, colour.B) : colour);
+        var hover = ReferenceEquals(_hoverPort, p);
+        if (dim) colour = Mix(colour, NodeBackground, 0.68);      // still a solid fill, just quieter
+
         var centre = new Point(p.X, p.Y);
-        var radius = p.DragState == PortDragState.Compatible ? NodeLayout.PortRadius + 2 : NodeLayout.PortRadius;
+        var radius = NodeLayout.PortRadius + (p.DragState == PortDragState.Compatible || hover ? 1.5 : 0);
 
         if (p.DragState == PortDragState.Compatible)
-            context.DrawEllipse(null, new Pen(new SolidColorBrush(Good), 2), centre, radius + 3, radius + 3);
+            context.DrawEllipse(null, new Pen(new SolidColorBrush(Good), 2), centre, radius + 5, radius + 5);
         if (p.DragState == PortDragState.Source)
-            context.DrawEllipse(null, new Pen(Brushes.White, 2), centre, radius + 3, radius + 3);
+            context.DrawEllipse(null, new Pen(Brushes.White, 2), centre, radius + 5, radius + 5);
 
-        context.DrawEllipse(p.IsConnected ? fill : new SolidColorBrush(Color.Parse("#1B1C20")), new Pen(fill, 2), centre, radius, radius);
+        // Outline: dark when free, light when connected; the pale types get a visible grey / blue one so they never vanish.
+        var light = a.NeedsOutline;
+        var outline = p.IsConnected ? (light ? Color.Parse("#5AA9FF") : Color.Parse("#F4F5F8"))
+                                    : (light ? Color.Parse("#6F727E") : Color.Parse("#0F1013"));
+        DrawSocketShape(context, centre, radius, a.Shape, new SolidColorBrush(colour), new Pen(new SolidColorBrush(outline), p.IsConnected ? 2 : 1.25));
 
+        var both = owner.Inputs.Count > p.Index && owner.Outputs.Count > p.Index;
         var label = Text(p.Name + (p.IsOptional ? " (optional)" : ""), 11.5,
             new SolidColorBrush(dim ? Color.Parse("#6A6B73") : Color.Parse("#D5D6DC")));
-        label.MaxTextWidth = NodeLayout.Width - 28; label.MaxLineCount = 1; label.Trimming = TextTrimming.CharacterEllipsis;
+        label.MaxTextWidth = Math.Max(24, both ? (owner.Width - 40) / 2 : owner.Width - 32);
+        label.MaxLineCount = 1; label.Trimming = TextTrimming.CharacterEllipsis;
         var y = p.Y - label.Height / 2;
-        context.DrawText(label, new Point(p.IsInput ? p.X + 12 : p.X - 12 - label.Width, y));
+        context.DrawText(label, new Point(p.IsInput ? p.X + 13 : p.X - 13 - label.Width, y));
     }
 
     private void DrawDraft(DrawingContext context)
@@ -403,6 +477,11 @@ public sealed class NodeCanvas : Control
                 _vm.BeginWaypointDrag(wp.Connection, wp.Index);
                 _gesture = Gesture.Waypoint;
             }
+            else if (_vm.EdgeAt(p.X, p.Y, Math.Max(NodeLayout.EdgeGrab, 6 / _scale)) is { } edge)
+            {
+                if (!edge.Node.IsSelected) _vm.Select(edge.Node);
+                _resizeNode = edge.Node; _resizeSide = edge.Side; _gesture = Gesture.ResizeNode;
+            }
             else if (_vm.NodeAt(p.X, p.Y) is { } node)
             {
                 if (extend) _vm.Select(node, additive: true);
@@ -440,6 +519,7 @@ public sealed class NodeCanvas : Control
         if (_vm is null) return false;
         if (_vm.PortAt(p.X, p.Y) is not null) return false;
         if (_vm.WaypointAt(p.X, p.Y) is { } wp) { _vm.RemoveWaypoint(wp.Connection, wp.Index); return true; }
+        if (_vm.EdgeAt(p.X, p.Y, Math.Max(NodeLayout.EdgeGrab, 6 / _scale)) is { } edge) { _vm.ResetWidth(edge.Node); return true; }
         if (_vm.NodeAt(p.X, p.Y) is not null) return false;
         if (_vm.ConnectionHit(p.X, p.Y, reach) is { } line) { _vm.AddWaypointAt(line.Connection, line.Segment, p.X, p.Y); return true; }
         if (_vm.FrameHit(p.X, p.Y) is { Part: CanvasViewModel.FramePart.Title } fh) { _vm.RequestRename(fh.Frame); return true; }
@@ -486,7 +566,7 @@ public sealed class NodeCanvas : Control
         {
             case Gesture.Pan:
                 _offset += screen - _lastScreen; _lastScreen = screen;
-                InvalidateVisual();
+                Redraw();
                 break;
             case Gesture.Minimap:
                 MinimapTo(screen);
@@ -504,12 +584,15 @@ public sealed class NodeCanvas : Control
             case Gesture.Waypoint:
                 _vm.DragWaypointTo(p.X, p.Y);
                 break;
+            case Gesture.ResizeNode:
+                if (_resizeNode is not null) _vm.ResizeTo(_resizeNode, _resizeSide, p.X);
+                break;
             case Gesture.Connect:
                 _vm.UpdateConnection(p.X, p.Y, _vm.PortAt(p.X, p.Y));
                 break;
             case Gesture.Band:
                 _bandEnd = p;
-                InvalidateVisual();
+                Redraw();
                 break;
             default:
                 UpdateHoverHelp(p);
@@ -530,12 +613,13 @@ public sealed class NodeCanvas : Control
             case Gesture.Frame:
             case Gesture.FrameResize: _vm.EndFrameDrag(); break;
             case Gesture.Waypoint: _vm.EndWaypointDrag(); break;
+            case Gesture.ResizeNode: _vm.EndResize(); _resizeNode = null; break;
             case Gesture.Connect: _vm.CompleteConnection(_vm.PortAt(p.X, p.Y)); break;
             case Gesture.Band: _vm.SelectInRect(_bandStart.X, _bandStart.Y, _bandEnd.X, _bandEnd.Y, extend); break;
         }
         _gesture = Gesture.None;
         e.Pointer.Capture(null);
-        InvalidateVisual();
+        Redraw();
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
@@ -559,21 +643,37 @@ public sealed class NodeCanvas : Control
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {
         base.OnPointerWheelChanged(e);
-        var screen = e.GetPosition(this);
-        var before = ToCanvas(screen);
-        _scale = Math.Clamp(_scale * Math.Pow(1.1, Math.Clamp(e.Delta.Y, -3, 3)), 0.25, 2.5);   // proportional, so touchpads scroll smoothly
-        _offset = new Vector(screen.X - before.X * _scale, screen.Y - before.Y * _scale);   // keep the point under the cursor fixed
-        InvalidateVisual();
+        ZoomAt(e.GetPosition(this), e.Delta.Y);
         e.Handled = true;
     }
 
-    /// <summary>Hovering a socket explains it; hovering a node explains it and lists its problems.</summary>
+    /// <summary>Zooms around a point of this control (the point under the cursor stays where it is).</summary>
+    public void ZoomAt(Point screen, double wheelDelta)
+    {
+        var before = ToCanvas(screen);
+        _scale = Math.Clamp(_scale * Math.Pow(1.1, Math.Clamp(wheelDelta, -3, 3)), 0.25, 2.5);   // proportional, so touchpads scroll smoothly
+        _offset = new Vector(screen.X - before.X * _scale, screen.Y - before.Y * _scale);
+        Redraw();
+    }
+
+    /// <summary>Hovering a socket explains it (its type, and whether it carries one item or a collection); hovering a node explains it and lists its problems.</summary>
     private void UpdateHoverHelp(Point canvasPoint)
     {
         string? tip = null;
-        if (_vm?.PortAt(canvasPoint.X, canvasPoint.Y) is { } port) tip = port.Tooltip;
+        var port = _vm?.PortAt(canvasPoint.X, canvasPoint.Y);
+        var edge = port is null ? _vm?.EdgeAt(canvasPoint.X, canvasPoint.Y, Math.Max(NodeLayout.EdgeGrab, 6 / _scale)) : null;
+        if (port is not null) tip = port.Tooltip;
+        else if (edge is { } e) tip = "Drag to change this node's width. Double-click to reset it.";
         else if (_vm?.NodeAt(canvasPoint.X, canvasPoint.Y) is { } node)
             tip = node.Quick + (node.Diagnostics.Count > 0 ? "\n\n" + node.DiagnosticSummary : "");
         ToolTip.SetTip(this, tip);
+
+        var changed = !ReferenceEquals(_hoverPort, port) || !Equals(_hoverEdge, edge);
+        _hoverPort = port; _hoverEdge = edge;
+        Cursor = edge is not null ? new Cursor(StandardCursorType.SizeWestEast) : null;
+        if (changed) Redraw();
     }
+
+    /// <summary>The socket the pointer is over (what the hover tooltip describes), for tests and for the highlight.</summary>
+    public PortViewModel? HoverPort => _hoverPort;
 }

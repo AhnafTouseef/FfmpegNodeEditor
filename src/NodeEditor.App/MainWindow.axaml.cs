@@ -33,6 +33,8 @@ public sealed partial class MainWindow : Window
         Opened += async (_, _) => await _vm.DetectFfmpegAsync();
         AttachPreview();
         WireOverlays();
+        AttachNodeControls();
+        _vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.Canvas)) AttachNodeControls(); };
         _vm.RenameNodeRequested += n => Dispatcher.UIThread.Post(() => { this.FindControl<TextBox>("LabelBox")?.Focus(); });
         var palette = this.FindControl<Border>("PalettePanel")!;
         palette.AddHandler(PointerPressedEvent, OnPalettePressed, RoutingStrategies.Tunnel);
@@ -44,6 +46,24 @@ public sealed partial class MainWindow : Window
     }
 
     private ExecutionViewModel? _hookedExecution;
+    private NodeControlsLayer? _nodeControls;
+    private CanvasOverlay? _canvasOverlay;
+
+    /// <summary>The settings inside the nodes, and the layer above them for drag lines and the minimap. Rebuilt when another project is opened.</summary>
+    public NodeControlsLayer? NodeControls => _nodeControls;
+
+    private void AttachNodeControls()
+    {
+        var canvas = this.FindControl<NodeCanvas>("Canvas")!;
+        var host = (Panel)canvas.Parent!;
+        if (_nodeControls is not null) { foreach (var b in _nodeControls.Bodies) b.Detach(); host.Children.Remove(_nodeControls); }
+        if (_canvasOverlay is not null) host.Children.Remove(_canvasOverlay);
+        var at = host.Children.IndexOf(canvas) + 1;
+        _nodeControls = new NodeControlsLayer(canvas, _vm.Canvas, s => _ = BrowseAsync(s));
+        _canvasOverlay = new CanvasOverlay(canvas);
+        host.Children.Insert(at, _nodeControls);
+        host.Children.Insert(at + 1, _canvasOverlay);
+    }
 
     /// <summary>When a run produces an analysis result, show the Run log tab where it is written.</summary>
     private void HookExecution()
@@ -331,10 +351,15 @@ public sealed partial class MainWindow : Window
         await dialog.ShowDialog(this);
     }
 
-    private async void OnBrowsePath(object? sender, RoutedEventArgs e)
+    private void OnBrowsePath(object? sender, RoutedEventArgs e)
     {
-        if ((sender as Control)?.DataContext is not SettingViewModel setting) return;
-        var isOutput = setting.Id == "path" && _vm.Inspector.Subject is { Definition.IsSink: true };
+        if ((sender as Control)?.DataContext is SettingViewModel setting) _ = BrowseAsync(setting);
+    }
+
+    /// <summary>Chooses a file for a path setting, from the inspector or from inside a node.</summary>
+    public async Task BrowseAsync(SettingViewModel setting)
+    {
+        var isOutput = setting.Id == "path" && setting.Owner.Definition is { IsSink: true };
         string? path;
         if (isOutput)
         {

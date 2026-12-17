@@ -29,6 +29,41 @@ Drag from a socket to connect; the socket under the cursor lights up green (will
 a sentence says why. Drop a line on empty canvas to get a list of nodes that can take it, already wired.
 A connection that only needs a bridge node (frames → clip) gets it added for you.
 
+**Sockets** — every socket type has one colour and one shape, the same on every node, on both ends of a line and in the
+tooltips: **circle = one item, diamond = a combined collection** (shape follows what the socket carries, never whether it
+is an input or an output).
+
+| Socket | Colour | Shape |
+|---|---|---|
+| Media Clip | `#A875C8` | circle |
+| Combined Video Streams | `#2878D0` | diamond |
+| Single Video Stream | `#36C5D9` | circle |
+| Combined Audio Streams | `#24A653` | diamond |
+| Single Audio Stream | `#A6D936` | circle |
+| Video Frames (collection) / Single Video Frame | `#F08A36` | diamond / circle |
+| Subtitle | `#E8C33B` | circle (a bundle of tracks is a diamond) |
+| Data Stream | `#9853C9` | circle (a bundle is a diamond) |
+| Chapters | `#DF75A9` | diamond |
+| Metadata | `#9299A3` | circle |
+| Attachments | `#E6E6E6` (gets a contrasting outline) | circle (a bundle is a diamond) |
+| Online Stream | `#35AFA0` | circle |
+
+Two types the list did not cover get their own colours: decoded Audio Samples `#C49A6C` (diamond) and "any stream" `#B4BAC6`.
+The existing decoded video and audio sockets carry every frame/sample in order, so they are drawn as Video Frames /
+Audio Samples diamonds. All of it is defined in one place, `src/NodeEditor.Core/Sockets/SocketAppearance.cs`
+(name, colour, shape, cardinality, tooltip); a new type is one `Register` call plus one `AddRule`. Colour and shape never
+change which connections are allowed. Connection lines take the colour of their sockets; with something selected, its
+lines are drawn bold and bright and the rest are dimmed. Hover a socket for its type and whether it is a collection.
+
+**Settings inside nodes** — each node shows its own settings (dropdowns, numbers, text, checkboxes, file pickers); less
+common ones are under an **Advanced** expander that remembers whether it is open. The Properties panel is still there and
+edits the very same values: a change in either shows in the other at once, and undo/redo updates both.
+Press Enter or leave a box to apply it, Escape to put the old value back. The mouse wheel over a node still zooms the graph.
+
+**Resizing nodes** — drag the left or right edge of a node (the cursor changes; double-click an edge to go back to the
+standard width). Width is limited to 170–640, sockets and lines follow, it works at every zoom, it is one undo step, and
+it is saved with the project (old projects open at the standard width).
+
 **Organising** — double-click a line to add a *reroute point* (drag it, double-click to remove); *frames* group nodes
 under a title and colour (Ctrl+G, drag by the title, resize by the corner); alignment guides while dragging; optional
 grid snapping; Arrange ▾ aligns and distributes the selection; **Fit** (F / Home); minimap with click-to-jump.
@@ -115,7 +150,7 @@ harness (`tests/NodeEditor.Tests/Harness`) because they were written where NuGet
 
 ## What has and has not been verified
 
-Verified by automated tests against a real FFmpeg 6.1: compile output and the files it produces (durations, streams,
+Verified by automated tests against a real FFmpeg 6.1 (and, for the socket look, by reading colours and shapes back from rendered pixels): compile output and the files it produces (durations, streams,
 pixel colours at given times, loudness, subtitles, chapters, metadata), every node's documentation, validation,
 undo / redo, the whole canvas and window behaviour with simulated mouse and keyboard, preview rendering / frame
 stepping / split compare, parallel jobs, cancellation, failure isolation, settings persistence.

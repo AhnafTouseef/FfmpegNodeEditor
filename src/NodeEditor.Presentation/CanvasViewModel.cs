@@ -58,7 +58,7 @@ public sealed partial class CanvasViewModel : ObservableObject
     public FfmpegCapabilities? Capabilities
     {
         get => _capabilities;
-        set { _capabilities = value; Help.Capabilities = value; Revalidate(); }
+        set { _capabilities = value; Help.Capabilities = value; RefreshSettingAvailability(); Revalidate(); }
     }
 
     public int ErrorCount => Report.Errors.Count();
@@ -81,6 +81,7 @@ public sealed partial class CanvasViewModel : ObservableObject
                 ? $"This workflow uses a node type ('{node.TypeId}') this version doesn't know. It is kept as it is and will be saved unchanged."
                 : Help.Quick(vm.Definition.DocId, vm.Definition.DisplayName);
             RebuildPortsIfNeeded(vm);
+            RefreshNodeSettings(vm);
             desired.Add(vm);
         }
         Sync(Nodes, desired);
@@ -114,8 +115,9 @@ public sealed partial class CanvasViewModel : ObservableObject
         string Tip(PortDefinition p, bool isInput)
         {
             var quick = Help.Quick(p.ResolveDocId(vm.TypeId, isInput), p.DisplayName);
+            var a = p.Type.Appearance;
             var extra = p.Optional ? " (optional)" : "";
-            return $"{quick}\n{p.Type.DisplayName}{extra}";
+            return $"{quick}\n{a.DisplayName}: {(a.Cardinality == NodeEditor.Core.Sockets.Cardinality.Many ? "a collection (combined)" : "an individual item")}{extra}";
         }
 
         vm.Inputs = inputs.Select((p, i) => new PortViewModel(vm, p, i, true) { Tooltip = Tip(p, true) }).ToList();
@@ -247,7 +249,7 @@ public sealed partial class CanvasViewModel : ObservableObject
     public NodeViewModel? NodeAt(double x, double y) => Nodes.LastOrDefault(n => n.Contains(x, y));
 
     /// <summary>The socket under a canvas point, within a comfortable grab radius.</summary>
-    public PortViewModel? PortAt(double x, double y, double radius = NodeLayout.PortRadius + 4)
+    public PortViewModel? PortAt(double x, double y, double radius = NodeLayout.PortHitRadius)
     {
         PortViewModel? best = null; var bestDistance = double.MaxValue;
         foreach (var n in Nodes)
@@ -327,8 +329,8 @@ public sealed partial class CanvasViewModel : ObservableObject
         ApplySelection();
     }
 
-    public void Undo() { EndMove(); CancelConnection(); Editor.Undo(); }
-    public void Redo() { EndMove(); CancelConnection(); Editor.Redo(); }
+    public void Undo() { EndMove(); EndResize(); CancelConnection(); Editor.Undo(); }
+    public void Redo() { EndMove(); EndResize(); CancelConnection(); Editor.Redo(); }
 
     // Moving: a whole drag is one undo step.
 
