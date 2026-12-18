@@ -25,7 +25,12 @@ public sealed partial class CanvasViewModel
     public TemplateLibrary? Templates { get; set; }
 
     public bool SnapToGrid { get => _snapToGrid; set => Set(ref _snapToGrid, value); }
-    public double GridSize { get; set; } = 16;
+    /// <summary>Spacing of the background dots, in canvas units; snapping uses the same spacing.</summary>
+    public const double DotSpacing = 20;
+    public double GridSize { get; set; } = DotSpacing;
+    private bool _showGridLines;
+    /// <summary>Optional lines over the dotted background (Settings).</summary>
+    public bool ShowGridLines { get => _showGridLines; set { if (Set(ref _showGridLines, value)) Invalidate(); } }
     /// <summary>While dragging, line nodes up with the edges and centres of the other nodes when they come close.</summary>
     private bool _alignGuides = true;
     public bool AlignGuides { get => _alignGuides; set => Set(ref _alignGuides, value); }
@@ -417,6 +422,7 @@ public sealed partial class CanvasViewModel
         MenuEntry.Separator,
         new("Fit everything in view", () => FitRequested?.Invoke(false), Nodes.Count > 0),
         new(ShowMinimap ? "Hide minimap" : "Show minimap", () => ShowMinimap = !ShowMinimap),
+        new(ShowGridLines ? "Hide grid lines" : "Show grid lines", () => ShowGridLines = !ShowGridLines),
     };
 
     public void RequestSaveTemplate() { if (_selected.Count > 0) SaveTemplateRequested?.Invoke(_selected.ToList()); }

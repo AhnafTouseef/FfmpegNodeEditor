@@ -134,7 +134,7 @@ public class SnapAlignTests
         Assert.Equal((37d, 21d), (a.X, a.Y));
         c.SnapToGrid = true;
         c.BeginMove(); c.MoveTotal(37, 21); c.EndMove();
-        Assert.Equal((80d, 48d), (a.X, a.Y));
+        Assert.Equal((80d, 40d), (a.X, a.Y));
     }
 
     [Fact]

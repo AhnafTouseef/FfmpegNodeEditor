@@ -320,9 +320,66 @@ internal static class Phase3WindowTests
         c.Editor.SetSetting(exportNode.Id, "folder", "/renders");
         Shot(window, Path.Combine(shots, "57-folder-name.png"));
 
-        Console.WriteLine($"\nPhase 3 window tests: {_passed} passed, {_failed} failed.");
         window.CloseWithoutAsking();
+        CanvasLook(shots);
+
+        Console.WriteLine($"\nPhase 3 window tests: {_passed} passed, {_failed} failed.");
         return _failed;
+    }
+
+    /// <summary>The Blender-style canvas: flat dark grey with dots, no lines unless the Settings checkbox is on.</summary>
+    private static void CanvasLook(string shots)
+    {
+        Console.WriteLine("Canvas look");
+        Environment.SetEnvironmentVariable("FFMPEG_NODE_EDITOR_DATA", Path.Combine(Path.GetTempPath(), "ne-settings-" + Environment.ProcessId));
+        var window = new MainWindow { Width = 1500, Height = 900 };
+        window.Show(); Render();
+        var vm = (MainViewModel)window.DataContext!;
+        var canvas = window.GetVisualDescendants().OfType<NodeCanvas>().First();
+        var at = canvas.TranslatePoint(new Point(0, 0), window)!.Value;
+        Point P(double x, double y) => new(at.X + x, at.Y + y);
+        double Lum(Point p) { var c = NodeBodyWindowTests.PixelColor(window.CaptureRenderedFrame()!, window, p); return c.R; }
+        var o = canvas.Offset;
+        var step = 20 * canvas.Scale;
+
+        Check(!vm.Canvas.ShowGridLines && !vm.Settings.ShowGridLines, "grid lines are off by default");
+        Render();
+        var bg = Lum(P(o.X + step / 2, o.Y + step / 2));
+        Check(Math.Abs(bg - 0x30) <= 2, $"the background is Blender's flat dark grey (R={bg})");
+        var minor = Lum(P(o.X + step, o.Y));
+        var major = Lum(P(o.X, o.Y));
+        Check(minor > bg + 6, $"there are small dots ({minor} on {bg})");
+        Check(major > minor + 10, $"every fifth dot is bigger and brighter ({major})");
+        var onLine = Lum(P(o.X + step, o.Y + step / 2));
+        Check(Math.Abs(onLine - bg) <= 2, "between the dots there are no lines");
+        Shot(window, Path.Combine(shots, "60-dots.png"));
+
+        // zooming far out keeps the canvas calm: the small dots fade and only the large ones are left
+        for (var i = 0; i < 12; i++) { window.MouseWheel(P(300, 200), new Vector(0, -1)); Render(); }
+        Check(canvas.Scale < 0.4, $"(zoomed out to {canvas.Scale:0.00})");
+        var farStep = 20 * canvas.Scale * 5;
+        var o2 = canvas.Offset;
+        var between = Lum(P(o2.X + farStep / 2, o2.Y + farStep / 2));
+        Check(Math.Abs(between - 0x30) <= 2, "zoomed far out the field stays clean");
+        Shot(window, Path.Combine(shots, "61-dots-zoomed-out.png"));
+        canvas.ZoomToFit(); Render();
+
+        // Settings: the checkbox turns lines on and off at once and is remembered
+        var dialog = new SettingsWindow(vm.SettingsPanel);
+        dialog.Show(); Render();
+        var box = dialog.FindControl<CheckBox>("GridLinesBox")!;
+        Check(box.IsChecked == false, "Settings has a 'Show grid lines' checkbox, off");
+        box.IsChecked = true; Render();
+        Check(vm.Canvas.ShowGridLines && vm.Settings.ShowGridLines, "ticking it turns the lines on and stores the choice");
+        canvas.ZoomToFit(); Render();
+        o = canvas.Offset; step = 20 * canvas.Scale;
+        var linePixel = Lum(P(o.X + 0.5, o.Y + step / 2));          // the major line through the origin
+        Check(linePixel > 0x30 + 10, $"with lines on, a faint line runs through the dots ({linePixel})");
+        Shot(window, Path.Combine(shots, "62-grid-lines.png"));
+        box.IsChecked = false; Render();
+        Check(!vm.Canvas.ShowGridLines, "unticking removes them again");
+        dialog.Close();
+        window.CloseWithoutAsking();
     }
 
     private static void Connect(CanvasViewModel c, NodeViewModel a, NodeViewModel b)

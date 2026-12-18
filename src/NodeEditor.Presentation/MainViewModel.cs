@@ -183,12 +183,13 @@ public sealed class MainViewModel : ObservableObject
         Inspector = new InspectorViewModel(canvas);
         var oldPreview = _preview;
         Execution = new ExecutionViewModel(canvas, _media) { FfmpegPath = _execution?.FfmpegPath, Scheduler = Settings.ToSchedulerOptions() };
-        canvas.ShowMinimap = Settings.ShowMinimap; canvas.SnapToGrid = Settings.SnapToGrid; canvas.AlignGuides = Settings.AlignGuides;
+        canvas.ShowGridLines = Settings.ShowGridLines; canvas.ShowMinimap = Settings.ShowMinimap; canvas.SnapToGrid = Settings.SnapToGrid; canvas.AlignGuides = Settings.AlignGuides;
         canvas.PropertyChanged += (_, e) =>
         {
             switch (e.PropertyName)
             {
                 case nameof(CanvasViewModel.ShowMinimap): Settings.ShowMinimap = canvas.ShowMinimap; break;
+                case nameof(CanvasViewModel.ShowGridLines): Settings.ShowGridLines = canvas.ShowGridLines; break;
                 case nameof(CanvasViewModel.SnapToGrid): Settings.SnapToGrid = canvas.SnapToGrid; break;
                 case nameof(CanvasViewModel.AlignGuides): Settings.AlignGuides = canvas.AlignGuides; break;
                 default: return;

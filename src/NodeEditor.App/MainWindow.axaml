@@ -53,7 +53,7 @@
             </MenuFlyout>
           </Button.Flyout>
         </Button>
-        <CheckBox Content="Snap to grid" IsChecked="{Binding Canvas.SnapToGrid, Mode=TwoWay}" ToolTip.Tip="Moved nodes and reroute points land on a 16 px grid. Lining up with other nodes works either way." />
+        <CheckBox Content="Snap to grid" IsChecked="{Binding Canvas.SnapToGrid, Mode=TwoWay}" ToolTip.Tip="Moved nodes and reroute points land on the dot grid (every 20 units). Lining up with other nodes works either way." />
         <CheckBox Content="Minimap" IsChecked="{Binding Canvas.ShowMinimap, Mode=TwoWay}" />
         <Button Content="Fit" Click="OnFit" ToolTip.Tip="Fit everything (or the selection) in the window (F or Home)" />
         <Border Width="1" Background="#44FFFFFF" Margin="6,2" />

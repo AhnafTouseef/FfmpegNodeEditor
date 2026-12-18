@@ -459,6 +459,23 @@ public class ModesAndPanelTests
     }
 
     [Fact]
+    public void Grid_lines_are_off_by_default_remembered_when_switched_on_and_driven_from_the_settings_dialog()
+    {
+        var main = NewMain();
+        Assert.False(main.Canvas.ShowGridLines);
+        Assert.False(main.Settings.ShowGridLines);
+        var raised = 0;
+        main.Canvas.Invalidated += () => raised++;
+        main.SettingsPanel.ShowGridLines = true;
+        Assert.True(main.Canvas.ShowGridLines);
+        Assert.True(main.Settings.ShowGridLines);
+        Assert.True(raised > 0);                                 // the canvas redraws
+        Assert.Equal(CanvasViewModel.DotSpacing, main.Canvas.GridSize);
+        main.SettingsPanel.ShowGridLines = false;
+        Assert.False(main.Settings.ShowGridLines);
+    }
+
+    [Fact]
     public void Escape_style_closing_closes_every_menu_and_says_whether_it_did_anything()
     {
         var main = NewMain();
@@ -562,7 +579,9 @@ public class LiveCommandTests
     public void The_command_text_follows_every_edit_without_pressing_anything()
     {
         var c = Ui.NewCanvas(WorkflowMode.Export);
+        c.UiInvoke = a => _ui.Enqueue(a);                    // like the real window: the work lands on the "UI thread" (this one), never beside an edit
         var exec = new ExecutionViewModel(c, new BackgroundMediaInfo(null)) { LiveDelayMs = 0 };
+        Pump();
         Assert.Contains("Add an output node", exec.CommandText);
 
         var i = c.Add(MediaInput, 0, 0, ("path", "in.mp4"));
@@ -580,10 +599,14 @@ public class LiveCommandTests
         Assert.True(exec.CommandText.Contains("output name"), exec.CommandText);
     }
 
-    private static void Until(Func<bool> done)
+    private readonly System.Collections.Concurrent.ConcurrentQueue<Action> _ui = new();
+    private void Pump() { while (_ui.TryDequeue(out var a)) a(); }
+
+    private void Until(Func<bool> done)
     {
-        var until = DateTime.UtcNow.AddSeconds(5);
-        while (!done() && DateTime.UtcNow < until) Thread.Sleep(10);
+        var until = DateTime.UtcNow.AddSeconds(10);
+        Pump();
+        while (!done() && DateTime.UtcNow < until) { Thread.Sleep(10); Pump(); }
         Assert.True(done());
     }
 }

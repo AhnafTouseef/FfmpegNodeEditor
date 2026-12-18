@@ -153,11 +153,14 @@ public sealed class NodeCanvas : Control
     private static Color Mix(Color a, Color b, double t) => Color.FromRgb(
         (byte)(a.R + (b.R - a.R) * t), (byte)(a.G + (b.G - a.G) * t), (byte)(a.B + (b.B - a.B) * t));
 
-    private static readonly Color NodeBackground = Color.Parse("#2A2B32");
+    private static readonly Color NodeBackground = Color.Parse("#3A3B42");
 
     private static readonly Color Error = Color.Parse("#E5484D");
     private static readonly Color Warning = Color.Parse("#F5A524");
     private static readonly Color Good = Color.Parse("#46D369");
+    // Blender's node editor: flat dark grey with a field of small dots.
+    private static readonly IBrush Backdrop = new SolidColorBrush(Color.Parse("#303030"));
+    private static readonly Color BackdropColour = Color.Parse("#303030");
 
     private static FormattedText Text(string text, double size, IBrush brush, bool bold = false) =>
         new(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, bold ? Bold : Face, size, brush);
@@ -166,7 +169,7 @@ public sealed class NodeCanvas : Control
 
     public override void Render(DrawingContext context)
     {
-        context.DrawRectangle(new SolidColorBrush(Color.Parse("#1B1C20")), null, new Rect(Bounds.Size));
+        context.DrawRectangle(Backdrop, null, new Rect(Bounds.Size));
         DrawGrid(context);
         if (_vm is null) return;
 
@@ -231,7 +234,7 @@ public sealed class NodeCanvas : Control
         if (c.Waypoints.Count == 0) return;
         var colour = c.Severity == Severity.Error ? Error : c.Severity == Severity.Warning ? Warning : SocketColor(c.Appearance);
         foreach (var w in c.Waypoints)
-            context.DrawEllipse(new SolidColorBrush(Color.Parse("#1B1C20")), new Pen(new SolidColorBrush(colour), 2.5), new Point(w.X, w.Y), 5.5, 5.5);
+            context.DrawEllipse(new SolidColorBrush(BackdropColour), new Pen(new SolidColorBrush(colour), 2.5), new Point(w.X, w.Y), 5.5, 5.5);
     }
 
     private void DrawGuides(DrawingContext context)
@@ -289,14 +292,67 @@ public sealed class NodeCanvas : Control
         CenterOn(new Point((screen.X - o.X) / s, (screen.Y - o.Y) / s));
     }
 
+    /// <summary>
+    /// Blender-style background: small dots every 20 canvas units with a slightly bigger, brighter dot every fifth one.
+    /// Zooming out fades the small dots away and promotes the large ones, zooming in keeps them in step with the nodes.
+    /// Faint lines through the dots are drawn only when the user switched them on.
+    /// </summary>
     private void DrawGrid(DrawingContext context)
     {
-        var step = 32 * _scale;
-        if (step < 8) return;
-        var pen = new Pen(new SolidColorBrush(Color.FromArgb(28, 255, 255, 255)), 1);
-        var startX = _offset.X % step; var startY = _offset.Y % step;
-        for (var x = startX; x < Bounds.Width; x += step) context.DrawLine(pen, new Point(x, 0), new Point(x, Bounds.Height));
-        for (var y = startY; y < Bounds.Height; y += step) context.DrawLine(pen, new Point(0, y), new Point(Bounds.Width, y));
+        var worldStep = CanvasViewModel.DotSpacing;
+        var step = worldStep * _scale;
+        while (step < 12) { step *= 5; worldStep *= 5; }          // far out: only what used to be the large dots remain
+        var fade = Math.Clamp((step - 12) / 14, 0, 1);              // minor dots fade in between 12 and 26 px
+        var major = step * 5;
+        var firstX = (int)Math.Floor(-_offset.X / step); var firstY = (int)Math.Floor(-_offset.Y / step);
+
+        if (_vm?.ShowGridLines == true)
+        {
+            var minorLine = new Pen(new SolidColorBrush(Color.FromArgb((byte)(16 * fade), 255, 255, 255)), 1);
+            var majorLine = new Pen(new SolidColorBrush(Color.FromArgb(30, 255, 255, 255)), 1);
+            for (var i = firstX; ; i++)
+            {
+                var x = Math.Round(_offset.X + i * step) + 0.5;
+                if (x > Bounds.Width) break;
+                context.DrawLine(Mod(i, 5) == 0 ? majorLine : minorLine, new Point(x, 0), new Point(x, Bounds.Height));
+            }
+            for (var j = firstY; ; j++)
+            {
+                var y = Math.Round(_offset.Y + j * step) + 0.5;
+                if (y > Bounds.Height) break;
+                context.DrawLine(Mod(j, 5) == 0 ? majorLine : minorLine, new Point(0, y), new Point(Bounds.Width, y));
+            }
+        }
+
+        var small = new StreamGeometry(); var large = new StreamGeometry();
+        using (var gs = small.Open())
+        using (var gl = large.Open())
+        {
+            for (var i = firstX; ; i++)
+            {
+                var x = Math.Round(_offset.X + i * step);
+                if (x > Bounds.Width + 2) break;
+                for (var j = firstY; ; j++)
+                {
+                    var y = Math.Round(_offset.Y + j * step);
+                    if (y > Bounds.Height + 2) break;
+                    if (Mod(i, 5) == 0 && Mod(j, 5) == 0) Square(gl, x, y, 1.5);
+                    else if (fade > 0) Square(gs, x, y, 1);
+                }
+            }
+        }
+        context.DrawGeometry(new SolidColorBrush(Color.FromArgb((byte)(46 * fade), 255, 255, 255)), null, small);
+        context.DrawGeometry(new SolidColorBrush(Color.FromArgb(78, 255, 255, 255)), null, large);
+        _ = major;
+    }
+
+    private static int Mod(int v, int m) => ((v % m) + m) % m;
+
+    private static void Square(StreamGeometryContext g, double x, double y, double r)
+    {
+        g.BeginFigure(new Point(x - r, y - r), true);
+        g.LineTo(new Point(x + r, y - r)); g.LineTo(new Point(x + r, y + r)); g.LineTo(new Point(x - r, y + r));
+        g.EndFigure(true);
     }
 
     private static void DrawCurve(DrawingContext context, Pen pen, double x1, double y1, double c1x, double c1y, double c2x, double c2y, double x2, double y2)
@@ -318,7 +374,7 @@ public sealed class NodeCanvas : Control
         var anySelected = _vm!.SelectedNodes.Count > 0;
         var active = c.From?.Owner.IsSelected == true || c.To?.Owner.IsSelected == true;
         var width = active ? 3.6 : 2.4;
-        if (anySelected && !active) colour = Mix(colour, Color.Parse("#1B1C20"), 0.35);
+        if (anySelected && !active) colour = Mix(colour, BackdropColour, 0.35);
         if (active)
             foreach (var seg in c.Segments)
                 DrawCurve(context, new Pen(new SolidColorBrush(Color.FromRgb(20, 21, 25)), width + 3, null, PenLineCap.Round), seg.X1, seg.Y1, seg.C1X, seg.C1Y, seg.C2X, seg.C2Y, seg.X2, seg.Y2);
@@ -337,7 +393,7 @@ public sealed class NodeCanvas : Control
 
         context.DrawRectangle(new SolidColorBrush(n.IsUnknown ? Color.Parse("#3A2E2E") : NodeBackground),
             new Pen(new SolidColorBrush(border), thickness, n.IsUnknown ? DashStyle.Dash : null), body, 7, 7);
-        context.DrawRectangle(new SolidColorBrush(Color.Parse("#383A44")), null, new Rect(n.X + 1, n.Y + 1, n.Width - 2, NodeLayout.HeaderHeight - 2), 6, 6);
+        context.DrawRectangle(new SolidColorBrush(Color.Parse("#2C2D34")), null, new Rect(n.X + 1, n.Y + 1, n.Width - 2, NodeLayout.HeaderHeight - 2), 6, 6);
 
         // The collapse arrow: points down when the node is open, right when it is collapsed.
         {

@@ -30,6 +30,8 @@ public sealed class SettingsViewModel : ObservableObject
     /// <summary>0 means automatic.</summary>
     public int MaxParallelJobs { get => _parallel; set => Set(ref _parallel, Math.Clamp(value, 0, 16)); }
     public int MaxHardwareJobs { get => _hardware; set => Set(ref _hardware, Math.Clamp(value, 1, 8)); }
+    /// <summary>Grid lines over the dotted canvas. Takes effect at once (and is remembered), no Apply needed.</summary>
+    public bool ShowGridLines { get => _main.Canvas.ShowGridLines; set { if (_main.Canvas.ShowGridLines != value) { _main.Canvas.ShowGridLines = value; Raise(); } } }
     public string Status { get => _status; private set => Set(ref _status, value); }
     public string AutoParallelHint => $"Automatic on this computer: {NodeEditor.Ffmpeg.SchedulerOptions.DefaultParallelism()}";
 

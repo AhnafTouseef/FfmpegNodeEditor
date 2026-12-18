@@ -181,7 +181,7 @@ internal static class NodeBodyWindowTests
         return _failed;
     }
 
-    private static Avalonia.Media.Color PixelColor(Bitmap frame, Window w, Point p)
+    internal static Avalonia.Media.Color PixelColor(Bitmap frame, Window w, Point p)
     {
         var scale = frame.PixelSize.Width / Math.Max(1.0, w.Bounds.Width);
         var x = Math.Clamp((int)(p.X * scale), 0, frame.PixelSize.Width - 1); var y = Math.Clamp((int)(p.Y * scale), 0, frame.PixelSize.Height - 1);

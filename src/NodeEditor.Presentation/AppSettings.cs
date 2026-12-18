@@ -14,6 +14,8 @@ public sealed class AppSettings
     public int MaxHardwareJobs { get; set; } = 1;
     public bool ShowMinimap { get; set; } = true;
     public bool SnapToGrid { get; set; }
+    /// <summary>Lines on top of the dotted background (off by default, like Blender).</summary>
+    public bool ShowGridLines { get; set; }
     public bool AlignGuides { get; set; } = true;
     /// <summary>Whether the properties panel on the right is shown (N toggles it).</summary>
     public bool ShowSidebar { get; set; } = true;
