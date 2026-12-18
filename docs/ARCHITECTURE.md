@@ -7,7 +7,7 @@ Media  <-  Core  <-  Ffmpeg  <-  Presentation  <-  App (Avalonia)
 ```
 - **Media**: what files contain (streams, chapters, tags), ffprobe parsing, FFmpeg capability detection, time parsing. No knowledge of graphs.
 - **Core**: everything about *editing a workflow* — socket types, workflow model, editor (undo/redo), node catalog, validation, documentation. No FFmpeg command text, no UI.
-- **Presentation**: view models for a node-editor window (`CanvasViewModel`, `InspectorViewModel`, `PaletteViewModel`, `ExecutionViewModel`, `MainViewModel`) with no UI-toolkit types, so every behaviour is unit-tested. Geometry (`NodeLayout`) lives here so drawing and hit-testing cannot disagree. Probing runs in the background (`BackgroundMediaInfo`) so validation never blocks the UI thread.
+- **Presentation**: view models for a node-editor window (`CanvasViewModel`, `InspectorViewModel`, `PaletteViewModel`, `AddMenuViewModel`, `ExecutionViewModel`, `MainViewModel`) with no UI-toolkit types, so every behaviour is unit-tested. Geometry (`NodeLayout`) lives here so drawing and hit-testing cannot disagree. Probing runs in the background (`BackgroundMediaInfo`) so validation never blocks the UI thread.
 - **App**: the Avalonia shell. One custom control draws the canvas; XAML defines the panels. No editing logic.
 - **Ffmpeg**: one backend that turns a validated workflow into jobs, formats commands for a shell, and runs them. A different backend (another encoder, a native pipeline) would be another project beside it.
 
@@ -50,3 +50,12 @@ Documentation is data keyed by id, and most of it now sits next to the definitio
 **Avalonia** (decided): cross-platform, same C#/XAML. The window is a thin shell over `NodeEditor.Presentation`, so a different front end (or a web UI) would reuse everything except `NodeEditor.App`.
 
 Known gaps in the window: no multi-line editor for extra arguments, one document at a time, and nothing has been seen on a real display yet.
+
+## Phase 3 notes (menus, collapse, frames, noodles, outputs)
+
+- **Collapse** is `NodeInstance.Collapsed` (saved). `NodeViewModel` derives width, height and per-port `DisplayIndex`/`IsShown` from it; connections are refreshed *after* the connected flags so hidden sockets never get a line.
+- **Frames** carry `Members`. `CanvasViewModel.RefitFrames` computes each frame as the bounding box of its members plus `FrameViewModel.Padding` on every refresh (derived, not an undo step). Membership changes only at the end of a real move (`AssignFrameMembership`) and is one undo step. Old projects: members are the nodes lying inside the saved rectangle.
+- **Connections**: `BeginConnection` accepts outputs, and connected inputs (it removes the last incoming line inside an undo group and carries it); `CompleteConnection` moves, removes or restores it. Escape calls `AbortConnection`. `CutConnections` samples each line's Bézier segments.
+- **Menus**: `AddMenuViewModel` holds state; `AddMenuView` (App) draws it over the canvas and closes itself on blank or right clicks; the window handles Escape and outside-presses for the quick-add search. `MainViewModel.CloseMenus` is the single "close everything" entry.
+- **Outputs**: sinks have `folder` (kind `Folder`) and `name`. `SettingsReader` still answers `path` (= `OutputPaths.Combine`) so compilers are unchanged; `OutputPaths.MigrateLegacy` converts old projects on open.
+- **Live command**: `ExecutionViewModel` recompiles 120 ms after the last edit and writes `CommandText`.

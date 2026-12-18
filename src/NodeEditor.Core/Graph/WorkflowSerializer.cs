@@ -38,6 +38,7 @@ public static class WorkflowSerializer
         public double Y { get; set; }
         public double Width { get; set; }
         public double Height { get; set; }
+        public List<Guid>? Members { get; set; }
     }
 
     private sealed class PointDto
@@ -62,6 +63,7 @@ public static class WorkflowSerializer
         public double Y { get; set; }
         public double? Width { get; set; }
         public bool? AdvancedOpen { get; set; }
+        public bool? Collapsed { get; set; }
         public Dictionary<string, JsonElement> Settings { get; set; } = new();
     }
 
@@ -96,6 +98,7 @@ public static class WorkflowSerializer
                 Y = n.Y,
                 Width = n.Width,
                 AdvancedOpen = n.AdvancedOpen ? true : null,
+                Collapsed = n.Collapsed ? true : null,
                 Settings = n.Settings.ToDictionary(
                     kv => kv.Key,
                     kv => JsonSerializer.SerializeToElement(kv.Value, Options)),
@@ -109,6 +112,7 @@ public static class WorkflowSerializer
             Frames = wf.Frames.Count == 0 ? null : wf.Frames.Select(f => new FrameDto
             {
                 Id = f.Id, Title = f.Title, Color = f.Color, X = f.X, Y = f.Y, Width = f.Width, Height = f.Height,
+                Members = f.Members.Count == 0 ? null : f.Members.ToList(),
             }).ToList(),
         };
         return JsonSerializer.Serialize(dto, Options);
@@ -145,6 +149,7 @@ public static class WorkflowSerializer
                 Y = n.Y,
                 Width = n.Width is { } w ? NodeSizing.ToStored(w) : null,
                 AdvancedOpen = n.AdvancedOpen == true,
+                Collapsed = n.Collapsed == true,
                 Settings = n.Settings.ToDictionary(kv => kv.Key, kv => SettingValue.Normalize(kv.Value)),
             });
         }
@@ -162,11 +167,17 @@ public static class WorkflowSerializer
 
         foreach (var f in dto.Frames ?? new())
         {
-            wf.AddFrame(new FrameBox
+            var frame = new FrameBox
             {
                 Id = f.Id == Guid.Empty ? Guid.NewGuid() : f.Id, Title = f.Title, Color = FrameColors.Normalize(f.Color),
                 X = f.X, Y = f.Y, Width = Math.Max(40, f.Width), Height = Math.Max(40, f.Height),
-            });
+            };
+            // A file from before frames had members: the nodes that were inside the rectangle become its members.
+            if (f.Members is null)
+                frame.Members.AddRange(wf.Nodes.Where(n => frame.ContainsPoint(n.X, n.Y)).Select(n => n.Id));
+            else
+                frame.Members.AddRange(f.Members.Where(id => wf.Nodes.Any(n => n.Id == id)));
+            wf.AddFrame(frame);
         }
         return wf;
     }

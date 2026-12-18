@@ -13,7 +13,7 @@ public static class Snippets
         var set = nodeIds.ToHashSet();
         var snippet = new Workflow { Name = name ?? "Snippet" };
         foreach (var n in source.Nodes.Where(n => set.Contains(n.Id)))
-            snippet.AddNode(new NodeInstance { Id = n.Id, TypeId = n.TypeId, Label = n.Label, X = n.X, Y = n.Y, Width = n.Width, AdvancedOpen = n.AdvancedOpen, Settings = new Dictionary<string, object?>(n.Settings) });
+            snippet.AddNode(new NodeInstance { Id = n.Id, TypeId = n.TypeId, Label = n.Label, X = n.X, Y = n.Y, Width = n.Width, AdvancedOpen = n.AdvancedOpen, Collapsed = n.Collapsed, Settings = new Dictionary<string, object?>(n.Settings) });
         foreach (var c in source.Connections.Where(c => set.Contains(c.FromNode) && set.Contains(c.ToNode)).OrderBy(c => c.Order))
             snippet.AddExistingConnection(new Connection
             {
@@ -22,9 +22,13 @@ public static class Snippets
             });
         foreach (var f in source.Frames)
         {
-            var inside = source.Nodes.Where(n => f.ContainsPoint(n.X, n.Y)).Select(n => n.Id).ToList();
+            var inside = f.Members.Count > 0 ? f.Members : source.Nodes.Where(n => f.ContainsPoint(n.X, n.Y)).Select(n => n.Id).ToList();
             if (inside.Count > 0 && inside.All(set.Contains))
-                snippet.AddFrame(new FrameBox { Id = f.Id, Title = f.Title, Color = f.Color, X = f.X, Y = f.Y, Width = f.Width, Height = f.Height });
+            {
+                var copy = new FrameBox { Id = f.Id, Title = f.Title, Color = f.Color, X = f.X, Y = f.Y, Width = f.Width, Height = f.Height };
+                copy.Members.AddRange(inside);
+                snippet.AddFrame(copy);
+            }
         }
         return snippet;
     }

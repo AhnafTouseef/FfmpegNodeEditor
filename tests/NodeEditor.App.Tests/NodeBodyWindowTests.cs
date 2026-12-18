@@ -73,7 +73,7 @@ internal static class NodeBodyWindowTests
             var p0 = Screen(vid.X, vid.Y); var cp0 = Screen(input.Outputs[0].X, input.Outputs[0].Y);
             Check(Distance(Pixel(frame, window, new Point(p0.X + r * 1.0, p0.Y)), "#2878D0") < 14, "a diamond socket reaches its corner on the axis");
             Check(Distance(Pixel(frame, window, new Point(p0.X + r * 0.8, p0.Y + r * 0.8)), "#2878D0") > 40, "…and is empty on the diagonal (it is a diamond)");
-            Check(Distance(Pixel(frame, window, new Point(cp0.X + r * 1.2, cp0.Y)), "#A875C8") > 40, "a circle socket does not reach that far (it is a circle)");
+            Check(Distance(Pixel(frame, window, new Point(cp0.X, cp0.Y - r * 1.25)), "#A875C8") > 40, "a circle socket does not reach that far (it is a circle)");
         }
 
         // ---- tooltip on a socket
@@ -121,6 +121,7 @@ internal static class NodeBodyWindowTests
         foreach (var zoom in new[] { 1.0, 2.0 })
         {
             if (zoom != 1.0) { for (var i = 0; i < 4; i++) window.MouseWheel(new Point(700, 300), new Vector(0, 2)); Render(); }
+            canvas.CenterOn(new Point(trim.X + trim.Width / 2, trim.Y + 80)); Render();   // keep the node well inside the view at either zoom
             var w0 = trim.Width;
             var edgeY = trim.Y + 12;
             var edge = Screen(trim.X + trim.Width - 1, edgeY);

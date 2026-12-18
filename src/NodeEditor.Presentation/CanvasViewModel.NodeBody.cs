@@ -65,6 +65,7 @@ public sealed partial class CanvasViewModel
         for (var i = Nodes.Count - 1; i >= 0; i--)
         {
             var n = Nodes[i];
+            if (n.Collapsed) { if (n.Contains(x, y)) return null; continue; }       // collapsed nodes have no width to drag
             if (y < n.Y + 4 || y > n.Bottom - 4) continue;
             if (Math.Abs(x - n.Right) <= grab) return (n, EdgeSide.Right);
             if (Math.Abs(x - n.X) <= grab) return (n, EdgeSide.Left);

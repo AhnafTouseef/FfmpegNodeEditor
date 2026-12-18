@@ -57,10 +57,6 @@
         <CheckBox Content="Minimap" IsChecked="{Binding Canvas.ShowMinimap, Mode=TwoWay}" />
         <Button Content="Fit" Click="OnFit" ToolTip.Tip="Fit everything (or the selection) in the window (F or Home)" />
         <Border Width="1" Background="#44FFFFFF" Margin="6,2" />
-        <CheckBox Content="Export mode" IsChecked="{Binding Canvas.IsExportMode, Mode=TwoWay}"
-                  ToolTip.Tip="{Binding ModeHelp}" />
-        <Border Width="1" Background="#44FFFFFF" Margin="6,2" />
-        <Button Content="Show command" Command="{Binding Execution.CompileCommand}" />
         <Button Content="Preview" Click="OnPreviewClick" ToolTip.Tip="Show what the selected node produces (Ctrl+P)" />
         <Button Content="Run" Command="{Binding Execution.RunCommand}" />
         <Button Content="Cancel" Command="{Binding Execution.CancelCommand}" />
@@ -82,36 +78,8 @@
       </Grid>
     </Border>
 
-    <!-- Node palette -->
-    <Border Name="PalettePanel" DockPanel.Dock="Left" Width="240" Padding="8" BorderThickness="0,0,1,0" BorderBrush="#33FFFFFF">
-      <DockPanel>
-        <TextBox DockPanel.Dock="Top" Watermark="Search nodes…" Text="{Binding Palette.Query, Mode=TwoWay}" />
-        <TextBlock DockPanel.Dock="Top" Margin="2,6,2,2" Opacity="0.6" TextWrapping="Wrap"
-                   Text="Click a node to add it, or drag it onto the canvas. Hover for an explanation." />
-        <ScrollViewer>
-          <ItemsControl ItemsSource="{Binding Palette.Groups}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate>
-                <StackPanel Margin="0,6,0,0" Spacing="2">
-                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Opacity="0.7" />
-                  <ItemsControl ItemsSource="{Binding Items}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate>
-                        <Button Content="{Binding Name}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                                ToolTip.Tip="{Binding Quick}" Click="OnPaletteItemClick" />
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                </StackPanel>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </ScrollViewer>
-      </DockPanel>
-    </Border>
-
     <!-- Inspector -->
-    <Border DockPanel.Dock="Right" Width="330" Padding="10" BorderThickness="1,0,0,0" BorderBrush="#33FFFFFF">
+    <Border Name="SidePanel" DockPanel.Dock="Right" Width="330" Padding="10" BorderThickness="1,0,0,0" BorderBrush="#33FFFFFF" IsVisible="{Binding IsSidebarOpen}">
       <ScrollViewer DataContext="{Binding Inspector}">
         <StackPanel Spacing="8" Margin="0,0,14,0">
           <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Opacity="0.7" IsVisible="{Binding !HasSubject}" />
@@ -187,6 +155,22 @@
     <Grid RowDefinitions="*,Auto,340">
       <Grid Grid.Row="0">
         <app:NodeCanvas Name="Canvas" DataContext="{Binding Canvas}" />
+
+        <!-- Menu overlay: Shift+A or the Add button -->
+        <app:AddMenuView Name="AddMenu" DataContext="{Binding AddMenu}" />
+
+        <!-- Top-left of the editor area, like Blender's editor-type and mode headers -->
+        <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8" Padding="4" CornerRadius="6" Background="#E61E1F25" BorderBrush="#33FFFFFF" BorderThickness="1">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <ComboBox Name="ModeBox" ItemsSource="{Binding ModeNames}" SelectedItem="{Binding ModeName, Mode=TwoWay}" MinWidth="150"
+                      ToolTip.Tip="Studio mode works with the files on this computer. Developer mode writes the FFmpeg command for another machine." />
+            <Button Name="AddButton" Content="Add ▾" Click="OnAddClick" ToolTip.Tip="Add a node (Shift+A)" />
+          </StackPanel>
+        </Border>
+
+        <!-- Edge tab that shows or hides the properties panel (N) -->
+        <Button Name="SideTab" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,0,0" Padding="3,10" MinWidth="0" CornerRadius="6,0,0,6"
+                Content="{Binding SidebarGlyph}" Click="OnSideTab" ToolTip.Tip="Show or hide the properties panel (N)" />
 
         <!-- Quick add: Space or double-click on empty canvas -->
         <Border Name="SearchPopup" IsVisible="{Binding IsOpen}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,48,0,0"
@@ -327,9 +311,18 @@
           </ListBox.ItemTemplate>
         </ListBox>
       </TabItem>
-      <TabItem Header="FFmpeg command">
-        <TextBox Text="{Binding Execution.CommandText, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True"
-                 TextWrapping="Wrap" FontFamily="Consolas, Menlo, monospace" />
+      <TabItem Header="FFmpeg command" Name="CommandTab">
+        <DockPanel>
+          <Border DockPanel.Dock="Top" Padding="6,4">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <Button Grid.Column="0" Name="CopyCommand" Content="Copy command" Click="OnCopyCommand" ToolTip.Tip="Copy the whole command to the clipboard" />
+              <TextBlock Grid.Column="1" Margin="10,0" VerticalAlignment="Center" Opacity="0.65" Text="Updates live as you edit the graph. Select any part to copy it." />
+              <TextBlock Grid.Column="2" Name="CopiedNote" VerticalAlignment="Center" Foreground="#4CC38A" />
+            </Grid>
+          </Border>
+          <TextBox Name="CommandBox" Text="{Binding Execution.CommandText, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True"
+                   TextWrapping="Wrap" FontFamily="Consolas, Menlo, monospace" />
+        </DockPanel>
       </TabItem>
       <TabItem Header="Run log">
         <TextBox Text="{Binding Execution.LogText, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True"

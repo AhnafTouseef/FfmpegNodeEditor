@@ -15,6 +15,8 @@ public sealed class AppSettings
     public bool ShowMinimap { get; set; } = true;
     public bool SnapToGrid { get; set; }
     public bool AlignGuides { get; set; } = true;
+    /// <summary>Whether the properties panel on the right is shown (N toggles it).</summary>
+    public bool ShowSidebar { get; set; } = true;
     public string LastFolder { get; set; } = "";
 
     public static string DataFolder()

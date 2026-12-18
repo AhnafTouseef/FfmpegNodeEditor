@@ -90,8 +90,8 @@ public sealed partial class CanvasViewModel : ObservableObject
         foreach (var n in desired) n.IsSelected = _selected.Contains(n.Id);
 
         foreach (var n in desired) n.RefreshGeometry();
-        SyncFrames();
         RefreshConnections(desired);
+        SyncFrames();
 
         RequestProbes();
         Revalidate();
@@ -134,6 +134,7 @@ public sealed partial class CanvasViewModel : ObservableObject
         foreach (var n in nodes)
             foreach (var p in n.Inputs.Concat(n.Outputs)) p.IsConnected = false;
 
+        var lines = new List<ConnectionViewModel>();
         foreach (var c in Workflow.Connections)
         {
             if (!existing.TryGetValue(c.Id, out var vm)) vm = new ConnectionViewModel(c);
@@ -142,7 +143,15 @@ public sealed partial class CanvasViewModel : ObservableObject
             vm.IsBroken = vm.From is null || vm.To is null;
             if (vm.From is not null) vm.From.IsConnected = true;
             if (vm.To is not null) vm.To.IsConnected = true;
+            lines.Add(vm);
+        }
 
+        // Which sockets are connected decides where a collapsed node puts them, so geometry is settled before the lines are drawn.
+        foreach (var n in nodes) n.RefreshGeometry();
+        RefitFrames();
+
+        foreach (var vm in lines)
+        {
             var a = vm.From ?? vm.To;
             var b = vm.To ?? vm.From;
             if (a is not null && b is not null) vm.SetEndpoints(a.X, a.Y, b.X, b.Y);
@@ -255,6 +264,7 @@ public sealed partial class CanvasViewModel : ObservableObject
         foreach (var n in Nodes)
             foreach (var p in n.Inputs.Concat(n.Outputs))
             {
+                if (!p.IsShown) continue;
                 var d = Math.Sqrt((p.X - x) * (p.X - x) + (p.Y - y) * (p.Y - y));
                 if (d <= radius && d < bestDistance) { best = p; bestDistance = d; }
             }
@@ -334,9 +344,9 @@ public sealed partial class CanvasViewModel : ObservableObject
 
     // Moving: a whole drag is one undo step.
 
-    public void BeginMove() { _moveScope ??= Editor.BeginGroup("Move nodes"); CaptureMoveOrigin(); }
+    public void BeginMove() { _moveScope ??= Editor.BeginGroup("Move nodes"); CaptureMoveOrigin(); CaptureFrameRects(); }
     public void MoveBy(double dx, double dy) { if (_selected.Count > 0) Editor.MoveNodes(_selected.ToList(), dx, dy); }
-    public void EndMove() { _moveScope?.Dispose(); _moveScope = null; _moveOrigin = null; if (_guides.Count > 0) { _guides.Clear(); Invalidate(); } }
+    public void EndMove() { if (_moveScope is not null && _moveOrigin is not null) AssignFrameMembership(); _moveFrameRects.Clear(); _moveScope?.Dispose(); _moveScope = null; _moveOrigin = null; if (_guides.Count > 0) { _guides.Clear(); Invalidate(); } }
 
     public void SetLabel(NodeViewModel node, string? label) => Editor.SetLabel(node.Id, string.IsNullOrWhiteSpace(label) ? null : label);
 
@@ -377,11 +387,31 @@ public sealed partial class CanvasViewModel : ObservableObject
         return new(true, message2, note);
     }
 
-    public void BeginConnection(PortViewModel source, double cursorX, double cursorY)
+    /// <summary>
+    /// Starts dragging a line. Only an output (right-hand) socket starts a new one. An input that already has a connection
+    /// picks that connection up instead, like Blender: the line comes off the input and stays attached to its output until it is
+    /// dropped on another input (moved), on empty canvas (removed) or cancelled with Escape (put back). Returns false when
+    /// nothing was started: an unconnected input does nothing.
+    /// </summary>
+    public bool BeginConnection(PortViewModel source, double cursorX, double cursorY)
     {
         EndMove();
+        if (source.IsInput)
+        {
+            var carried = Workflow.IncomingTo(source.Owner.Id, source.Id).OrderBy(c => c.Order).LastOrDefault();
+            if (carried is null) return false;
+            var origin = Nodes.FirstOrDefault(n => n.Id == carried.FromNode)?.Outputs.FirstOrDefault(p => p.Id == carried.FromPort);
+            if (origin is null) return false;
+            _detachScope = Editor.BeginGroup("Move connection");
+            _detached = true; CarriedFrom = source;
+            Editor.Disconnect(carried.Id);
+            Draft = new ConnectionDraft(origin) { CursorX = cursorX, CursorY = cursorY };
+            UpdatePortStates();
+            return true;
+        }
         Draft = new ConnectionDraft(source) { CursorX = cursorX, CursorY = cursorY };
         UpdatePortStates();
+        return true;
     }
 
     /// <summary>Call as the pointer moves. <paramref name="hover"/> is the socket under it, if any.</summary>
@@ -399,24 +429,44 @@ public sealed partial class CanvasViewModel : ObservableObject
     public ConnectResult? CompleteConnection(PortViewModel? target)
     {
         var draft = Draft;
+        var scope = _detachScope; var detached = _detached;
+        _detachScope = null; _detached = false; CarriedFrom = null;
         CancelConnection();
-        if (draft is not null && target is null)
+        ConnectResult? result = null;
+        var restore = false;
+        try
         {
-            // Dropped on empty canvas after a real drag: offer nodes that can take (or feed) the socket.
-            var moved = Math.Abs(draft.CursorX - draft.Source.X) + Math.Abs(draft.CursorY - draft.Source.Y);
-            if (moved > 30) SearchRequested?.Invoke(draft.CursorX, draft.CursorY, draft.Source);
-            return null;
-        }
-        if (draft is null || target is null || target == draft.Source) return null;
+            if (draft is not null && target is null)
+            {
+                if (detached) { Status = "Disconnected."; return null; }       // let go on empty canvas: the line is gone
+                // Dropped on empty canvas after a real drag: offer nodes that can take the socket.
+                var moved = Math.Abs(draft.CursorX - draft.Source.X) + Math.Abs(draft.CursorY - draft.Source.Y);
+                if (moved > 30) SearchRequested?.Invoke(draft.CursorX, draft.CursorY, draft.Source);
+                return null;
+            }
+            if (draft is null || target is null || target == draft.Source) { restore = detached; return null; }
 
-        var feedback = Evaluate(draft.Source, target);
-        var (from, to) = draft.Source.IsInput ? (target, draft.Source) : (draft.Source, target);
-        if (!feedback.CanConnect && from.IsInput != to.IsInput) LastRefused = (from, to);
-        var result = Editor.TryConnectWithBridge(from.Owner.Id, from.Id, to.Owner.Id, to.Id, out var bridge);
-        Status = result.Success
-            ? feedback.Message + (bridge is null ? "" : $"  (added '{Catalog.Find(bridge.TypeId)?.DisplayName}' between them)")
-            : result.Problem is { } p ? p.Message + (p.Hint is null ? "" : "  " + p.Hint) : "Could not connect.";
-        return result;
+            var feedback = Evaluate(draft.Source, target);
+            if (target.IsInput == draft.Source.IsInput)
+            {
+                Status = feedback.Message + (feedback.Hint is null ? "" : "  " + feedback.Hint);
+                restore = detached;
+                return null;
+            }
+            var (from, to) = (draft.Source, target);
+            if (!feedback.CanConnect) LastRefused = (from, to);
+            result = Editor.TryConnectWithBridge(from.Owner.Id, from.Id, to.Owner.Id, to.Id, out var bridge);
+            Status = result.Success
+                ? feedback.Message + (bridge is null ? "" : $"  (added '{Catalog.Find(bridge.TypeId)?.DisplayName}' between them)")
+                : result.Problem is { } p ? p.Message + (p.Hint is null ? "" : "  " + p.Hint) : "Could not connect.";
+            restore = detached && !result.Success;           // a refused drop puts the picked-up line back
+            return result;
+        }
+        finally
+        {
+            scope?.Dispose();
+            if (restore) Editor.Undo();
+        }
     }
 
     public void CancelConnection()

@@ -98,7 +98,7 @@ public sealed class AskViewModel : ObservableObject
             {
                 AskKind.WhyCodec => s.ChoiceGroup is { } g && g.EndsWith("codec"),
                 AskKind.CompareOptions => s.Choices is { Count: > 1 },
-                _ => s.Kind != SettingKind.Path,
+                _ => s.Kind is not (SettingKind.Path or SettingKind.Folder),
             })
             .Select(s => new SettingItem(s.Id, s.DisplayName, s)).ToList();
         if (!settings.Select(s => s.Id).SequenceEqual(Settings.Select(s => s.Id)))

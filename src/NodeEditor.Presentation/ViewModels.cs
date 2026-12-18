@@ -51,6 +51,13 @@ public sealed class PortViewModel : ObservableObject
     public double Y { get => _y; internal set => Set(ref _y, value); }
 
     public bool IsConnected { get => _isConnected; internal set => Set(ref _isConnected, value); }
+
+    /// <summary>False for an unconnected socket of a collapsed node: it is not drawn and cannot be grabbed or dropped on.</summary>
+    public bool IsShown => !Owner.Collapsed || IsConnected;
+
+    /// <summary>The row this socket sits in. The same as <see cref="Index"/>, except on a collapsed node, which lists only connected sockets.</summary>
+    public int DisplayIndex { get; internal set; }
+
     public PortDragState DragState { get => _dragState; internal set => Set(ref _dragState, value); }
 }
 
@@ -83,9 +90,17 @@ public sealed class NodeViewModel : ObservableObject
     public double X { get => _x; internal set { if (Set(ref _x, value)) Raise(nameof(Right)); } }
     public double Y { get => _y; internal set { if (Set(ref _y, value)) Raise(nameof(Bottom)); } }
     /// <summary>The width the user gave the node, or the standard width.</summary>
-    public double Width => Node.Width is { } w ? NodeSizing.Clamp(w) : NodeSizing.DefaultWidth;
-    public int PortRows => Math.Max(Inputs.Count, Outputs.Count);
-    public double Height => NodeLayout.HeightFor(PortRows, BodyHeight);
+    public double StoredWidth => Node.Width is { } w ? NodeSizing.Clamp(w) : NodeSizing.DefaultWidth;
+    public double Width => Collapsed ? Math.Min(StoredWidth, NodeLayout.CollapsedWidth) : StoredWidth;
+
+    /// <summary>Collapsed: only the title and the connected sockets are shown.</summary>
+    public bool Collapsed => Node.Collapsed;
+
+    /// <summary>The rows the sockets use: all of them, or only the connected ones when collapsed.</summary>
+    public int PortRows => Collapsed
+        ? Math.Max(Inputs.Count(p => p.IsConnected), Outputs.Count(p => p.IsConnected))
+        : Math.Max(Inputs.Count, Outputs.Count);
+    public double Height => Collapsed ? NodeLayout.CollapsedHeightFor(PortRows) : NodeLayout.HeightFor(PortRows, BodyHeight);
 
     /// <summary>Every visible setting, in definition order. The inspector shows this same list, so both always agree.</summary>
     public ObservableCollection<SettingViewModel> Settings { get; } = new();
@@ -96,7 +111,7 @@ public sealed class NodeViewModel : ObservableObject
     internal string SettingsStamp { get; set; } = "";
 
     /// <summary>The height of the settings area inside the node: ordinary settings, then a heading and (when open) the advanced ones.</summary>
-    public double BodyHeight =>
+    public double BodyHeight => Collapsed ? 0 :
         PrimarySettings.Count * NodeLayout.SettingRowHeight
         + (AdvancedSettings.Count > 0 ? NodeLayout.SectionHeight + (AdvancedOpen ? AdvancedSettings.Count * NodeLayout.SettingRowHeight : 0) : 0);
 
@@ -113,7 +128,7 @@ public sealed class NodeViewModel : ObservableObject
 
     internal void RaiseSizeChanged()
     {
-        Raise(nameof(Width)); Raise(nameof(Right)); Raise(nameof(AdvancedOpen)); Raise(nameof(BodyHeight)); Raise(nameof(BodyTop));
+        Raise(nameof(Width)); Raise(nameof(Collapsed)); Raise(nameof(Right)); Raise(nameof(AdvancedOpen)); Raise(nameof(BodyHeight)); Raise(nameof(BodyTop));
         Raise(nameof(Height)); Raise(nameof(Bottom));
     }
     public double Right => X + Width;
@@ -139,9 +154,12 @@ public sealed class NodeViewModel : ObservableObject
     internal void RefreshGeometry()
     {
         X = Node.X; Y = Node.Y;
+        var shownIn = 0; var shownOut = 0;
         foreach (var p in Inputs.Concat(Outputs))
         {
-            var (px, py) = NodeLayout.PortAnchor(X, Y, p.Index, p.IsInput, Width);
+            // A collapsed node stacks its connected sockets under the title, in their usual order.
+            p.DisplayIndex = !Collapsed ? p.Index : p.IsInput ? (p.IsConnected ? shownIn++ : 0) : (p.IsConnected ? shownOut++ : 0);
+            var (px, py) = NodeLayout.PortAnchor(X, Y, p.DisplayIndex, p.IsInput, Width);
             p.X = px; p.Y = py;
         }
         RaiseSizeChanged();
@@ -228,9 +246,13 @@ public sealed class FrameViewModel : ObservableObject
 
     public const double TitleHeight = 28;
     public const double GripSize = 18;
+    /// <summary>Space between the nodes a frame wraps and its edge.</summary>
+    public const double Padding = 18;
 
     public bool InTitle(double x, double y) => x >= X && x <= Right && y >= Y && y <= Y + TitleHeight;
-    public bool InGrip(double x, double y) => x >= Right - GripSize && x <= Right && y >= Bottom - GripSize && y <= Bottom;
+    /// <summary>A frame that wraps nodes fits them by itself and has no resize grip; an empty one can be resized by hand.</summary>
+    public bool HasMembers => Frame.Members.Count > 0;
+    public bool InGrip(double x, double y) => !HasMembers && x >= Right - GripSize && x <= Right && y >= Bottom - GripSize && y <= Bottom;
     public bool Contains(double x, double y) => x >= X && x <= Right && y >= Y && y <= Bottom;
 
     internal void Sync()

@@ -66,6 +66,9 @@ public sealed class NodeInstance
     /// <summary>Whether the node's "Advanced" section is open in the editor. Layout only.</summary>
     public bool AdvancedOpen { get; set; }
 
+    /// <summary>Collapsed nodes show only their title and the sockets that have a connection. Layout only.</summary>
+    public bool Collapsed { get; set; }
+
     /// <summary>Setting values keyed by setting id. Values are normalised: string, long, double, bool or null.</summary>
     public Dictionary<string, object?> Settings { get; init; } = new();
 
@@ -77,6 +80,7 @@ public sealed class NodeInstance
         Y = Y,
         Width = Width,
         AdvancedOpen = AdvancedOpen,
+        Collapsed = Collapsed,
         Settings = new Dictionary<string, object?>(Settings),
     };
 }
@@ -84,7 +88,11 @@ public sealed class NodeInstance
 /// <summary>A point a connection line is routed through (a reroute point). Purely visual: it never changes what the graph means.</summary>
 public readonly record struct Waypoint(double X, double Y);
 
-/// <summary>A titled, coloured rectangle drawn behind nodes to group them visually. Moving it moves the nodes inside it.</summary>
+/// <summary>
+/// A titled, coloured rectangle drawn behind nodes to group them. A frame that has member nodes is always the bounding box of
+/// its members (plus padding), so it grows and shrinks as they move; a frame with no members is a plain rectangle that can be
+/// resized by hand. Moving a frame moves its members.
+/// </summary>
 public sealed class FrameBox
 {
     public Guid Id { get; init; } = Guid.NewGuid();
@@ -96,7 +104,10 @@ public sealed class FrameBox
     public double Width { get; set; } = 400;
     public double Height { get; set; } = 240;
 
-    public FrameBox Clone() => new() { Id = Guid.NewGuid(), Title = Title, Color = Color, X = X, Y = Y, Width = Width, Height = Height };
+    /// <summary>The nodes this frame wraps. Empty means a manual rectangle.</summary>
+    public List<Guid> Members { get; init; } = new();
+
+    public FrameBox Clone() => new() { Id = Guid.NewGuid(), Title = Title, Color = Color, X = X, Y = Y, Width = Width, Height = Height, Members = new List<Guid>(Members) };
     public bool ContainsPoint(double x, double y) => x >= X && x <= X + Width && y >= Y && y <= Y + Height;
 }
 

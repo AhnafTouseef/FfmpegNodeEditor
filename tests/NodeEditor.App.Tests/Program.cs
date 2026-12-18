@@ -24,6 +24,7 @@ internal static class Program
         Dispatcher.UIThread.Invoke(() => failures += GraphUxWindowTests.RunAll(shots));
         Dispatcher.UIThread.Invoke(() => failures += RunWindowTests.RunAll(shots));
         Dispatcher.UIThread.Invoke(() => failures += NodeBodyWindowTests.RunAll(shots));
+        Dispatcher.UIThread.Invoke(() => failures += Phase3WindowTests.RunAll(shots));
         return failures == 0 ? 0 : 1;
     }
 }

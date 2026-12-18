@@ -18,7 +18,7 @@ The first start restores the Avalonia packages. If you have them in a folder, pu
 
 FFmpeg is found in this order: the path you pick in **Settings**, the `FFMPEG_PATH` variable, next to the program
 (`ffmpeg.exe`, or `ffmpeg\bin`, or `tools`), then `PATH`. ffprobe and ffplay are taken from the same folder.
-Without FFmpeg the editor still opens and builds graphs and shows commands (Export mode); it just cannot inspect,
+Without FFmpeg the editor still opens and builds graphs and shows commands (Developer mode); it just cannot inspect,
 preview or run.
 
 ## What is in the window
@@ -65,13 +65,25 @@ standard width). Width is limited to 170–640, sockets and lines follow, it wor
 it is saved with the project (old projects open at the standard width).
 
 **Organising** — double-click a line to add a *reroute point* (drag it, double-click to remove); *frames* group nodes
-under a title and colour (Ctrl+G, drag by the title, resize by the corner); alignment guides while dragging; optional
+under a title and colour (Ctrl+G, drag by the title). A frame that holds nodes **fits them by itself** (bounding box of its nodes plus a margin) and follows them as they move, collapse or resize; drag a node into a frame to put it in, drag it out to take it out (or use *Take out of its frame* in the node's menu, *Release the nodes* on the frame). A frame with nothing in it is a plain rectangle you resize by its corner; alignment guides while dragging; optional
 grid snapping; Arrange ▾ aligns and distributes the selection; **Fit** (F / Home); minimap with click-to-jump.
 Select nodes and *Save as reusable group* to keep them in **My groups** in the palette (stored in
 `%APPDATA%\FfmpegNodeEditor\groups`); three ready-made groups ship with it (logo watermark, fade in/out, title text).
 
-**Adding nodes** — the palette (categorised, searchable, click or drag onto the canvas), or press **Space** / double-click
-empty canvas for a quick-add popup. Right-click a node, line, frame or empty canvas for its menu.
+**Adding nodes** — there is no side palette. Press **Shift+A** over the canvas (or the **Add ▾** button at the top left):
+a menu lists the major groups, and hovering a group opens a second menu to its right with all of its nodes. Click a node
+to add it where the menu opened; arrow keys and Enter work too. **Escape, a right-click, or a click on empty canvas
+closes any menu** (Add menu, quick-add search, right-click menus). **Space** or a double-click on empty canvas still opens
+the quick-add search. Right-click a node, line, frame or empty canvas for its menu.
+
+**Collapsing nodes** — click the arrow at the left of a node's header, or press **H** with nodes selected. A collapsed node
+shows only its title and the sockets that have a line on them, stacked underneath; settings are hidden. Connecting to a
+collapsed node shows that socket. Collapsed state is saved with the project.
+
+**Lines (noodles)** — left of a node are inputs, right are outputs. Drag from an **output** socket to start a line.
+Pressing an unconnected **input** does nothing for now. Drag from a **connected input** to pick its line up (like
+Blender): drop it on another input to move it, on empty canvas to disconnect it, press Escape to put it back — one undo
+step either way. **Ctrl + right-drag** across lines cuts them.
 
 **Catalog (69 node types, 12 categories)** — Input & Source · Stream Management · Sequential Editing · Video Processing ·
 Audio Processing · Subtitle Processing · Filtering & Compositing · Encoding & Decoding · Container & Muxing · Streaming ·
@@ -94,13 +106,21 @@ previewing an unchanged node again is instant.
 *What happens if I change this setting?* — the last one by actually compiling the graph both ways and showing the
 difference between the two commands; the codec answer also reports what your installed FFmpeg says about the encoder.
 
-**Running** — **Show command** displays the command(s); **Run** executes them. Each output node is one FFmpeg job.
+**Running** — the **FFmpeg command** tab is always up to date: it is rebuilt a moment after every edit, its text can be selected, and **Copy command** puts all of it on the clipboard. **Run** executes the command(s). Each output node is one FFmpeg job.
 Independent outputs run side by side (the number is in Settings; GPU encoders are limited separately), a failing output
 does not stop the others, **Cancel** stops everything, analysis results appear in the Run log, and streaming outputs run
 until you press Cancel. Progress is shown per job.
 
-**Two modes, one graph** — *Local* inspects real files and your FFmpeg. *Export* produces commands for another machine
-and checks nothing locally. Switching never changes the graph.
+**Two modes, one graph** — the dropdown at the top left of the editor: **Studio mode** inspects real files and your FFmpeg;
+**Developer mode** produces commands for another machine and checks nothing locally (and shows the command tab). Switching
+never changes the graph.
+
+**Properties panel** — the panel on the right works like Blender's N panel: **N** (or the small tab on its edge) hides and
+shows it, and the choice is remembered.
+
+**Output location** — output nodes ask for a **Folder** (with a Browse button that opens a folder chooser) and a **File name**;
+the program joins them. A full path typed into the name is used as it is. The folder is created when you run if it does not
+exist. Projects saved with a single file path open with it split into folder and name.
 
 **Files** — Ctrl+N / O / S (Shift+S for Save as). Workflows are JSON (schema-versioned; unknown nodes and settings are
 kept, never dropped). You are asked before unsaved changes are thrown away.
@@ -115,6 +135,13 @@ kept, never dropped). You are asked before unsaved changes are thrown away.
 | F, Home | fit everything in view |
 | Ctrl+G | frame around the selection |
 | Ctrl+D / C / X / V | duplicate, copy, cut, paste |
+| Shift+A | Add menu |
+| H | collapse / expand selected nodes |
+| N | show / hide the properties panel |
+| A, Alt+A | select all, deselect all |
+| Shift+D, X, Delete | duplicate, delete |
+| Ctrl + right-drag | cut lines |
+| Esc | close any menu; put back a line being carried |
 | Ctrl+A, Delete | select all, delete |
 | Ctrl+Z, Ctrl+Y | undo, redo |
 | Ctrl+N / O / S | new, open, save |
@@ -159,7 +186,8 @@ stepping / split compare, parallel jobs, cancellation, failure isolation, settin
 - how it looks and feels on a real screen (headless screenshots were checked, a real monitor was not);
 - sound: ffplay is started and stopped correctly, but nothing was heard. The picture clock is delayed by an estimated
   `AudioLatencySeconds = 0.15` so sound and picture line up; the right value depends on the sound device;
-- real drag-and-drop from the palette (the drop handler is tested, the operating system's drag session is not);
+- the properties panel is docked beside the editor (it hides completely), not drawn over the node area as Blender's is;
+- mapping assumption: Studio mode = the old Local mode, Developer mode = the old Export mode;
 - hardware encoding: NVENC is the only hardware encoder offered in the Encode Video node (other encoders can be used through the extra-arguments box or a custom node); its commands are generated and the GPU limit is tested with stand-ins only, never on a GPU;
 - Windows itself: the code is cross-platform and the paths and command styles are tested, but it was built on Linux.
 

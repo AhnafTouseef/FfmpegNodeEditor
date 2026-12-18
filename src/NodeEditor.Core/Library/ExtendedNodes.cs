@@ -134,8 +134,7 @@ public static class ExtendedNodes
     private static SettingDefinition Filter(string id, string name, string dflt, string help) =>
         SettingDefinition.Text(id, name, dflt) with { Help = help };
 
-    private static SettingDefinition OutPath(string help = "Where to write the result. The extension picks the format.") =>
-        SettingDefinition.Path("path", "Output file") with { DocId = "setting/shared/output-path", Help = help };
+    private static SettingDefinition OutName(string help) => StandardNodes.OutName(help);
 
     private static SettingDefinition OverwriteS() => SettingDefinition.Bool("overwrite", "Overwrite existing file", true) with
     { DocId = "setting/shared/overwrite", Help = "Replace the output file if it exists. Off makes FFmpeg refuse instead." };
@@ -866,7 +865,7 @@ public static class ExtendedNodes
             Sink = true,
             KeywordList = new[] { "save subtitles", "export subtitles", "srt", "ass", "vtt", "rip", "convert" },
             InputPorts = new[] { new PortDefinition("subtitle", "Subtitle stream", SocketType.Stream(MediaKind.Subtitle), DocId: "port/subtitle.extract/in/subtitle") { Help = "The subtitle track to save." } },
-            SettingList = new[] { OutPath("Where to save the subtitles. The extension picks the format: .srt, .ass or .vtt."), OverwriteS() },
+            SettingList = new[] { StandardNodes.OutFolder(), OutName("File name for the subtitles. The extension picks the format: .srt, .ass or .vtt."), OverwriteS() },
             HelpText = new NodeHelp("Saves a subtitle track to its own file and converts it to the format of the file extension.",
                 "Reads the chosen track and writes it as SubRip (.srt), Advanced SubStation (.ass) or WebVTT (.vtt).",
                 "Subtitles inside a video are not editable or shareable. A separate file can be translated, corrected or used elsewhere.",
@@ -926,7 +925,7 @@ public static class ExtendedNodes
             InputPorts = new[] { FramesIn("frames", "Frames", "The video to take pictures from.") with { DocId = "port/output.image/in/frames" } },
             SettingList = new[]
             {
-                OutPath("Where to write the image. For a sequence include %04d in the name, e.g. frame_%04d.png."), OverwriteS(),
+                StandardNodes.OutFolder(), OutName("File name for the image. For a sequence include %04d in the name, e.g. frame_%04d.png."), OverwriteS(),
                 SettingDefinition.ChoiceH("mode", "Take", "single", "image-mode",
                     ("single", "One frame", "A single picture at the chosen time."),
                     ("interval", "One frame every N seconds", "A numbered sequence of pictures.")) with { Help = "One picture or a sequence." },
@@ -958,7 +957,7 @@ public static class ExtendedNodes
             InputPorts = new[] { SamplesIn("samples", "Samples", "The sound to write.") with { DocId = "port/output.audio/in/samples" } },
             SettingList = new[]
             {
-                OutPath("Where to write the audio file (.mp3, .m4a, .flac, .wav, .opus, .ogg)."), OverwriteS(),
+                StandardNodes.OutFolder(), OutName("File name for the audio file (.mp3, .m4a, .flac, .wav, .opus, .ogg)."), OverwriteS(),
                 SettingDefinition.ChoiceH("codec", "Audio codec", "aac", "audio-codec",
                     ("aac", "AAC", "The safe, widely supported choice."), ("libopus", "Opus", "Best quality at low bitrates."), ("libmp3lame", "MP3", "Plays everywhere, older technology."),
                     ("flac", "FLAC (lossless)", "Perfect copy, large files."), ("libvorbis", "Vorbis", "Open format in Ogg containers."), ("ac3", "Dolby Digital (AC-3)", "Surround-capable consumer format."),
@@ -991,7 +990,7 @@ public static class ExtendedNodes
             InputPorts = new[] { FramesIn("frames", "Frames", "The video to turn into an animation.") with { DocId = "port/output.gif/in/frames" } },
             SettingList = new[]
             {
-                OutPath("Where to write the .gif file."), OverwriteS(),
+                StandardNodes.OutFolder(), OutName("File name for the GIF, ending in .gif."), OverwriteS(),
                 SettingDefinition.Int("width", "Width", 480, 16, 4096) with { Unit = "px", Help = "GIFs get large quickly; 320-480 is typical. Height follows the aspect ratio." },
                 Fps(12) with { Help = "Frames per second. 10-15 keeps files small." },
                 SettingDefinition.Bool("loop", "Loop forever", true) with { Help = "Replays endlessly. Off plays once." },
@@ -1048,7 +1047,7 @@ public static class ExtendedNodes
             InputPorts = new[] { ClipIn("clip", "Clip", "What to package for web streaming.") with { DocId = "port/output.hls/in/clip" } },
             SettingList = new[]
             {
-                OutPath("The playlist file to write, ending in .m3u8. Segment files are written next to it."), OverwriteS(),
+                StandardNodes.OutFolder(), OutName("Playlist file name, ending in .m3u8. Segment files are written next to it."), OverwriteS(),
                 SettingDefinition.Int("segmentSeconds", "Segment length", 4, 1, 30) with { Unit = "s", Help = "Duration of each piece. 4-6 seconds is typical." },
                 SettingDefinition.Int("quality", "Quality (CRF)", 23, 0, 51) with { Help = "Lower is better quality and bigger files." },
             },

@@ -36,10 +36,7 @@ public sealed partial class MainWindow : Window
         AttachNodeControls();
         _vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.Canvas)) AttachNodeControls(); };
         _vm.RenameNodeRequested += n => Dispatcher.UIThread.Post(() => { this.FindControl<TextBox>("LabelBox")?.Focus(); });
-        var palette = this.FindControl<Border>("PalettePanel")!;
-        palette.AddHandler(PointerPressedEvent, OnPalettePressed, RoutingStrategies.Tunnel);
-        palette.AddHandler(PointerMovedEvent, OnPaletteMoved, RoutingStrategies.Tunnel);
-        palette.AddHandler(PointerReleasedEvent, (_, _) => _dragCandidate = null, RoutingStrategies.Tunnel);
+        WireMenus();
         _vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.Preview)) AttachPreview(); };
         HookExecution();
         _vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.Execution)) HookExecution(); };
@@ -139,6 +136,8 @@ public sealed partial class MainWindow : Window
                 case Key.OemPeriod: e.Handled = true; await _vm.Preview.StepAsync(1); return;
             }
         }
+        if (e.Key == Key.N && e.KeyModifiers == KeyModifiers.None && !e.Handled && e.Source is not (TextBox or ComboBox or Slider))
+        { e.Handled = true; _vm.ToggleSidebar(); return; }
         if (e.Key == Key.N && e.KeyModifiers == KeyModifiers.Control) { e.Handled = true; OnNew(null, new RoutedEventArgs()); return; }
         if (e.Key == Key.O && e.KeyModifiers == KeyModifiers.Control) { e.Handled = true; OnOpen(null, new RoutedEventArgs()); return; }
         if (e.Key == Key.S && e.KeyModifiers.HasFlag(KeyModifiers.Control)) { e.Handled = true; await SaveAsync(forcePicker: e.KeyModifiers.HasFlag(KeyModifiers.Shift)); }
@@ -208,46 +207,89 @@ public sealed partial class MainWindow : Window
         catch (Exception ex) { _vm.Message = $"Could not save: {ex.Message}"; }
     }
 
-    // ------------------------------------------------------------------ palette and issues
+    // ------------------------------------------------------------------ menus, side panel, command
 
-    private void OnPaletteItemClick(object? sender, RoutedEventArgs e)
+    private void WireMenus()
     {
-        if ((sender as Control)?.DataContext is not PaletteItem item) return;
-        var centre = this.FindControl<NodeCanvas>("Canvas")!.ViewCenter;
-        // Stagger so repeated clicks don't stack nodes exactly on top of each other.
-        var offset = (_vm.Canvas.Nodes.Count % 8) * 24;
-        if (item.TypeId.StartsWith("template:")) _vm.Canvas.InsertTemplate(item.TypeId["template:".Length..], centre.X - 110 + offset, centre.Y - 80 + offset);
-        else _vm.Canvas.AddNode(item.TypeId, centre.X - 110 + offset, centre.Y - 40 + offset);
+        var canvas = this.FindControl<NodeCanvas>("Canvas")!;
+        canvas.AddMenuRequested += (screen, at) => _vm.AddMenu.Open(screen.X, screen.Y, at.X, at.Y);
+
+        // Any press outside an open menu closes it, and a right-click closes every menu. Tunnelling, so nothing underneath reacts first.
+        AddHandler(PointerPressedEvent, OnAnyPress, RoutingStrategies.Tunnel);
+        // Escape and the Add menu's keys, before any control has a say.
+        AddHandler(KeyDownEvent, OnMenuKey, RoutingStrategies.Tunnel);
+
+        _vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MainViewModel.ModeName) && _vm.IsDeveloperMode)
+                Dispatcher.UIThread.Post(() => { if (this.FindControl<TabControl>("BottomTabs") is { } tabs) tabs.SelectedItem = this.FindControl<TabItem>("CommandTab"); });
+        };
     }
 
-    // ---- dragging from the palette onto the canvas
-
-    private PaletteItem? _dragCandidate;
-    private Point _dragStart;
-
-    private static PaletteItem? PaletteItemAt(object? source)
+    private static bool Inside(Control? panel, object? source)
     {
         for (var v = source as Visual; v is not null; v = v.GetVisualParent())
-            if (v is Button { DataContext: PaletteItem item }) return item;
-        return null;
+            if (ReferenceEquals(v, panel)) return true;
+        return false;
     }
 
-    private void OnPalettePressed(object? sender, PointerPressedEventArgs e)
+    private void OnAnyPress(object? sender, PointerPressedEventArgs e)
     {
-        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
-        _dragCandidate = PaletteItemAt(e.Source);
-        _dragStart = e.GetPosition(this);
+        var props = e.GetCurrentPoint(this).Properties;
+        var onSearch = Inside(this.FindControl<Border>("SearchPopup"), e.Source);
+        var onPrompt = Inside(this.FindControl<Border>("PromptPopup"), e.Source);
+        if (props.IsRightButtonPressed || !(onSearch || onPrompt))
+        {
+            // The Add menu closes itself on blank clicks (it covers the canvas); this handles the quick-add box and the rest.
+            if (_vm.Search.IsOpen && !onSearch) _vm.Search.Close();
+            if (props.IsRightButtonPressed && !_vm.AddMenu.IsOpen && _vm.Prompt.IsOpen && !onPrompt) _vm.Prompt.Cancel();
+            if (props.IsRightButtonPressed && _vm.AddMenu.IsOpen) { _vm.AddMenu.Close(); e.Handled = true; }
+        }
     }
 
-    private async void OnPaletteMoved(object? sender, PointerEventArgs e)
+    private void OnMenuKey(object? sender, KeyEventArgs e)
     {
-        if (_dragCandidate is null || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
-        var d = e.GetPosition(this) - _dragStart;
-        if (Math.Abs(d.X) + Math.Abs(d.Y) < 8) return;
-        var item = _dragCandidate; _dragCandidate = null;
-        var data = new DataObject();
-        data.Set(NodeCanvas.DragFormat, item.TypeId);
-        await DragDrop.DoDragDrop(e, data, DragDropEffects.Copy);
+        if (e.Key == Key.Escape)
+        {
+            if (this.FindControl<NodeCanvas>("Canvas")!.ContextMenu is { IsOpen: true } cm) { cm.Close(); e.Handled = true; FocusCanvas(); return; }
+            if (_vm.CloseMenus()) { e.Handled = true; FocusCanvas(); }
+            return;
+        }
+        if (!_vm.AddMenu.IsOpen) return;
+        switch (e.Key)
+        {
+            case Key.Down: _vm.AddMenu.MoveDown(); break;
+            case Key.Up: _vm.AddMenu.MoveUp(); break;
+            case Key.Right: _vm.AddMenu.MoveRight(); break;
+            case Key.Left: _vm.AddMenu.MoveLeft(); break;
+            case Key.Enter: _vm.AddMenu.AcceptActive(); break;
+            default: return;
+        }
+        e.Handled = true;
+    }
+
+    private void OnAddClick(object? sender, RoutedEventArgs e)
+    {
+        var canvas = this.FindControl<NodeCanvas>("Canvas")!;
+        var button = this.FindControl<Button>("AddButton")!;
+        var below = button.TranslatePoint(new Point(0, button.Bounds.Height + 4), canvas) ?? new Point(8, 48);
+        var centre = canvas.ViewCenter;
+        _vm.AddMenu.Open(below.X, below.Y, centre.X, centre.Y);
+        FocusCanvas();
+    }
+
+    private void OnSideTab(object? sender, RoutedEventArgs e) { _vm.ToggleSidebar(); FocusCanvas(); }
+
+    private async void OnCopyCommand(object? sender, RoutedEventArgs e)
+    {
+        var text = _vm.Execution.CommandText ?? "";
+        if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard) await clipboard.SetTextAsync(text);
+        if (this.FindControl<TextBlock>("CopiedNote") is { } note)
+        {
+            note.Text = "Copied";
+            await Task.Delay(1500);
+            note.Text = "";
+        }
     }
 
     // ---- toolbar: arrange, fit
@@ -356,15 +398,14 @@ public sealed partial class MainWindow : Window
         if ((sender as Control)?.DataContext is SettingViewModel setting) _ = BrowseAsync(setting);
     }
 
-    /// <summary>Chooses a file for a path setting, from the inspector or from inside a node.</summary>
+    /// <summary>Chooses a folder (destination settings) or a media file (everything else), from the inspector or from inside a node.</summary>
     public async Task BrowseAsync(SettingViewModel setting)
     {
-        var isOutput = setting.Id == "path" && setting.Owner.Definition is { IsSink: true };
         string? path;
-        if (isOutput)
+        if (setting.IsFolder)
         {
-            var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { Title = "Output file" });
-            path = file?.TryGetLocalPath();
+            var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Destination folder", AllowMultiple = false });
+            path = folders.FirstOrDefault()?.TryGetLocalPath();
         }
         else
         {

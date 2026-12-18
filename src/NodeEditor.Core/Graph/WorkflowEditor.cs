@@ -154,6 +154,16 @@ public sealed class WorkflowEditor
     }
 
     /// <summary>Opens or closes a node's Advanced section. A view preference: not an undo step and not a change to the document.</summary>
+    /// <summary>Collapses or expands nodes (one undo step). Collapsed nodes show only their connected sockets.</summary>
+    public void SetCollapsed(IEnumerable<Guid> ids, bool collapsed)
+    {
+        var nodes = ids.Select(Require).Where(n => n.Collapsed != collapsed).ToList();
+        if (nodes.Count == 0) return;
+        Do(collapsed ? "Collapse nodes" : "Expand nodes",
+            () => { foreach (var n in nodes) n.Collapsed = collapsed; },
+            () => { foreach (var n in nodes) n.Collapsed = !collapsed; });
+    }
+
     public void SetAdvancedOpen(Guid nodeId, bool open)
     {
         var node = Require(nodeId);
@@ -390,6 +400,33 @@ public sealed class WorkflowEditor
         Do("Resize group", () => { f.Width = w; f.Height = h; }, () => { f.Width = ow; f.Height = oh; });
     }
 
+    /// <summary>
+    /// Makes these nodes the members of a frame (or of no frame when <paramref name="frameId"/> is null). A node is in one frame
+    /// at most, so it is taken out of any other. One undo step.
+    /// </summary>
+    public void SetFrameMembership(IEnumerable<Guid> nodeIds, Guid? frameId)
+    {
+        var ids = nodeIds.ToHashSet();
+        var before = Workflow.Frames.ToDictionary(f => f.Id, f => f.Members.ToList());
+        var after = Workflow.Frames.ToDictionary(f => f.Id, f => f.Members.Where(m => !ids.Contains(m)).ToList());
+        if (frameId is { } target && after.ContainsKey(target)) after[target].AddRange(ids.Where(i => !after[target].Contains(i)));
+        if (before.All(kv => kv.Value.SequenceEqual(after[kv.Key]))) return;
+        void Apply(Dictionary<Guid, List<Guid>> state)
+        {
+            foreach (var f in Workflow.Frames) { f.Members.Clear(); if (state.TryGetValue(f.Id, out var m)) f.Members.AddRange(m); }
+        }
+        Do("Change group members", () => Apply(after), () => Apply(before));
+    }
+
+    /// <summary>Takes every member out of a frame, leaving a plain rectangle of the same size.</summary>
+    public void ReleaseFrameMembers(Guid frameId)
+    {
+        var f = Workflow.FindFrame(frameId);
+        if (f is null || f.Members.Count == 0) return;
+        var old = f.Members.ToList();
+        Do("Release group members", () => f.Members.Clear(), () => { f.Members.Clear(); f.Members.AddRange(old); });
+    }
+
     public void SetFrameTitle(Guid id, string title)
     {
         var f = Workflow.FindFrame(id);
@@ -424,7 +461,13 @@ public sealed class WorkflowEditor
             map[n.Id] = copy;
         }
         var lines = snippet.Connections.Where(c => map.ContainsKey(c.FromNode) && map.ContainsKey(c.ToNode)).OrderBy(c => c.Order).Select(c => (c, id: Guid.NewGuid())).ToList();
-        var frames = snippet.Frames.Select(f => { var copy = f.Clone(); copy.X += dx; copy.Y += dy; return copy; }).ToList();
+        var frames = snippet.Frames.Select(f =>
+        {
+            var copy = f.Clone(); copy.X += dx; copy.Y += dy;
+            copy.Members.Clear();
+            foreach (var id in f.Members) if (map.TryGetValue(id, out var made)) copy.Members.Add(made.Id);
+            return copy;
+        }).ToList();
         var made = new List<Connection>();
         Do(name,
             () =>

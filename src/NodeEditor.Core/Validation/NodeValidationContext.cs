@@ -35,7 +35,23 @@ public sealed class NodeValidationContext
     public void Info(string code, string message, string? hint = null, string? settingId = null, string? portId = null, string? docId = null) =>
         Add(Severity.Info, code, message, hint, settingId, portId, docId);
 
-    private void Add(Severity s, string code, string message, string? hint, string? settingId, string? portId, string? docId) =>
+    private void Add(Severity s, string code, string message, string? hint, string? settingId, string? portId, string? docId)
+    {
+        // Output nodes have a folder and a name instead of one path: point the problem at the one that is wrong.
+        if (settingId == OutputPaths.PathId && Definition.FindSetting(OutputPaths.FolderId) is not null)
+        {
+            var folderMissing = Settings.OptionalString(OutputPaths.FolderId) is null;
+            if (code == "PATH_REQUIRED")
+            {
+                message = folderMissing ? "No destination folder has been chosen." : "No output name has been given.";
+                hint = folderMissing ? "Choose the folder the result should be saved in." : "Type a file name with its extension, such as result.mp4.";
+            }
+            settingId = folderMissing ? OutputPaths.FolderId : OutputPaths.NameId;
+        }
+        AddCore(s, code, message, hint, settingId, portId, docId);
+    }
+
+    private void AddCore(Severity s, string code, string message, string? hint, string? settingId, string? portId, string? docId) =>
         _report.Add(new Diagnostic(code, s, message, hint, Node.Id, null, portId, settingId,
             docId ?? (settingId is null ? Definition.DocId : Definition.FindSetting(settingId)?.ResolveDocId(Definition.TypeId))));
 

@@ -54,8 +54,16 @@ public static class NodeLayout
     /// <summary>How close to a node's left or right edge a press starts a resize (canvas units, before zoom).</summary>
     public const double EdgeGrab = 5;
 
+    /// <summary>How wide a collapsed node is at most (it keeps a narrower width of its own if it has one).</summary>
+    public const double CollapsedWidth = 190;
+    /// <summary>The width of the collapse arrow at the left end of a node's title bar.</summary>
+    public const double ArrowWidth = 20;
+
     public static double HeightFor(int rows, double bodyHeight = 0) =>
         HeaderHeight + Math.Max(rows, 1) * RowHeight + (bodyHeight > 0 ? BodyGap + bodyHeight : 0) + BottomPadding;
+
+    /// <summary>A collapsed node: the title bar plus one row for each connected socket, nothing when none is connected.</summary>
+    public static double CollapsedHeightFor(int rows) => HeaderHeight + rows * RowHeight + (rows > 0 ? BottomPadding : 6);
 
     /// <summary>The top of the settings area of a node whose ports use <paramref name="rows"/> rows.</summary>
     public static double BodyTop(double nodeY, int rows) => nodeY + HeaderHeight + Math.Max(rows, 1) * RowHeight + BodyGap;

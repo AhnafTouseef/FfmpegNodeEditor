@@ -56,6 +56,9 @@ public sealed class MainViewModel : ObservableObject
     public PaletteViewModel Palette { get; }
     public TemplateLibrary Templates { get; }
     public PromptViewModel Prompt { get; }
+    private AddMenuViewModel _addMenu = null!;
+    /// <summary>The cascading Add menu (Shift+A) for the current document.</summary>
+    public AddMenuViewModel AddMenu { get => _addMenu; private set => Set(ref _addMenu, value); }
     private NodeSearchViewModel _search = null!;
     /// <summary>The quick "add a node" popup for the current document.</summary>
     public NodeSearchViewModel Search { get => _search; private set => Set(ref _search, value); }
@@ -81,6 +84,49 @@ public sealed class MainViewModel : ObservableObject
     private string _message = "";
     /// <summary>A line for the status bar from the shell (file errors and the like).</summary>
     public string Message { get => _message; set => Set(ref _message, value); }
+
+    // ------------------------------------------------------------------ editor mode and side panel
+
+    public const string StudioMode = "Studio mode", DeveloperMode = "Developer mode";
+    public IReadOnlyList<string> ModeNames { get; } = new[] { StudioMode, DeveloperMode };
+
+    /// <summary>
+    /// Studio mode works with files on this computer: they are inspected, previews play and Run is available. Developer mode
+    /// writes commands for another machine and checks nothing locally (what used to be the Export mode checkbox).
+    /// </summary>
+    public string ModeName
+    {
+        get => Canvas.Mode == WorkflowMode.Export ? DeveloperMode : StudioMode;
+        set { if (value is StudioMode or DeveloperMode) Canvas.Mode = value == DeveloperMode ? WorkflowMode.Export : WorkflowMode.Local; Raise(); Raise(nameof(IsDeveloperMode)); }
+    }
+    public bool IsDeveloperMode => Canvas.Mode == WorkflowMode.Export;
+    public string StudioHelp => "Studio mode: works with the files on this computer. They are inspected, previews play, and Run renders here.";
+    public string DeveloperHelp => "Developer mode: write the FFmpeg command for another machine. Nothing is checked against this computer, and Run is off.";
+
+    /// <summary>The properties panel on the right (like Blender's N panel). Remembered between sessions.</summary>
+    public bool IsSidebarOpen
+    {
+        get => Settings.ShowSidebar;
+        set { if (Settings.ShowSidebar != value) { Settings.ShowSidebar = value; Settings.Save(); Raise(); Raise(nameof(SidebarGlyph)); } }
+    }
+
+    /// <summary>The arrow on the panel's edge tab: points where the panel will go.</summary>
+    public string SidebarGlyph => IsSidebarOpen ? "▸" : "◂";
+
+    public void ToggleSidebar() => IsSidebarOpen = !IsSidebarOpen;
+
+    /// <summary>
+    /// Closes whatever menu or popup is open (the Add menu, the quick-add search, a rename prompt). Returns true if something was open,
+    /// so Escape and clicks on empty space can tell whether they have done their job.
+    /// </summary>
+    public bool CloseMenus()
+    {
+        var any = AddMenu.IsOpen || Search.IsOpen || Prompt.IsOpen;
+        AddMenu.Close();
+        if (Search.IsOpen) Search.Close();
+        if (Prompt.IsOpen) Prompt.Cancel();
+        return any;
+    }
 
     public string ModeHelp => Help.Quick("concept/workflow-modes", "Local or Export mode");
 
@@ -108,6 +154,7 @@ public sealed class MainViewModel : ObservableObject
     public void Open(string path)
     {
         var wf = WorkflowSerializer.FromJson(File.ReadAllText(path));
+        OutputPaths.MigrateLegacy(wf, _catalog);          // old projects: one file path becomes folder + name
         Attach(wf);
         FilePath = path;
     }
@@ -131,6 +178,8 @@ public sealed class MainViewModel : ObservableObject
         var canvas = new CanvasViewModel(editor, _catalog, Help, _media) { Capabilities = _capabilities, Templates = Templates };
         if (_canvas is not null) canvas.UiInvoke = _canvas.UiInvoke;
         Canvas = canvas;
+        Raise(nameof(ModeName)); Raise(nameof(IsDeveloperMode));
+        canvas.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(CanvasViewModel.Mode) or nameof(CanvasViewModel.IsExportMode)) { Raise(nameof(ModeName)); Raise(nameof(IsDeveloperMode)); } };
         Inspector = new InspectorViewModel(canvas);
         var oldPreview = _preview;
         Execution = new ExecutionViewModel(canvas, _media) { FfmpegPath = _execution?.FfmpegPath, Scheduler = Settings.ToSchedulerOptions() };
@@ -150,6 +199,7 @@ public sealed class MainViewModel : ObservableObject
         Preview.TrimCache(TimeSpan.FromDays(7));
         oldPreview?.Dispose();
         Search = new NodeSearchViewModel(canvas, Help, Templates);
+        AddMenu = new AddMenuViewModel(canvas, Palette);
         Ask = new AskViewModel(canvas, () => Execution.FfmpegPath);
         canvas.PreviewRequested += id => { _ = Preview.PreviewAsync(id); };
         canvas.RenameNodeRequested += n => RenameNodeRequested?.Invoke(n);

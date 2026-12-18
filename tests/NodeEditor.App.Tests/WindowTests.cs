@@ -31,17 +31,17 @@ internal static class WindowTests
         Shot(window, Path.Combine(shots, "01-empty.png"));
         Check(canvas.Bounds.Width > 400 && canvas.Bounds.Height > 300, $"canvas gets real size ({canvas.Bounds.Width:0}x{canvas.Bounds.Height:0})");
 
-        // --- Build a graph through the palette, like a user.
-        var paletteButtons = window.GetVisualDescendants().OfType<Button>().Where(b => b.DataContext is PaletteItem).ToList();
-        Check(paletteButtons.Count == vm.Palette.Groups.Sum(g => g.Items.Count) && paletteButtons.Count > 60, $"palette shows every node type ({paletteButtons.Count})");
+        // --- Build a graph through the Add menu, like a user (the left-hand palette no longer exists).
+        Check(window.FindControl<Border>("PalettePanel") is null, "the left palette panel is gone");
         foreach (var typeId in new[] { "media.input", "clip.trim", "clip.export" })
         {
             Render();
-            var button = window.GetVisualDescendants().OfType<Button>().First(b => b.DataContext is PaletteItem p && p.TypeId == typeId);
-            button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            var item = vm.Palette.Groups.SelectMany(g => g.Items).First(p => p.TypeId == typeId);
+            vm.AddMenu.Open(200, 200, 100, 100);
+            vm.AddMenu.Choose(item);
         }
         Render();
-        Check(vm.Canvas.Nodes.Count == 3, "clicking palette entries adds nodes");
+        Check(vm.Canvas.Nodes.Count == 3, "choosing entries from the Add menu adds nodes");
 
         // Spread them out so the wiring is easy to see.
         PlaceNode(vm, "media.input", 0, 40); PlaceNode(vm, "clip.trim", 330, 40); PlaceNode(vm, "clip.export", 660, 40);

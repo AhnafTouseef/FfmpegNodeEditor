@@ -42,7 +42,11 @@ public static class StandardNodes
     private static SettingDefinition ExtraArgs() =>
         SettingDefinition.Text("extraArgs", "Extra FFmpeg arguments", "") with { DocId = "setting/shared/extra-args", Advanced = true };
 
-    private static SettingDefinition OutputPath() => SettingDefinition.Path("path", "Output file") with { DocId = "setting/shared/output-path" };
+    /// <summary>Where an output goes: the folder to save in and the file name. They are joined into the path the compiler uses.</summary>
+    internal static SettingDefinition OutFolder() =>
+        SettingDefinition.Folder("folder", "Folder") with { Help = "The folder the result is saved in. It is created when the job runs if it does not exist." };
+    internal static SettingDefinition OutName(string help = "The file name including its extension, such as result.mp4. The extension picks the format.") =>
+        SettingDefinition.Text("name", "File name", "") with { Help = help };
     private static SettingDefinition Overwrite() => SettingDefinition.Bool("overwrite", "Overwrite existing file", true) with { DocId = "setting/shared/overwrite" };
     private static SettingDefinition FastStart() => SettingDefinition.Bool("faststart", "Fast start (MP4/MOV)", true) with { DocId = "setting/shared/faststart", Advanced = true };
 
@@ -190,7 +194,7 @@ public static class StandardNodes
             InputPorts = new[] { new PortDefinition("clip", "Clip", SocketType.Clip) },
             SettingList = new[]
             {
-                OutputPath(), Overwrite(),
+                OutFolder(), OutName(), Overwrite(),
                 VideoCodec("videoCodec"), Quality(), Preset(), PixelFormat(),
                 AudioCodec("audioCodec"), AudioBitrate("audioBitrate"),
                 FastStart(), ExtraArgs(),
@@ -207,7 +211,7 @@ public static class StandardNodes
                 new PortDefinition("chapters", "Chapters", SocketType.Chapters, Optional: true),
                 new PortDefinition("metadata", "Metadata", SocketType.Metadata, Optional: true),
             },
-            SettingList = new[] { OutputPath(), Overwrite(), FastStart(), ExtraArgs() },
+            SettingList = new[] { OutFolder(), OutName(), Overwrite(), FastStart(), ExtraArgs() },
             Validator = ValidateMux,
         });
 

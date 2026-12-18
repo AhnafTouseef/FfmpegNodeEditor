@@ -19,11 +19,11 @@ namespace NodeEditor.App;
 /// </summary>
 public sealed class NodeCanvas : Control
 {
-    private enum Gesture { None, Pan, Move, Connect, Band, Frame, FrameResize, Waypoint, Minimap, ResizeNode }
+    private enum Gesture { None, Pan, Move, Connect, Band, Frame, FrameResize, Waypoint, Minimap, ResizeNode, Cut }
 
     private CanvasViewModel? _vm;
     private double _scaleValue = 1;
-    private Vector _offsetValue = new(40, 40);
+    private Vector _offsetValue = new(40, 110);   // room under the header strip at the top left
     private double _scale { get => _scaleValue; set { _scaleValue = value; ViewChanged?.Invoke(); } }
     private Vector _offset { get => _offsetValue; set { _offsetValue = value; ViewChanged?.Invoke(); } }
     private NodeViewModel? _resizeNode;
@@ -31,7 +31,7 @@ public sealed class NodeCanvas : Control
     private PortViewModel? _hoverPort;
     private (NodeViewModel Node, CanvasViewModel.EdgeSide Side)? _hoverEdge;
     private Gesture _gesture;
-    private Point _lastCanvas, _lastScreen, _bandStart, _bandEnd, _moveStart, _pointerCanvas;
+    private Point _lastCanvas, _lastScreen, _bandStart, _bandEnd, _moveStart, _pointerCanvas, _pointerScreen, _cutStart, _cutEnd;
     private bool _moved;
 
     private static readonly Typeface Face = new("Segoe UI, Inter, Helvetica, Arial, sans-serif");
@@ -48,6 +48,12 @@ public sealed class NodeCanvas : Control
 
     /// <summary>The data format the palette puts on a drag: the node type id (or "template:name").</summary>
     public const string DragFormat = "ffmpeg-node-editor/node-type";
+
+    /// <summary>Shift+A: the window shows its Add menu here (the pointer's place in this control, and the same place on the canvas).</summary>
+    public event Action<Point, Point>? AddMenuRequested;
+
+    /// <summary>The pointer's last place in this control, for opening menus where the person is looking.</summary>
+    public Point PointerScreen => _pointerScreen;
 
     /// <summary>Raised whenever zoom or pan changes, so controls drawn on top of the canvas can follow at once.</summary>
     public event Action? ViewChanged;
@@ -114,8 +120,10 @@ public sealed class NodeCanvas : Control
         var box = ContentBounds(selectionOnly) ?? (selectionOnly ? ContentBounds(false) : null);
         if (box is not { } b || Bounds.Width < 10 || Bounds.Height < 10) return;
         const double margin = 70;
-        _scale = Math.Clamp(Math.Min((Bounds.Width - margin) / Math.Max(b.Width, 1), (Bounds.Height - margin) / Math.Max(b.Height, 1)), 0.25, 1.5);
-        CenterOn(b.Center);
+        const double topInset = 56;      // the mode/Add header lies over the top left of the canvas
+        _scale = Math.Clamp(Math.Min((Bounds.Width - margin) / Math.Max(b.Width, 1), (Bounds.Height - margin - topInset) / Math.Max(b.Height, 1)), 0.25, 1.5);
+        _offset = new Vector(Math.Round(Bounds.Width / 2 - b.Center.X * _scale), Math.Round(topInset + (Bounds.Height - topInset) / 2 - b.Center.Y * _scale));   // whole pixels keep lines and sockets crisp
+        Redraw();
     }
 
     // ------------------------------------------------------------------ view model wiring
@@ -180,6 +188,8 @@ public sealed class NodeCanvas : Control
         {
             DrawGuides(context);
             DrawDraft(context);
+            if (_gesture == Gesture.Cut)
+                context.DrawLine(new Pen(new SolidColorBrush(Color.Parse("#FF6B6B")), 2 / _scale, DashStyle.Dash, PenLineCap.Round), _cutStart, _cutEnd);
             if (_gesture == Gesture.Band)
                 context.DrawRectangle(new SolidColorBrush(Color.FromArgb(30, 90, 169, 255)), new Pen(new SolidColorBrush(Color.Parse("#5AA9FF")), 1 / _scale),
                     new Rect(_bandStart, _bandEnd));
@@ -329,9 +339,21 @@ public sealed class NodeCanvas : Control
             new Pen(new SolidColorBrush(border), thickness, n.IsUnknown ? DashStyle.Dash : null), body, 7, 7);
         context.DrawRectangle(new SolidColorBrush(Color.Parse("#383A44")), null, new Rect(n.X + 1, n.Y + 1, n.Width - 2, NodeLayout.HeaderHeight - 2), 6, 6);
 
+        // The collapse arrow: points down when the node is open, right when it is collapsed.
+        {
+            var cx = n.X + 12; var cy = n.Y + NodeLayout.HeaderHeight / 2;
+            var tri = new StreamGeometry();
+            using (var g = tri.Open())
+            {
+                if (n.Collapsed) { g.BeginFigure(new Point(cx - 2.5, cy - 4.5), true); g.LineTo(new Point(cx + 3.5, cy)); g.LineTo(new Point(cx - 2.5, cy + 4.5)); }
+                else { g.BeginFigure(new Point(cx - 4.5, cy - 2.5), true); g.LineTo(new Point(cx + 4.5, cy - 2.5)); g.LineTo(new Point(cx, cy + 3.5)); }
+                g.EndFigure(true);
+            }
+            context.DrawGeometry(new SolidColorBrush(Color.Parse("#B8BAC4")), null, tri);
+        }
         var title = Text(n.Title, 13, Brushes.White, bold: true);
-        title.MaxTextWidth = Math.Max(20, n.Width - 44); title.MaxLineCount = 1; title.Trimming = TextTrimming.CharacterEllipsis;
-        context.DrawText(title, new Point(n.X + 10, n.Y + 6));
+        title.MaxTextWidth = Math.Max(20, n.Width - 64); title.MaxLineCount = 1; title.Trimming = TextTrimming.CharacterEllipsis;
+        context.DrawText(title, new Point(n.X + 24, n.Y + 6));
 
         if (n.Severity is Severity.Error or Severity.Warning)
         {
@@ -347,14 +369,14 @@ public sealed class NodeCanvas : Control
             context.DrawLine(new Pen(new SolidColorBrush(Color.Parse("#3A3B45")), 1), new Point(n.X + 8, top - 2), new Point(n.Right - 8, top - 2));
         }
 
-        foreach (var p in n.Inputs) DrawPort(context, p, n);
-        foreach (var p in n.Outputs) DrawPort(context, p, n);
+        foreach (var p in n.Inputs) if (p.IsShown) DrawPort(context, p, n);
+        foreach (var p in n.Outputs) if (p.IsShown) DrawPort(context, p, n);
 
         // Resize grips: shown on the selected node and on the edge being hovered.
         foreach (var side in new[] { CanvasViewModel.EdgeSide.Left, CanvasViewModel.EdgeSide.Right })
         {
             var hot = _hoverEdge is { } h && ReferenceEquals(h.Node, n) && h.Side == side || _resizeNode == n && _resizeSide == side;
-            if (!hot && !n.IsSelected) continue;
+            if (n.Collapsed || (!hot && !n.IsSelected)) continue;
             var x = side == CanvasViewModel.EdgeSide.Left ? n.X : n.Right;
             var brush = new SolidColorBrush(hot ? Color.Parse("#8CC4FF") : Color.Parse("#5AA9FF"));
             context.DrawRectangle(brush, null, new Rect(x - 2, n.Bottom - 22, 4, 14), 2, 2);
@@ -400,7 +422,8 @@ public sealed class NodeCanvas : Control
                                     : (light ? Color.Parse("#6F727E") : Color.Parse("#0F1013"));
         DrawSocketShape(context, centre, radius, a.Shape, new SolidColorBrush(colour), new Pen(new SolidColorBrush(outline), p.IsConnected ? 2 : 1.25));
 
-        var both = owner.Inputs.Count > p.Index && owner.Outputs.Count > p.Index;
+        var both = owner.Collapsed ? owner.Inputs.Any(q => q.IsShown && q.DisplayIndex == p.DisplayIndex) && owner.Outputs.Any(q => q.IsShown && q.DisplayIndex == p.DisplayIndex)
+                                   : owner.Inputs.Count > p.Index && owner.Outputs.Count > p.Index;
         var label = Text(p.Name + (p.IsOptional ? " (optional)" : ""), 11.5,
             new SolidColorBrush(dim ? Color.Parse("#6A6B73") : Color.Parse("#D5D6DC")));
         label.MaxTextWidth = Math.Max(24, both ? (owner.Width - 40) / 2 : owner.Width - 32);
@@ -467,9 +490,15 @@ public sealed class NodeCanvas : Control
                 e.Handled = true;
                 return;
             }
-            else if (_vm.PortAt(p.X, p.Y) is { } port)
+            else if (_vm.CollapseArrowAt(p.X, p.Y) is { } arrowNode)
             {
-                _vm.BeginConnection(port, p.X, p.Y);
+                _vm.ToggleCollapse(arrowNode);
+                e.Handled = true;
+                return;
+            }
+            else if (_vm.PortAt(p.X, p.Y) is { } port && _vm.BeginConnection(port, p.X, p.Y))
+            {
+                // Only an output starts a line; a connected input lifts its line off (Blender behaviour).
                 _gesture = Gesture.Connect;
             }
             else if (_vm.WaypointAt(p.X, p.Y) is { } wp)
@@ -500,6 +529,11 @@ public sealed class NodeCanvas : Control
                 if (!extend) _vm.ClearSelection();
                 _gesture = Gesture.Band; _bandStart = _bandEnd = p;
             }
+        }
+        else if (kind == PointerUpdateKind.RightButtonPressed && e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        {
+            // Ctrl + right-drag cuts every line the stroke crosses.
+            _gesture = Gesture.Cut; _cutStart = _cutEnd = p;
         }
         else if (kind == PointerUpdateKind.RightButtonPressed)
         {
@@ -560,7 +594,7 @@ public sealed class NodeCanvas : Control
         if (_vm is null) return;
         var screen = e.GetPosition(this);
         var p = ToCanvas(screen);
-        _pointerCanvas = p;
+        _pointerCanvas = p; _pointerScreen = screen;
 
         switch (_gesture)
         {
@@ -594,6 +628,10 @@ public sealed class NodeCanvas : Control
                 _bandEnd = p;
                 Redraw();
                 break;
+            case Gesture.Cut:
+                _cutEnd = p;
+                Redraw();
+                break;
             default:
                 UpdateHoverHelp(p);
                 break;
@@ -616,6 +654,7 @@ public sealed class NodeCanvas : Control
             case Gesture.ResizeNode: _vm.EndResize(); _resizeNode = null; break;
             case Gesture.Connect: _vm.CompleteConnection(_vm.PortAt(p.X, p.Y)); break;
             case Gesture.Band: _vm.SelectInRect(_bandStart.X, _bandStart.Y, _bandEnd.X, _bandEnd.Y, extend); break;
+            case Gesture.Cut: _cutEnd = p; _vm.CutConnections(_cutStart.X, _cutStart.Y, _cutEnd.X, _cutEnd.Y); break;
         }
         _gesture = Gesture.None;
         e.Pointer.Capture(null);
@@ -629,6 +668,15 @@ public sealed class NodeCanvas : Control
         var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
         switch (e.Key)
         {
+            case Key.Escape when _gesture == Gesture.Connect:
+                _vm.AbortConnection(); _gesture = Gesture.None; Redraw(); e.Handled = true; break;
+            case Key.A when e.KeyModifiers == KeyModifiers.Shift:
+                AddMenuRequested?.Invoke(_pointerScreen, _pointerCanvas); e.Handled = true; break;
+            case Key.A when e.KeyModifiers == KeyModifiers.None: _vm.SelectAll(); e.Handled = true; break;
+            case Key.A when e.KeyModifiers == KeyModifiers.Alt: _vm.ClearSelection(); e.Handled = true; break;
+            case Key.H when e.KeyModifiers == KeyModifiers.None: _vm.ToggleCollapseSelection(); e.Handled = true; break;
+            case Key.D when e.KeyModifiers == KeyModifiers.Shift: _vm.DuplicateSelection(); e.Handled = true; break;
+            case Key.X when e.KeyModifiers == KeyModifiers.None: _vm.DeleteSelection(); e.Handled = true; break;
             case Key.Space when e.KeyModifiers == KeyModifiers.None:
                 _vm.RequestSearch(_pointerCanvas.X, _pointerCanvas.Y); e.Handled = true; break;
             case Key.F when !ctrl: ZoomToFit(_vm.SelectedNodes.Count > 0); e.Handled = true; break;

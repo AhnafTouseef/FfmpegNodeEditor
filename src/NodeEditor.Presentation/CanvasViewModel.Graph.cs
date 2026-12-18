@@ -97,20 +97,27 @@ public sealed partial class CanvasViewModel
         return null;
     }
 
+    /// <summary>The nodes a frame wraps: its members, or for an empty frame the nodes lying inside it.</summary>
     public IReadOnlyList<NodeViewModel> NodesInside(FrameViewModel frame) =>
-        Nodes.Where(n => frame.Contains(n.X + n.Width / 2, n.Y + n.Height / 2)).ToList();
+        frame.HasMembers
+            ? Nodes.Where(n => frame.Frame.Members.Contains(n.Id)).ToList()
+            : Nodes.Where(n => frame.Contains(n.X + n.Width / 2, n.Y + n.Height / 2)).ToList();
 
     public FrameViewModel? GroupSelection(string title = "Group")
     {
         var sel = SelectedNodes;
         if (sel.Count == 0) return null;
-        const double side = 30;
-        var frame = Editor.AddFrame(title,
-            sel.Min(n => n.X) - side, sel.Min(n => n.Y) - FrameViewModel.TitleHeight - 24,
-            sel.Max(n => n.Right) - sel.Min(n => n.X) + side * 2,
-            sel.Max(n => n.Bottom) - sel.Min(n => n.Y) + FrameViewModel.TitleHeight + 24 + side);
-        var vm = Frames.FirstOrDefault(f => f.Id == frame.Id);
-        return vm;
+        const double side = FrameViewModel.Padding;
+        FrameBox frame;
+        using (Editor.BeginGroup("Group nodes"))
+        {
+            frame = Editor.AddFrame(title,
+                sel.Min(n => n.X) - side, sel.Min(n => n.Y) - FrameViewModel.TitleHeight - side,
+                sel.Max(n => n.Right) - sel.Min(n => n.X) + side * 2,
+                sel.Max(n => n.Bottom) - sel.Min(n => n.Y) + FrameViewModel.TitleHeight + side * 2);
+            Editor.SetFrameMembership(sel.Select(n => n.Id), frame.Id);
+        }
+        return Frames.FirstOrDefault(f => f.Id == frame.Id);
     }
 
     public void DeleteFrame(FrameViewModel frame) => Editor.RemoveFrame(frame.Id);
@@ -351,6 +358,7 @@ public sealed partial class CanvasViewModel
         var many = _selected.Count > 1;
         var items = new List<MenuEntry>
         {
+            new(node.Collapsed && !many ? "Expand  (H)" : many && SelectedNodes.All(n => n.Collapsed) ? "Expand  (H)" : "Collapse  (H)", ToggleCollapseSelection),
             new("Preview this node", () => PreviewRequested?.Invoke(node.Id), !node.IsUnknown && !many),
             new("Rename…", () => RenameNodeRequested?.Invoke(node), !many),
             MenuEntry.Separator,
@@ -372,6 +380,7 @@ public sealed partial class CanvasViewModel
             }),
             MenuEntry.Separator,
             new("Group these nodes in a frame", () => { var f = GroupSelection(); if (f is not null) RenameFrameRequested?.Invoke(f); }),
+            new("Take out of its frame", RemoveSelectionFromFrames, Workflow.Frames.Any(f => f.Members.Any(_selected.Contains))),
             new("Save as reusable group…", () => SaveTemplateRequested?.Invoke(_selected.ToList()), Templates is not null),
         };
         return items;
@@ -389,6 +398,7 @@ public sealed partial class CanvasViewModel
     {
         new("Rename group…", () => RenameFrameRequested?.Invoke(frame)),
         new("Colour", null, true, FrameColors.Names.Select(c => new MenuEntry(char.ToUpper(c[0]) + c[1..], () => SetFrameColor(frame, c))).ToList()),
+        new("Release the nodes (make it a plain rectangle)", () => ReleaseFrame(frame), frame.HasMembers),
         new("Select the nodes inside", () => SelectNodes(NodesInside(frame).Select(n => n.Id))),
         new("Save as reusable group…", () => { SelectNodes(NodesInside(frame).Select(n => n.Id)); SaveTemplateRequested?.Invoke(_selected.ToList()); }, Templates is not null && NodesInside(frame).Count > 0),
         MenuEntry.Separator,

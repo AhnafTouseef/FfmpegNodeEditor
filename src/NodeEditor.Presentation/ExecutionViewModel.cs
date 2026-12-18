@@ -24,7 +24,22 @@ public sealed class ExecutionViewModel : ObservableObject
         RunCommand = new RelayCommand(() => _ = RunAsync(), () => !IsRunning);
         CancelCommand = new RelayCommand(Cancel, () => IsRunning);
         CompileCommand = new RelayCommand(() => Compile());
+        // The command text follows the graph: every edit (and every finished file probe) refreshes it a moment later.
+        canvas.Editor.Changed += ScheduleLiveCompile;
+        media.Updated += ScheduleLiveCompile;
+        Compile(live: true);
     }
+
+    private bool _livePending;
+    private void ScheduleLiveCompile()
+    {
+        if (_livePending || IsRunning) return;
+        _livePending = true;
+        Task.Delay(LiveDelayMs).ContinueWith(_ => _canvas.UiInvoke(() => { _livePending = false; if (!IsRunning) Compile(live: true); }));
+    }
+
+    /// <summary>How long after an edit the command text refreshes. Edits that come faster than this are folded into one refresh.</summary>
+    public int LiveDelayMs { get; set; } = 120;
 
     public RelayCommand RunCommand { get; }
     public RelayCommand CancelCommand { get; }
@@ -65,14 +80,25 @@ public sealed class ExecutionViewModel : ObservableObject
     };
 
     /// <summary>Compile and show the command line(s). Works in both modes and never needs FFmpeg installed.</summary>
-    public CompileResult Compile()
+    public CompileResult Compile(bool live = false)
     {
         var result = new FfmpegCompiler(_canvas.Catalog).Compile(_canvas.Workflow, Options());
         LastCompile = result;
         var sb = new StringBuilder();
         foreach (var job in result.Jobs)
             sb.AppendLine($"# {job.Name}").AppendLine(job.ToCommandLine("ffmpeg", _shell)).AppendLine();
+        if (result.Jobs.Count == 0 || !result.Success)
+        {
+            // Say why there is nothing (or not everything) to copy, right where the command would be.
+            if (result.SinkCount == 0) sb.AppendLine("# Add an output node (Export Clip, Mux Streams...) and the command appears here.");
+            else
+            {
+                sb.AppendLine($"# {result.Report.Errors.Count()} problem(s) to fix before this command is complete:");
+                foreach (var d in result.Report.Errors.Take(6)) sb.AppendLine("#  - " + d.Message);
+            }
+        }
         CommandText = sb.ToString().TrimEnd();
+        if (live) return result;
 
         var errors = result.Report.Errors.Count();
         Status = result.Success ? $"{result.Jobs.Count} command(s) ready."
@@ -108,6 +134,13 @@ public sealed class ExecutionViewModel : ObservableObject
             if (!result.Success) return false;
 
             var jobs = result.Jobs;
+            foreach (var job in jobs.Where(j => j.Kind == JobKind.Render && j.OutputPath is not null))
+            {
+                // FFmpeg does not make folders; a destination that does not exist yet is created here.
+                // If it cannot be made, that job fails with FFmpeg's own message and the other jobs carry on.
+                try { if (Path.GetDirectoryName(Path.GetFullPath(job.OutputPath!)) is { Length: > 0 } dir) Directory.CreateDirectory(dir); }
+                catch { /* reported by the job that needed it */ }
+            }
             var latest = new System.Collections.Concurrent.ConcurrentDictionary<string, string>();
             var context = SynchronizationContext.Current;
             void ShowProgress()

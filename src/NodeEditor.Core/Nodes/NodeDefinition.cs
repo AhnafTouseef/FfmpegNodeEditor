@@ -61,7 +61,7 @@ public sealed record PortDefinition(
         DocId ?? $"port/{nodeTypeId}/{(isInput ? "in" : "out")}/{Id}";
 }
 
-public enum SettingKind { Text, Path, Integer, Number, Boolean, Choice, Time }
+public enum SettingKind { Text, Path, Integer, Number, Boolean, Choice, Time, Folder }
 
 public sealed record ChoiceOption(string Value, string Label, string? Help = null);
 
@@ -89,6 +89,7 @@ public sealed record SettingDefinition(string Id, string DisplayName, SettingKin
 
     public static SettingDefinition Text(string id, string name, string? dflt = "") => new(id, name, SettingKind.Text, dflt);
     public static SettingDefinition Path(string id, string name) => new(id, name, SettingKind.Path, "");
+    public static SettingDefinition Folder(string id, string name) => new(id, name, SettingKind.Folder, "");
     public static SettingDefinition Time(string id, string name, string? dflt = null) => new(id, name, SettingKind.Time, dflt);
     public static SettingDefinition Bool(string id, string name, bool dflt) => new(id, name, SettingKind.Boolean, dflt);
     public static SettingDefinition Int(string id, string name, long? dflt, double? min = null, double? max = null) =>
@@ -119,6 +120,58 @@ public sealed record NodeHelp(string Quick, string What, string Why, string When
     public string? Notes { get; init; }
 }
 
+/// <summary>An output file is a destination folder plus a file name, joined here. Nodes and the compiler only ever see the joined path.</summary>
+public static class OutputPaths
+{
+    public const string PathId = "path", FolderId = "folder", NameId = "name";
+
+    public static string Combine(string? folder, string? name)
+    {
+        folder = (folder ?? "").Trim(); name = (name ?? "").Trim();
+        if (name.Length == 0) return "";
+        if (IsRooted(name)) return name;                         // a full path typed into the name wins; nothing is doubled up
+        if (folder.Length == 0) return "";
+        var sep = folder.Contains('\\') && !folder.Contains('/') ? '\\' : '/';
+        return folder.TrimEnd('/', '\\') + sep + name.TrimStart('/', '\\');
+    }
+
+    /// <summary>Splits a full path at its last separator (either kind), for projects saved with a single path.</summary>
+    public static (string Folder, string Name) Split(string path)
+    {
+        var i = path.LastIndexOfAny(new[] { '/', '\\' });
+        if (i < 0) return ("", path);
+        var folder = path[..i];
+        if (folder.Length == 0 || (folder.Length == 2 && folder[1] == ':')) folder = path[..(i + 1)];     // "/" and "C:\"
+        return (folder, path[(i + 1)..]);
+    }
+
+    /// <summary>
+    /// Projects saved before outputs had a folder and a name keep one "path" setting. This writes it as folder + name once, when the
+    /// project is opened, so editing either part afterwards behaves normally. Returns how many nodes were converted.
+    /// </summary>
+    public static int MigrateLegacy(NodeEditor.Core.Graph.Workflow workflow, NodeCatalog catalog)
+    {
+        var converted = 0;
+        foreach (var node in workflow.Nodes)
+        {
+            var def = catalog.Find(node.TypeId);
+            if (def is null || def.FindSetting(FolderId) is null || def.FindSetting(NameId) is null) continue;
+            if (!node.Settings.TryGetValue(PathId, out var raw) || raw is not string { Length: > 0 } path) continue;
+            var hasNew = (node.Settings.TryGetValue(FolderId, out var f) && f is string { Length: > 0 }) || (node.Settings.TryGetValue(NameId, out var n) && n is string { Length: > 0 });
+            if (!hasNew)
+            {
+                var (folder, name) = Split(path);
+                node.Settings[FolderId] = folder; node.Settings[NameId] = name;
+                converted++;
+            }
+            node.Settings.Remove(PathId);
+        }
+        return converted;
+    }
+
+    private static bool IsRooted(string p) => p.StartsWith('/') || p.StartsWith('\\') || (p.Length >= 3 && char.IsLetter(p[0]) && p[1] == ':' && (p[2] == '\\' || p[2] == '/'));
+}
+
 /// <summary>
 /// Reads a node's settings with the definition's defaults as fallback, so graphs saved by an older
 /// version (missing newer settings) keep working.
@@ -140,9 +193,26 @@ public sealed class SettingsReader
 
     public object? Raw(string id)
     {
+        // Output nodes keep a destination folder and a file name; the full file path other code asks for ("path") is made from them.
+        if (id == OutputPaths.PathId && _defs.ContainsKey(OutputPaths.FolderId) && _defs.ContainsKey(OutputPaths.NameId))
+        {
+            if (!IsSetRaw(OutputPaths.FolderId) && !IsSetRaw(OutputPaths.NameId) && _values.TryGetValue(OutputPaths.PathId, out var legacy) && legacy is string { Length: > 0 })
+                return legacy;                                   // a project saved before the split: still means the same file
+            var combined = OutputPaths.Combine(String(OutputPaths.FolderId), String(OutputPaths.NameId));
+            return combined.Length == 0 ? null : combined;
+        }
+        if ((id == OutputPaths.FolderId || id == OutputPaths.NameId) && !IsSetRaw(id)
+            && _defs.ContainsKey(OutputPaths.FolderId) && _defs.ContainsKey(OutputPaths.NameId)
+            && _values.TryGetValue(OutputPaths.PathId, out var old) && old is string { Length: > 0 } oldPath)
+        {
+            var (folder, name) = OutputPaths.Split(oldPath);
+            return id == OutputPaths.FolderId ? folder : name;
+        }
         if (_values.TryGetValue(id, out var v)) return v;
         return _defs.TryGetValue(id, out var d) ? d.Default : null;
     }
+
+    private bool IsSetRaw(string id) => _values.TryGetValue(id, out var v) && v is not null && v is not "";
 
     public string String(string id) => Raw(id) switch
     {

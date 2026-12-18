@@ -222,17 +222,20 @@ public class CanvasTests
     }
 
     [Fact]
-    public void Dropping_on_a_compatible_socket_connects_and_dragging_from_an_input_works_too()
+    public void Only_output_sockets_start_a_connection_and_an_unconnected_input_does_nothing()
     {
         var c = Ui.NewCanvas();
         var input = c.Add("media.input", 0, 0);
         var selectAudio = c.Add("stream.select_audio", 300, 0);
 
-        // Start at the input, end at the output.
-        c.BeginConnection(selectAudio.In("collection"), 0, 0);
-        Assert.Equal(PortDragState.Compatible, input.Out("audio").DragState);
-        Assert.Equal(PortDragState.Incompatible, input.Out("video").DragState);
-        var result = c.CompleteConnection(input.Out("audio"));
+        // An input with nothing on it starts nothing.
+        Assert.False(c.BeginConnection(selectAudio.In("collection"), 0, 0));
+        Assert.Null(c.Draft);
+
+        // Start at the output, end at the input.
+        Assert.True(c.BeginConnection(input.Out("audio"), 0, 0));
+        Assert.Equal(PortDragState.Compatible, selectAudio.In("collection").DragState);
+        var result = c.CompleteConnection(selectAudio.In("collection"));
         Assert.True(result!.Success);
         Assert.Equal(1, c.Connections.Count);
         Assert.True(c.Connections[0].From == input.Out("audio"));
@@ -653,7 +656,9 @@ public class RunPanelBatchTests
         TestMedia.RequireFfmpeg();
         var input = TestMedia.A();
         var good = Path.Combine(TestMedia.WorkDir, "good-" + Guid.NewGuid().ToString("N") + ".mp4");
-        var bad = Path.Combine(TestMedia.WorkDir, "no-such-folder-" + Guid.NewGuid().ToString("N"), "bad.mp4");
+        var blocker = Path.Combine(TestMedia.WorkDir, "not-a-folder-" + Guid.NewGuid().ToString("N"));
+        File.WriteAllText(blocker, "a file where a folder would have to be");
+        var bad = Path.Combine(blocker, "inside", "bad.mp4");      // a folder cannot be made under a file
         var media = new BackgroundMediaInfo(new NodeEditor.Media.Probing.FfprobeRunner(TestMedia.Ffprobe));
         var main = new MainViewModel(Fx.Catalog, Ui.Docs, media);
         main.Canvas.Mode = WorkflowMode.Local;

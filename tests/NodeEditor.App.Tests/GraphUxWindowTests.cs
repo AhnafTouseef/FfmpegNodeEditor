@@ -119,14 +119,17 @@ internal static class GraphUxWindowTests
         c.Undo(); Render();
         Check(Math.Abs(input.X - ix) < 0.5, "moving a group undoes in one step");
 
+        // A frame around nodes fits them by itself: no grip, and it follows a member that moves.
         var w0 = frame.Width;
-        var grip = Screen(frame.Right - 6, frame.Bottom - 6);
-        window.MouseDown(grip, MouseButton.Left);
-        window.MouseMove(new Point(grip.X + 40, grip.Y + 20));
-        window.MouseMove(new Point(grip.X + 80, grip.Y + 40));
-        window.MouseUp(new Point(grip.X + 80, grip.Y + 40), MouseButton.Left);
+        Check(c.FrameHit(frame.Right - 6, frame.Bottom - 6) is not { Part: NodeEditor.Presentation.CanvasViewModel.FramePart.Grip }, "a frame with nodes in it has no resize grip");
+        var tx = trim.X;
+        window.MouseDown(Screen(trim.X + 60, trim.Y + 10), MouseButton.Left);
+        window.MouseMove(Screen(trim.X + 90, trim.Y + 10));
+        window.MouseMove(Screen(trim.X + 150, trim.Y + 10));
+        window.MouseUp(Screen(trim.X + 150, trim.Y + 10), MouseButton.Left);
         Render();
-        Check(frame.Width > w0 + 50 / canvas.Scale - 2, $"dragging the corner grip resizes the frame ({w0:0} → {frame.Width:0})");
+        Check(frame.Right >= trim.Right && frame.Width > w0 && trim.X > tx, $"the frame stretches to keep a moved node inside ({w0:0} → {frame.Width:0})");
+        c.Undo(); Render();
 
         // Right-click on the frame title offers its menu.
         window.MouseDown(Screen(frame.X + 150, frame.Y + 10), MouseButton.Right); window.MouseUp(Screen(frame.X + 150, frame.Y + 10), MouseButton.Right);
@@ -138,12 +141,12 @@ internal static class GraphUxWindowTests
         // ---- snapping guides while dragging a node near another
         c.ClearSelection(); Render();
         canvas.Focus();
-        var other = Place(vm, "video.blur", 420, 420); Render();
+        var other = Place(vm, "video.blur", 420, 420); Render(); canvas.ZoomToFit(); Render();
         var press = Screen(other.X + 60, other.Y + 10);
         window.MouseDown(press, MouseButton.Left);
         window.MouseMove(new Point(press.X - 5, press.Y - 100));
         window.MouseMove(new Point(press.X - 2 * canvas.Scale, press.Y - (other.Y - trim.Y - 3) * canvas.Scale));
-        Check(c.Guides.Count > 0, "dragging near another node shows alignment guides");
+        Check(c.Guides.Count > 0, $"dragging near another node shows alignment guides (other at {other.X:0},{other.Y:0}, canvas {canvas.Bounds.Width:0}x{canvas.Bounds.Height:0}, scale {canvas.Scale:0.00}, off {canvas.Offset})");
         Shot(window, Path.Combine(shots, "22-guides.png"));
         window.MouseUp(new Point(press.X - 2 * canvas.Scale, press.Y - (other.Y - trim.Y - 3) * canvas.Scale), MouseButton.Left);
         Render();
@@ -168,7 +171,7 @@ internal static class GraphUxWindowTests
         window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
         Render();
         Check(c.Nodes.Count == nodesBefore + 1 && !vm.Search.IsOpen, "Enter adds the highlighted node and closes the popup");
-        Check(Math.Abs(c.Nodes[^1].X - wx) < 1 && Math.Abs(c.Nodes[^1].Y - wy) < 1, "the node appears where the popup was opened");
+        Check(Math.Abs(c.Nodes[^1].X - wx) < 1 && Math.Abs(c.Nodes[^1].Y - wy) < 1, $"the node appears where the popup was opened ({c.Nodes[^1].X:0.#},{c.Nodes[^1].Y:0.#} vs {wx:0.#},{wy:0.#})");
 
         window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
         vm.Search.Close(); Render();
@@ -240,12 +243,13 @@ internal static class GraphUxWindowTests
         canvas.DropNode("video.grayscale", new Point(500, 300));
         Check(c.Nodes.Count == dropCount + 1, "dropping a palette entry on the canvas adds that node");
         Render();
-        var groupButtons = window.GetVisualDescendants().OfType<Button>().Where(b => b.DataContext is PaletteItem p && p.TypeId.StartsWith("template:")).ToList();
-        Check(groupButtons.Count >= 3, $"the palette lists the ready-made groups ({groupButtons.Count})");
+        var groupItems = vm.Palette.Groups.SelectMany(g => g.Items).Where(i => i.TypeId.StartsWith("template:")).ToList();
+        Check(groupItems.Count >= 3, $"the Add menu lists the ready-made groups ({groupItems.Count})");
         var before = c.Nodes.Count;
-        groupButtons.First(b => ((PaletteItem)b.DataContext!).TypeId == "template:Fade in and out").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        vm.AddMenu.Open(300, 300, 300, 300);
+        vm.AddMenu.Choose(groupItems.First(i => i.TypeId == "template:Fade in and out"));
         Render();
-        Check(c.Nodes.Count == before + 7 && c.Frames.Count >= 2, "clicking a group inserts its nodes, wiring and frame");
+        Check(c.Nodes.Count == before + 7 && c.Frames.Count >= 2, "choosing a group inserts its nodes, wiring and frame");
         canvas.ZoomToFit(); Render();
         Shot(window, Path.Combine(shots, "26-template.png"));
 
@@ -255,7 +259,7 @@ internal static class GraphUxWindowTests
         Check(vm.Prompt.IsOpen, "Save as reusable group asks for a name");
         vm.Prompt.Text = "Test group"; vm.Prompt.Accept(); Render();
         Check(vm.Templates.Find("Test group") is not null, "the group is saved");
-        Check(window.GetVisualDescendants().OfType<Button>().Any(b => b.DataContext is PaletteItem p && p.TypeId == "template:Test group"), "and appears in the palette");
+        Check(vm.Palette.Groups.SelectMany(g => g.Items).Any(p => p.TypeId == "template:Test group"), "and appears in the Add menu");
 
         // ---- toolbar: align, snap toggle, minimap toggle exist
         var texts = window.GetVisualDescendants().OfType<Control>().Select(x => (x as ContentControl)?.Content as string).Where(t => t is not null).ToList();

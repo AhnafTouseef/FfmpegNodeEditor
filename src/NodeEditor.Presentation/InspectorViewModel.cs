@@ -52,7 +52,9 @@ public sealed class SettingViewModel : ObservableObject
     // Which editor control a view should use. Kept here (not in XAML logic) so every front end agrees.
     public bool IsBool => Kind == SettingKind.Boolean;
     public bool IsChoice => Kind == SettingKind.Choice;
-    public bool IsPath => Kind == SettingKind.Path;
+    /// <summary>Gets a Browse button: a file to read, or a folder to save in.</summary>
+    public bool IsPath => Kind is SettingKind.Path or SettingKind.Folder;
+    public bool IsFolder => Kind == SettingKind.Folder;
     public bool IsText => !IsBool && !IsChoice;
     public string Quick { get; }
     public string DocId { get; }

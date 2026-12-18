@@ -76,7 +76,7 @@ public class FramePresentationTests
 
         var hit = c.FrameHit(frame.X + 40, frame.Y + 10)!.Value;
         Assert.Equal(CanvasViewModel.FramePart.Title, hit.Part);
-        Assert.Equal(CanvasViewModel.FramePart.Grip, c.FrameHit(frame.Right - 4, frame.Bottom - 4)!.Value.Part);
+        Assert.Null(c.FrameHit(frame.Right - 4, frame.Bottom - 4));    // a frame that wraps nodes fits them by itself: no resize grip
         Assert.Null(c.FrameHit(frame.X + 40, frame.Y + 100));    // the body is not grabbable: it must stay free for box selection
 
         c.BeginFrameDrag(frame, resize: false);
@@ -93,8 +93,8 @@ public class FramePresentationTests
     {
         var c = Ui.NewCanvas();
         var a = c.Add(MediaInput, 0, 0);
-        c.SelectNodes(new[] { a.Id });
-        var frame = c.GroupSelection()!;
+        c.Editor.AddFrame("Manual", -20, -60, 300, 200);        // an empty frame is a plain rectangle: it can be resized by hand
+        var frame = c.Frames.Single();
         var w = frame.Width;
         c.BeginFrameDrag(frame, resize: true); c.DragFrameBy(100, 50); c.EndFrameDrag();
         Assert.Equal(w + 100, frame.Width);
