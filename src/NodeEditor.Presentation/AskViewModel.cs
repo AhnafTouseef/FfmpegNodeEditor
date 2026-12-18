@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using NodeEditor.Core.Nodes;
+using NodeEditor.Core.Graph;
 
 namespace NodeEditor.Presentation;
 
@@ -94,6 +95,7 @@ public sealed class AskViewModel : ObservableObject
         Raise(nameof(TargetTitle));
 
         var settings = (node?.Definition?.Settings ?? Array.Empty<SettingDefinition>())
+            .Where(s => !(s.ExportOnly && _canvas.Mode == WorkflowMode.Local))
             .Where(s => Kind switch
             {
                 AskKind.WhyCodec => s.ChoiceGroup is { } g && g.EndsWith("codec"),

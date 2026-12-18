@@ -610,3 +610,51 @@ public class LiveCommandTests
         Assert.True(done());
     }
 }
+
+/// <summary>Settings that only make sense in Developer (Export) mode must not appear in Studio mode.</summary>
+public class ExportOnlySettingTests
+{
+    private static readonly string[] Assumed = { "assumeVideo", "assumeAudio", "assumeWidth", "assumeHeight", "assumeFps", "assumeSampleRate" };
+
+    [Fact]
+    public void Media_input_hides_its_assumed_values_in_studio_mode_and_shows_them_in_developer_mode()
+    {
+        var c = Ui.NewCanvas();
+        c.Mode = WorkflowMode.Local;
+        var input = c.Add(MediaInput, 0, 0, ("path", "in.mp4"));
+        Assert.Equal(new[] { "path" }, input.Settings.Select(s => s.Id).ToArray());
+        Assert.Empty(input.AdvancedSettings);                        // so no empty "Advanced" section either
+
+        c.Mode = WorkflowMode.Export;
+        Assert.Equal(6, input.AdvancedSettings.Count);
+        foreach (var id in Assumed) Assert.True(input.Settings.Any(s => s.Id == id), id);
+
+        c.Mode = WorkflowMode.Local;
+        Assert.Empty(input.AdvancedSettings);
+    }
+
+    [Fact]
+    public void Values_typed_in_developer_mode_survive_a_trip_through_studio_mode()
+    {
+        var c = Ui.NewCanvas();
+        c.Mode = WorkflowMode.Export;
+        var input = c.Add(MediaInput, 0, 0, ("path", "in.mp4"), ("assumeWidth", 1280), ("assumeHeight", 720));
+        c.Mode = WorkflowMode.Local;
+        c.Mode = WorkflowMode.Export;
+        var w = input.Settings.First(s => s.Id == "assumeWidth");
+        Assert.Equal("1280", Convert.ToString(c.Workflow.Nodes.First(n => n.Id == input.Id).Settings["assumeWidth"], System.Globalization.CultureInfo.InvariantCulture));
+        Assert.NotNull(w);
+    }
+
+    [Fact]
+    public void Image_input_hides_its_assumed_size_in_studio_mode()
+    {
+        var c = Ui.NewCanvas();
+        c.Mode = WorkflowMode.Local;
+        var image = c.Add(ExtendedNodeIds.ImageInput, 0, 0, ("path", "logo.png"));
+        Assert.DoesNotContain(image.Settings, s => s.Id is "assumeWidth" or "assumeHeight");
+        c.Mode = WorkflowMode.Export;
+        Assert.Contains(image.Settings, s => s.Id == "assumeWidth");
+        Assert.Contains(image.Settings, s => s.Id == "assumeHeight");
+    }
+}

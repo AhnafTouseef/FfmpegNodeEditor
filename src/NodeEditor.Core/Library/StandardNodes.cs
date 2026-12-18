@@ -72,12 +72,12 @@ public static class StandardNodes
             SettingList = new[]
             {
                 SettingDefinition.Path("path", "File"),
-                SettingDefinition.Bool("assumeVideo", "Assume it has video", true) with { Advanced = true },
-                SettingDefinition.Bool("assumeAudio", "Assume it has audio", true) with { Advanced = true },
-                SettingDefinition.Int("assumeWidth", "Assumed width", 1920, 1, 16384) with { Advanced = true, Unit = "px" },
-                SettingDefinition.Int("assumeHeight", "Assumed height", 1080, 1, 16384) with { Advanced = true, Unit = "px" },
-                SettingDefinition.Number("assumeFps", "Assumed frame rate", 30, 1, 1000) with { Advanced = true, Unit = "fps" },
-                SettingDefinition.Int("assumeSampleRate", "Assumed audio sample rate", 48000, 8000, 384000) with { Advanced = true, Unit = "Hz" },
+                SettingDefinition.Bool("assumeVideo", "Assume it has video", true) with { Advanced = true, ExportOnly = true },
+                SettingDefinition.Bool("assumeAudio", "Assume it has audio", true) with { Advanced = true, ExportOnly = true },
+                SettingDefinition.Int("assumeWidth", "Assumed width", 1920, 1, 16384) with { Advanced = true, ExportOnly = true, Unit = "px" },
+                SettingDefinition.Int("assumeHeight", "Assumed height", 1080, 1, 16384) with { Advanced = true, ExportOnly = true, Unit = "px" },
+                SettingDefinition.Number("assumeFps", "Assumed frame rate", 30, 1, 1000) with { Advanced = true, ExportOnly = true, Unit = "fps" },
+                SettingDefinition.Int("assumeSampleRate", "Assumed audio sample rate", 48000, 8000, 384000) with { Advanced = true, ExportOnly = true, Unit = "Hz" },
             },
             Validator = ValidateMediaInput,
         });
@@ -263,7 +263,7 @@ public static class StandardNodes
             if (!File.Exists(path))
             {
                 ctx.Error("INPUT_FILE_MISSING", $"The file '{path}' does not exist on this machine.",
-                    "Choose an existing file, or switch the workflow to Export mode if it will run on another machine.", "path");
+                    "Choose an existing file, or switch to Developer mode if it will run on another machine.", "path");
                 return;
             }
             if (ctx.Environment.Media is not null && info is null)
@@ -277,8 +277,8 @@ public static class StandardNodes
 
         if (info is null)
             ctx.Info("STREAMS_ASSUMED",
-                $"Export mode: '{path}' was not inspected. The streams are taken from this node's export assumptions.",
-                "Open the node's advanced settings to say whether it has video and audio, and its size, frame rate and sample rate.", "path");
+                $"Developer mode: '{path}' was not inspected. The streams are taken from this node's assumed values.",
+                "In Developer mode, open the node's advanced settings to say whether it has video and audio, and its size, frame rate and sample rate.", "path");
     }
 
     private static void ValidateSelector(NodeValidationContext ctx, MediaKind kind)

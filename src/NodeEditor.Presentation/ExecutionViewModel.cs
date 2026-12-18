@@ -113,7 +113,7 @@ public sealed class ExecutionViewModel : ObservableObject
         if (_canvas.Workflow.Target.Mode != WorkflowMode.Local)
         {
             Compile();   // still show the command, then say why nothing ran (Compile sets its own status first)
-            Status = "Export mode only produces commands for another machine. Switch to Local mode to run here.";
+            Status = "Developer mode only produces commands for another machine. Switch to Studio mode to run here.";
             return false;
         }
 

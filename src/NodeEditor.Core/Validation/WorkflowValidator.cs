@@ -23,7 +23,7 @@ public static class WorkflowValidator
 
         if (wf.Target.Mode == WorkflowMode.Local && env.Capabilities is null)
             report.Add(new Diagnostic("CAPABILITIES_UNKNOWN", Severity.Info,
-                "Local mode, but the installed FFmpeg has not been inspected, so codecs, filters and containers are not checked against it.",
+                "Studio mode, but the installed FFmpeg has not been inspected, so codecs, filters and containers are not checked against it.",
                 "Detect FFmpeg's capabilities to enable those checks."));
 
         var defs = new Dictionary<Guid, NodeDefinition>();

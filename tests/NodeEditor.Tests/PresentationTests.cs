@@ -577,7 +577,7 @@ public class PaletteAndDocumentTests
 
         var ran = main.Execution.RunAsync().GetAwaiter().GetResult();
         Assert.False(ran);
-        Assert.Contains("Export mode", main.Execution.Status);
+        Assert.Contains("Developer mode", main.Execution.Status);
     }
 
     [Fact]

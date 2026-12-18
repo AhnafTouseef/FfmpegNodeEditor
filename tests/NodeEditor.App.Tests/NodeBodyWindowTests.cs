@@ -106,7 +106,8 @@ internal static class NodeBodyWindowTests
         Check(body.Editors.ContainsKey("startFrame") && !body.Editors.ContainsKey("start"), "choosing 'Frame numbers' swaps the node's controls");
         combo.SelectedIndex = 0; Render();
 
-        // ---- Advanced section
+        // ---- Advanced section (Media Input's assumed values exist in Developer mode only)
+        c.Mode = WorkflowMode.Export; Render();
         var mediaBody = layer.BodyOf(input)!;
         var h0 = input.Height;
         var toggle = mediaBody.GetVisualDescendants().OfType<Button>().First(b => b.Name == "AdvancedToggle");
@@ -116,6 +117,7 @@ internal static class NodeBodyWindowTests
         toggle = mediaBody.GetVisualDescendants().OfType<Button>().First(b => b.Name == "AdvancedToggle");
         Click(CentreOf(toggle));
         Check(!input.AdvancedOpen && Math.Abs(input.Height - h0) < 0.5, "and closes again");
+        c.Mode = WorkflowMode.Local; Render();
 
         // ---- resizing with the mouse, at the current zoom and at another one
         foreach (var zoom in new[] { 1.0, 2.0 })

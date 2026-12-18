@@ -128,7 +128,7 @@ public sealed class MainViewModel : ObservableObject
         return any;
     }
 
-    public string ModeHelp => Help.Quick("concept/workflow-modes", "Local or Export mode");
+    public string ModeHelp => Help.Quick("concept/workflow-modes", "Studio or Developer mode");
 
     public string? FilePath { get => _filePath; private set { if (Set(ref _filePath, value)) Raise(nameof(WindowTitle)); } }
     public bool IsDirty => Canvas.Workflow.Revision != _savedRevision;

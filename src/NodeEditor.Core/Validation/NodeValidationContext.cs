@@ -105,7 +105,7 @@ public sealed class NodeValidationContext
             if (caps is null || caps.HasEncoder(encoder)) return;
             Error("ENCODER_UNAVAILABLE",
                 $"The FFmpeg installed on this machine{(caps.Version is null ? "" : $" (version {caps.Version})")} does not include the '{encoder}' encoder.",
-                "Choose another codec, install an FFmpeg build that includes it, or switch the workflow to Export mode if it will run somewhere else.",
+                "Choose another codec, install an FFmpeg build that includes it, or switch to Developer mode if it will run somewhere else.",
                 settingId, docId: $"choice/{Definition.FindSetting(settingId)?.ChoiceGroup}/{encoder}");
             return;
         }
@@ -119,7 +119,7 @@ public sealed class NodeValidationContext
             return;
         }
         Info("ENCODER_UNVERIFIED",
-            $"Export mode: '{encoder}' cannot be checked against the machine that will run this." +
+            $"Developer mode: '{encoder}' cannot be checked against the machine that will run this." +
             (isHardware ? " Hardware encoders also need a matching GPU and driver there." : ""),
             null, settingId);
     }
@@ -132,6 +132,6 @@ public sealed class NodeValidationContext
         if (caps is null || caps.HasMuxer(muxer)) return;
         Error("MUXER_UNAVAILABLE",
             $"The FFmpeg installed on this machine cannot write the '{muxer}' container format.",
-            "Choose a different output extension, or switch to Export mode if the command will run elsewhere.", settingId);
+            "Choose a different output extension, or switch to Developer mode if the command will run elsewhere.", settingId);
     }
 }

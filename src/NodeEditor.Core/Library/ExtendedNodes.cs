@@ -167,8 +167,8 @@ public static class ExtendedNodes
                 SettingDefinition.Path("path", "Image file") with { Help = "A PNG, JPG, WebP, BMP or other still image." },
                 Duration("duration", "Duration", 5) with { Help = "How long the image should last as a clip. For a logo overlay, make it at least as long as the video it sits on." },
                 Fps(30) with { Help = "Frame rate of the clip made from the image." },
-                SettingDefinition.Int("assumeWidth", "Assumed width", 1920, 1, 16384) with { Advanced = true, DocId = "setting/shared/assumed-width", Help = "Export mode only: the image's width, because the file is not inspected.", Unit = "px" },
-                SettingDefinition.Int("assumeHeight", "Assumed height", 1080, 1, 16384) with { Advanced = true, DocId = "setting/shared/assumed-height", Help = "Export mode only: the image's height, because the file is not inspected.", Unit = "px" },
+                SettingDefinition.Int("assumeWidth", "Assumed width", 1920, 1, 16384) with { Advanced = true, ExportOnly = true, DocId = "setting/shared/assumed-width", Help = "Developer mode only: the image's width, because the file is not inspected.", Unit = "px" },
+                SettingDefinition.Int("assumeHeight", "Assumed height", 1080, 1, 16384) with { Advanced = true, ExportOnly = true, DocId = "setting/shared/assumed-height", Help = "Developer mode only: the image's height, because the file is not inspected.", Unit = "px" },
             },
             HelpText = new NodeHelp(
                 "Turns a still image into a clip so it can be overlaid, used as a title card or joined into a slideshow.",

@@ -126,7 +126,7 @@ public sealed class DocumentationCatalog : IDocumentationProvider
                 return assumed.Contains(name, StringComparer.Ordinal)
                     ? $"Your target assumptions say the '{name}' encoder is available there."
                     : $"Your target assumptions do not list the '{name}' encoder; it may be missing on the machine that runs the command.";
-            return $"Export mode: whether the '{name}' {label} exists on the machine that will run this cannot be checked from here.";
+            return $"Developer mode: whether the '{name}' {label} exists on the machine that will run this cannot be checked from here.";
         }
         return null;
     }

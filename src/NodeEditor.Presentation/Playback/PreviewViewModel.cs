@@ -179,7 +179,7 @@ public sealed class PreviewViewModel : ObservableObject, IDisposable
     {
         if (_canvas.Workflow.Target.Mode != NodeEditor.Core.Graph.WorkflowMode.Local)
         {
-            Status = "Previews need the real files, so they only work in Local mode. Switch off Export mode to preview.";
+            Status = "Previews need the real files, so they only work in Studio mode. Switch from Developer mode to Studio mode to preview.";
             return null;
         }
         var ffmpeg = _ffmpegPath() ?? FfmpegTools.FindFfmpeg();

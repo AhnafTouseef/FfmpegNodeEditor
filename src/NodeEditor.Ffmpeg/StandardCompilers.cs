@@ -191,7 +191,7 @@ public static class StandardCompilers
                 // Audio has no frames; convert frame numbers to seconds with the clip's frame rate.
                 var fps = clip.Format.Fps ?? throw c.Fail(
                     "Trimming by frame number needs the clip's frame rate, which is not known.",
-                    "Trim by time instead, or (in Export mode) set the assumed frame rate on the Media Input.");
+                    "Trim by time instead, or (in Developer mode) set the assumed frame rate on the Media Input.");
                 var aParts = new List<string>();
                 if (start > 0) aParts.Add($"start={Num(start / fps)}");
                 if (end is { } e2) aParts.Add($"end={Num(e2 / fps)}");

@@ -397,6 +397,18 @@ internal static class Phase3WindowTests
         var buttons = window.GetVisualDescendants().OfType<Button>().Where(b => b.GetType() == typeof(Button) && b.IsVisible && b.Name is not ("AdvancedToggle") && b.Parent is not null && b.GetVisualAncestors().OfType<NodeControlsLayer>().Count() == 0).ToList();
         var odd = string.Join(", ", buttons.Where(b => b.CornerRadius.TopLeft < 5 && b.Name != "SideTab").Select(b => (b.Name ?? b.Content?.ToString()) + ":" + b.CornerRadius.TopLeft));
         Check(buttons.All(b => b.CornerRadius.TopLeft >= 5 || b.Name == "SideTab"), $"every button shares the same corner radius ({buttons.Count} checked; odd: {odd})");
+        // ---- Media Input: no assumed values in Studio mode, they appear in Developer mode
+        vm.ModeName = MainViewModel.StudioMode;
+        vm.Canvas.Editor.AddNode(NodeEditor.Core.Library.StandardNodeIds.MediaInput, 200, 200);
+        Render();
+        var media = vm.Canvas.Nodes.Last();
+        Render();
+        bool HasAdvanced() => window.GetVisualDescendants().OfType<Button>().Any(b => b.Name == "AdvancedToggle");
+        Check(media.AdvancedSettings.Count == 0 && !HasAdvanced(), "Studio mode: Media Input shows no assumed values and no Advanced section");
+        vm.ModeName = MainViewModel.DeveloperMode; Render();
+        Check(media.AdvancedSettings.Count == 6 && HasAdvanced(), "Developer mode: the assumed values are there (inside Advanced)");
+        vm.ModeName = MainViewModel.StudioMode; Render();
+        Check(!HasAdvanced(), "back in Studio mode the Advanced section disappears again");
         window.CloseWithoutAsking();
     }
 

@@ -117,7 +117,9 @@ until you press Cancel. Progress is shown per job.
 
 **Two modes, one graph** — the dropdown at the top left of the editor: **Studio mode** inspects real files and your FFmpeg;
 **Developer mode** produces commands for another machine and checks nothing locally (and shows the command tab). Switching
-never changes the graph.
+never changes the graph. Settings that only make sense when files cannot be inspected (a Media Input's assumed
+video/audio, size, frame rate and sample rate; an image's assumed size) appear in Developer mode only; Studio mode reads
+those facts from the file itself. Values you typed in Developer mode are kept when you switch back and forth.
 
 **Properties panel** — the panel on the right works like Blender's N panel: **N** (or the small tab on its edge) hides and
 shows it, and the choice is remembered.

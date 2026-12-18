@@ -75,6 +75,8 @@ public sealed record SettingDefinition(string Id, string DisplayName, SettingKin
     public double? Max { get; init; }
     public string? Unit { get; init; }
     public bool Advanced { get; init; }
+    /// <summary>Only meaningful in Developer (Export) mode, where files are not inspected; hidden in Studio mode. Saved values are kept.</summary>
+    public bool ExportOnly { get; init; }
     /// <summary>Groups related choices (e.g. "video-codec") so their explanations are written once and shared.</summary>
     public string? ChoiceGroup { get; init; }
     public string? DocId { get; init; }

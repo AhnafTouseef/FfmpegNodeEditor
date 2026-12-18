@@ -22,7 +22,7 @@ public sealed partial class CanvasViewModel
         if (vm.Definition is null) { if (vm.Settings.Count > 0) vm.SetSettings(Array.Empty<SettingViewModel>()); return; }
 
         var reader = _catalog.Settings(vm.Node);
-        var visible = vm.Definition.Settings.Where(s => SettingApplies(s, reader)).ToList();
+        var visible = vm.Definition.Settings.Where(s => SettingApplies(s, reader, Mode)).ToList();
         var signature = string.Join(",", visible.Select(s => s.Id));
         if (signature != vm.SettingsSignature)
         {
@@ -41,8 +41,9 @@ public sealed partial class CanvasViewModel
         }
     }
 
-    private static bool SettingApplies(SettingDefinition setting, SettingsReader reader)
+    private static bool SettingApplies(SettingDefinition setting, SettingsReader reader, WorkflowMode mode)
     {
+        if (setting.ExportOnly && mode == WorkflowMode.Local) return false;
         if (setting.VisibleWhen is not { } when) return true;
         var expected = when.Value switch { bool b => b ? "true" : "false", var o => Convert.ToString(o, CultureInfo.InvariantCulture) ?? "" };
         return string.Equals(reader.String(when.SettingId), expected, StringComparison.Ordinal);
