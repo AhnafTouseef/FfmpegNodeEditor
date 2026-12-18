@@ -2,7 +2,147 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="NodeEditor.App.App"
              RequestedThemeVariant="Dark">
+
+  <!-- One small design system: surfaces, a single accent, and four button looks (standard, primary, flat, danger) that every window shares. -->
+  <Application.Resources>
+    <SolidColorBrush x:Key="Surface0">#1E1F23</SolidColorBrush>
+    <SolidColorBrush x:Key="Surface1">#26272C</SolidColorBrush>
+    <SolidColorBrush x:Key="Surface2">#2E2F36</SolidColorBrush>
+    <SolidColorBrush x:Key="Stroke">#3B3D46</SolidColorBrush>
+    <SolidColorBrush x:Key="TextPrimary">#E8E9EE</SolidColorBrush>
+    <SolidColorBrush x:Key="TextMuted">#9A9DAA</SolidColorBrush>
+
+    <SolidColorBrush x:Key="ButtonFace">#3A3C45</SolidColorBrush>
+    <SolidColorBrush x:Key="ButtonFaceHover">#464853</SolidColorBrush>
+    <SolidColorBrush x:Key="ButtonFacePressed">#30323A</SolidColorBrush>
+    <SolidColorBrush x:Key="ButtonStroke">#50525E</SolidColorBrush>
+    <SolidColorBrush x:Key="ButtonStrokeHover">#6A6D7C</SolidColorBrush>
+
+    <SolidColorBrush x:Key="Accent">#3D7BFF</SolidColorBrush>
+    <SolidColorBrush x:Key="AccentHover">#5A90FF</SolidColorBrush>
+    <SolidColorBrush x:Key="AccentPressed">#2F63D4</SolidColorBrush>
+
+    <SolidColorBrush x:Key="DangerText">#FF7A80</SolidColorBrush>
+    <SolidColorBrush x:Key="DangerFaceHover">#40D6454B</SolidColorBrush>
+    <SolidColorBrush x:Key="DangerStroke">#B8484D</SolidColorBrush>
+  </Application.Resources>
+
   <Application.Styles>
     <FluentTheme />
+
+    <Style Selector="Window">
+      <Setter Property="Background" Value="{StaticResource Surface0}" />
+    </Style>
+
+    <!-- ===== Standard button: the look of every plain Button ===== -->
+    <Style Selector="Button">
+      <Setter Property="Background" Value="{StaticResource ButtonFace}" />
+      <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+      <Setter Property="BorderBrush" Value="{StaticResource ButtonStroke}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="Padding" Value="12,0" />
+      <Setter Property="MinHeight" Value="30" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Background" Duration="0:0:0.08" />
+          <BrushTransition Property="BorderBrush" Duration="0:0:0.08" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource ButtonFaceHover}" />
+      <Setter Property="BorderBrush" Value="{StaticResource ButtonStrokeHover}" />
+      <Setter Property="TextElement.Foreground" Value="{StaticResource TextPrimary}" />
+    </Style>
+    <Style Selector="Button:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource ButtonFacePressed}" />
+      <Setter Property="BorderBrush" Value="{StaticResource ButtonStroke}" />
+      <Setter Property="TextElement.Foreground" Value="{StaticResource TextPrimary}" />
+    </Style>
+    <Style Selector="Button:disabled">
+      <Setter Property="Opacity" Value="0.42" />
+      <Setter Property="Cursor" Value="Arrow" />
+    </Style>
+    <Style Selector="Button:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
+    </Style>
+
+    <!-- ===== Primary: the one main action of a place (Run, OK, Apply) ===== -->
+    <Style Selector="Button.primary">
+      <Setter Property="Background" Value="{StaticResource Accent}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
+      <Setter Property="Foreground" Value="White" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource AccentHover}" />
+      <Setter Property="BorderBrush" Value="{StaticResource AccentHover}" />
+      <Setter Property="TextElement.Foreground" Value="White" />
+    </Style>
+    <Style Selector="Button.primary:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource AccentPressed}" />
+      <Setter Property="BorderBrush" Value="{StaticResource AccentPressed}" />
+      <Setter Property="TextElement.Foreground" Value="White" />
+    </Style>
+    <Style Selector="Button.primary:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BorderBrush" Value="White" />
+    </Style>
+
+    <!-- ===== Flat: toolbar buttons that only show a face when pointed at ===== -->
+    <Style Selector="Button.flat">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="FontWeight" Value="Normal" />
+    </Style>
+    <Style Selector="Button.flat:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource ButtonFace}" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.flat:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource ButtonFacePressed}" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+
+    <!-- ===== Danger: stops and cancels ===== -->
+    <Style Selector="Button.danger">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{StaticResource DangerStroke}" />
+      <Setter Property="Foreground" Value="{StaticResource DangerText}" />
+    </Style>
+    <Style Selector="Button.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource DangerFaceHover}" />
+      <Setter Property="BorderBrush" Value="{StaticResource DangerText}" />
+      <Setter Property="TextElement.Foreground" Value="{StaticResource DangerText}" />
+    </Style>
+    <Style Selector="Button.danger:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#66D6454B" />
+      <Setter Property="TextElement.Foreground" Value="{StaticResource DangerText}" />
+    </Style>
+
+    <!-- ===== Icon / compact: a square button for a glyph ===== -->
+    <Style Selector="Button.icon">
+      <Setter Property="MinWidth" Value="30" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+
+    <!-- Things that sit in panels -->
+    <Style Selector="ComboBox">
+      <Setter Property="CornerRadius" Value="5" />
+    </Style>
+    <Style Selector="TabItem">
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="Padding" Value="10,4" />
+    </Style>
+    <Style Selector="ToolTip">
+      <Setter Property="FontSize" Value="12" />
+    </Style>
   </Application.Styles>
 </Application>

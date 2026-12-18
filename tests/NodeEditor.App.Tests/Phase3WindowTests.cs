@@ -379,6 +379,24 @@ internal static class Phase3WindowTests
         box.IsChecked = false; Render();
         Check(!vm.Canvas.ShowGridLines, "unticking removes them again");
         dialog.Close();
+
+        // ---- one button language everywhere
+        var run = window.FindControl<Button>("RunButton")!;
+        var frame = window.CaptureRenderedFrame()!;
+        Point Edge(Control b) => b.TranslatePoint(new Point(6, b.Bounds.Height / 2), window)!.Value;
+        var runPixel = NodeBodyWindowTests.PixelColor(frame, window, Edge(run));
+        Check(runPixel.B > 0xE0 && runPixel.R < 0x70, $"Run is the primary (accent) button (#{runPixel.R:X2}{runPixel.G:X2}{runPixel.B:X2})");
+        var plain = window.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == "Add ▾");
+        var plainPixel = NodeBodyWindowTests.PixelColor(frame, window, Edge(plain));
+        Check(Math.Abs(plainPixel.R - 0x3A) < 12 && Math.Abs(plainPixel.B - 0x45) < 12, $"a standard button has the shared grey face (#{plainPixel.R:X2}{plainPixel.G:X2}{plainPixel.B:X2})");
+        var flat = window.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == "Save");
+        var flatPixel = NodeBodyWindowTests.PixelColor(frame, window, Edge(flat));
+        Check(flatPixel.R < 0x32, "a flat toolbar button has no face until it is pointed at");
+        var cancel = window.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == "Cancel" && b.Classes.Contains("danger"));
+        Check(!cancel.IsEffectivelyEnabled && cancel.Opacity < 0.5, $"a disabled button is visibly dimmed (enabled={cancel.IsEnabled}, opacity={cancel.Opacity})");
+        var buttons = window.GetVisualDescendants().OfType<Button>().Where(b => b.GetType() == typeof(Button) && b.IsVisible && b.Name is not ("AdvancedToggle") && b.Parent is not null && b.GetVisualAncestors().OfType<NodeControlsLayer>().Count() == 0).ToList();
+        var odd = string.Join(", ", buttons.Where(b => b.CornerRadius.TopLeft < 5 && b.Name != "SideTab").Select(b => (b.Name ?? b.Content?.ToString()) + ":" + b.CornerRadius.TopLeft));
+        Check(buttons.All(b => b.CornerRadius.TopLeft >= 5 || b.Name == "SideTab"), $"every button shares the same corner radius ({buttons.Count} checked; odd: {odd})");
         window.CloseWithoutAsking();
     }
 

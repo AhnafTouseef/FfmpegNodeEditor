@@ -70,7 +70,7 @@ public sealed class NodeBodyView : Border
                 Height = NodeLayout.SectionHeight, MinHeight = 0, Padding = new Thickness(8, 0), FontSize = 11.5,
                 HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left,
                 VerticalContentAlignment = VerticalAlignment.Center, Background = Brushes.Transparent, BorderThickness = new Thickness(0),
-                Foreground = LabelBrush, Name = "AdvancedToggle",
+                Foreground = LabelBrush, Name = "AdvancedToggle", FontWeight = FontWeight.Normal,
             };
             ToolTip.SetTip(toggle, "Settings most people never need to change.");
             toggle.Click += (_, _) => _vm.ToggleAdvanced(_node);

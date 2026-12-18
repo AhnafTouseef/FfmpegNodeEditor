@@ -18,6 +18,7 @@ public sealed class ChoiceDialog : Window
         {
             var index = i;
             var button = new Button { Content = buttons[i], MinWidth = 90, Name = "Choice" + i };
+            if (i == 0) button.Classes.Add("primary");      // the first choice is the suggested one
             button.Click += (_, _) => { _result = index; Close(); };
             row.Children.Add(button);
         }

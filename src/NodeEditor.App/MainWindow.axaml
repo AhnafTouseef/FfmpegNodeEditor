@@ -5,13 +5,6 @@
         Title="{Binding WindowTitle}"
         Width="1500" Height="900" MinWidth="900" MinHeight="600">
 
-  <Window.Styles>
-    <Style Selector="TabItem">
-      <Setter Property="FontSize" Value="13" />
-      <Setter Property="Padding" Value="10,4" />
-    </Style>
-  </Window.Styles>
-
   <Window.KeyBindings>
     <KeyBinding Gesture="Ctrl+Z" Command="{Binding UndoCommand}" />
     <KeyBinding Gesture="Ctrl+Y" Command="{Binding RedoCommand}" />
@@ -25,17 +18,17 @@
   <DockPanel>
 
     <!-- Toolbar -->
-    <Border DockPanel.Dock="Top" Padding="8,6" BorderThickness="0,0,0,1" BorderBrush="#33FFFFFF">
-      <StackPanel Orientation="Horizontal" Spacing="6">
-        <Button Content="New" Click="OnNew" />
-        <Button Content="Open…" Click="OnOpen" />
-        <Button Content="Save" Click="OnSave" />
-        <Button Content="Save as…" Click="OnSaveAs" />
-        <Border Width="1" Background="#44FFFFFF" Margin="6,2" />
-        <Button Content="Undo" Command="{Binding UndoCommand}" />
-        <Button Content="Redo" Command="{Binding RedoCommand}" />
-        <Border Width="1" Background="#44FFFFFF" Margin="6,2" />
-        <Button Name="ArrangeButton" Content="Arrange ▾" ToolTip.Tip="Align, distribute, group and save selected nodes">
+    <Border DockPanel.Dock="Top" Padding="8,6" BorderThickness="0,0,0,1" BorderBrush="{StaticResource Stroke}" Background="{StaticResource Surface1}">
+      <StackPanel Orientation="Horizontal" Spacing="4">
+        <Button Classes="flat" Content="New" Click="OnNew" />
+        <Button Classes="flat" Content="Open…" Click="OnOpen" />
+        <Button Classes="flat" Content="Save" Click="OnSave" />
+        <Button Classes="flat" Content="Save as…" Click="OnSaveAs" />
+        <Border Width="1" Background="{StaticResource Stroke}" Margin="6,3" />
+        <Button Classes="flat" Content="Undo" Command="{Binding UndoCommand}" />
+        <Button Classes="flat" Content="Redo" Command="{Binding RedoCommand}" />
+        <Border Width="1" Background="{StaticResource Stroke}" Margin="6,3" />
+        <Button Name="ArrangeButton" Classes="flat" Content="Arrange ▾" ToolTip.Tip="Align, distribute, group and save selected nodes">
           <Button.Flyout>
             <MenuFlyout>
               <MenuItem Header="Align left edges" Tag="Left" Click="OnAlign" />
@@ -55,18 +48,18 @@
         </Button>
         <CheckBox Content="Snap to grid" IsChecked="{Binding Canvas.SnapToGrid, Mode=TwoWay}" ToolTip.Tip="Moved nodes and reroute points land on the dot grid (every 20 units). Lining up with other nodes works either way." />
         <CheckBox Content="Minimap" IsChecked="{Binding Canvas.ShowMinimap, Mode=TwoWay}" />
-        <Button Content="Fit" Click="OnFit" ToolTip.Tip="Fit everything (or the selection) in the window (F or Home)" />
-        <Border Width="1" Background="#44FFFFFF" Margin="6,2" />
+        <Button Classes="flat" Content="Fit" Click="OnFit" ToolTip.Tip="Fit everything (or the selection) in the window (F or Home)" />
+        <Border Width="1" Background="{StaticResource Stroke}" Margin="6,3" />
         <Button Content="Preview" Click="OnPreviewClick" ToolTip.Tip="Show what the selected node produces (Ctrl+P)" />
-        <Button Content="Run" Command="{Binding Execution.RunCommand}" />
-        <Button Content="Cancel" Command="{Binding Execution.CancelCommand}" />
-        <Button Content="Settings" Click="OnSettings" ToolTip.Tip="Where FFmpeg is, and how many outputs may render at once" />
+        <Button Name="RunButton" Classes="primary" MinWidth="72" Content="▶  Run" Command="{Binding Execution.RunCommand}" />
+        <Button Classes="danger" Content="Cancel" Command="{Binding Execution.CancelCommand}" />
+        <Button Classes="flat" Content="Settings" Click="OnSettings" ToolTip.Tip="Where FFmpeg is, and how many outputs may render at once" />
         <TextBlock Text="{Binding Execution.Progress}" VerticalAlignment="Center" Margin="8,0" />
       </StackPanel>
     </Border>
 
     <!-- Status bar -->
-    <Border DockPanel.Dock="Bottom" Padding="10,4" BorderThickness="0,1,0,0" BorderBrush="#33FFFFFF">
+    <Border DockPanel.Dock="Bottom" Padding="10,4" BorderThickness="0,1,0,0" BorderBrush="{StaticResource Stroke}" Background="{StaticResource Surface1}">
       <Grid ColumnDefinitions="*,Auto">
         <TextBlock Grid.Column="0" Text="{Binding Canvas.Status}" TextTrimming="CharacterEllipsis" />
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="16">
@@ -79,7 +72,7 @@
     </Border>
 
     <!-- Inspector -->
-    <Border Name="SidePanel" DockPanel.Dock="Right" Width="330" Padding="10" BorderThickness="1,0,0,0" BorderBrush="#33FFFFFF" IsVisible="{Binding IsSidebarOpen}">
+    <Border Name="SidePanel" DockPanel.Dock="Right" Width="330" Padding="10" BorderThickness="1,0,0,0" BorderBrush="{StaticResource Stroke}" Background="{StaticResource Surface1}" IsVisible="{Binding IsSidebarOpen}">
       <ScrollViewer DataContext="{Binding Inspector}">
         <StackPanel Spacing="8" Margin="0,0,14,0">
           <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Opacity="0.7" IsVisible="{Binding !HasSubject}" />
@@ -160,7 +153,7 @@
         <app:AddMenuView Name="AddMenu" DataContext="{Binding AddMenu}" />
 
         <!-- Top-left of the editor area, like Blender's editor-type and mode headers -->
-        <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8" Padding="4" CornerRadius="6" Background="#E61E1F25" BorderBrush="#33FFFFFF" BorderThickness="1">
+        <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8" Padding="4" CornerRadius="6" Background="#EE26272C" BorderBrush="{StaticResource Stroke}" BorderThickness="1">
           <StackPanel Orientation="Horizontal" Spacing="6">
             <ComboBox Name="ModeBox" ItemsSource="{Binding ModeNames}" SelectedItem="{Binding ModeName, Mode=TwoWay}" MinWidth="150"
                       ToolTip.Tip="Studio mode works with the files on this computer. Developer mode writes the FFmpeg command for another machine." />
@@ -169,7 +162,7 @@
         </Border>
 
         <!-- Edge tab that shows or hides the properties panel (N) -->
-        <Button Name="SideTab" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,0,0" Padding="3,10" MinWidth="0" CornerRadius="6,0,0,6"
+        <Button Name="SideTab" Classes="icon" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,0,0" Padding="0,10" MinWidth="18" MinHeight="0" CornerRadius="6,0,0,6" FontSize="11"
                 Content="{Binding SidebarGlyph}" Click="OnSideTab" ToolTip.Tip="Show or hide the properties panel (N)" />
 
         <!-- Quick add: Space or double-click on empty canvas -->
@@ -201,8 +194,8 @@
             <TextBlock Text="{Binding Caption}" FontWeight="SemiBold" />
             <TextBox Name="PromptBox" Text="{Binding Text, Mode=TwoWay}" />
             <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-              <Button Content="Cancel" Click="OnPromptCancel" />
-              <Button Content="OK" Click="OnPromptOk" />
+              <Button MinWidth="72" Content="Cancel" Click="OnPromptCancel" />
+              <Button Classes="primary" MinWidth="72" Content="OK" Click="OnPromptOk" />
             </StackPanel>
           </StackPanel>
         </Border>
@@ -227,9 +220,9 @@
           </DockPanel>
           <ScrollViewer Grid.Column="1">
             <StackPanel Margin="10,4,4,4" Spacing="6">
-              <Button Content="Preview selected node" Command="{Binding PreviewSelectedCommand}" HorizontalAlignment="Stretch"
+              <Button Classes="primary" Content="Preview selected node" Command="{Binding PreviewSelectedCommand}" HorizontalAlignment="Stretch"
                       ToolTip.Tip="Renders what the selected node produces (or what flows into an output node) and plays it. Uses the same steps as the final export." />
-              <Button Content="Stop rendering" Command="{Binding CancelRenderCommand}" IsVisible="{Binding IsRendering}" HorizontalAlignment="Stretch" />
+              <Button Classes="danger" Content="Stop rendering" Command="{Binding CancelRenderCommand}" IsVisible="{Binding IsRendering}" HorizontalAlignment="Stretch" />
               <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Opacity="0.8" />
               <TextBlock Text="Quality" FontWeight="SemiBold" />
               <ComboBox ItemsSource="{Binding Qualities}" SelectedItem="{Binding Quality, Mode=TwoWay}" HorizontalAlignment="Stretch"
@@ -288,7 +281,7 @@
                   <ComboBox.ItemTemplate><DataTemplate><TextBlock><Run Text="{Binding Owner.Title}" /><Run Text="  ·  " /><Run Text="{Binding Name}" /></TextBlock></DataTemplate></ComboBox.ItemTemplate>
                 </ComboBox>
               </StackPanel>
-              <Button Content="Ask" Command="{Binding AskCommand}" HorizontalAlignment="Stretch" />
+              <Button Classes="primary" Content="Ask" Command="{Binding AskCommand}" HorizontalAlignment="Stretch" />
             </StackPanel>
           </ScrollViewer>
           <TextBox Grid.Column="1" Name="AnswerBox" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True" Margin="4"

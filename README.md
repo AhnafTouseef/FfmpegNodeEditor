@@ -66,6 +66,8 @@ it is saved with the project (old projects open at the standard width).
 
 **Canvas look** — flat dark grey with Blender-style dots: small dots every 20 units, a bigger one every fifth, fading as you zoom out. No lines by default; **Settings → Canvas → Show grid lines** (or the canvas right-click menu) draws faint lines through the dots, and the choice is remembered. Snap to grid uses the same 20-unit spacing.
 
+**Buttons** — one shared style set in `App.axaml`: standard (grey face, 5 px corners, 30 px high), **primary** (accent blue: Run, OK, Apply, Preview selected node, Ask), **flat** (toolbar buttons that show a face on hover), **danger** (Cancel, Stop rendering) and a dimmed disabled state. New windows get it automatically; use `Classes="primary"` etc.
+
 **Organising** — double-click a line to add a *reroute point* (drag it, double-click to remove); *frames* group nodes
 under a title and colour (Ctrl+G, drag by the title). A frame that holds nodes **fits them by itself** (bounding box of its nodes plus a margin) and follows them as they move, collapse or resize; drag a node into a frame to put it in, drag it out to take it out (or use *Take out of its frame* in the node's menu, *Release the nodes* on the frame). A frame with nothing in it is a plain rectangle you resize by its corner; alignment guides while dragging; optional
 grid snapping; Arrange ▾ aligns and distributes the selection; **Fit** (F / Home); minimap with click-to-jump.

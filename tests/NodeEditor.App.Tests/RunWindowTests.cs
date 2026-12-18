@@ -61,7 +61,7 @@ internal static class RunWindowTests
         vm.Canvas.IsExportMode = false;
         Render();
 
-        var run = window.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == "Run");
+        var run = window.FindControl<Button>("RunButton")!;
         Check(run.IsEffectivelyEnabled, "Run is available");
         vm.Execution.RunCommand.Execute(null);
         var finished = Until(() => !vm.Execution.IsRunning && vm.Execution.Outcomes.Count == 3);
