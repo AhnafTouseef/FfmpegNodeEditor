@@ -213,6 +213,16 @@
    "quick": "File-level tags such as title, artist or comment."
   },
   {
+   "id": "socket/number",
+   "title": "Number",
+   "quick": "A plain number: a size, a count, or a length of time in seconds. Made by Math and Time Convert nodes; plugs into number fields that show a socket."
+  },
+  {
+   "id": "socket/text",
+   "title": "Text",
+   "quick": "A piece of text: a file name, a folder, a path or a caption. Made by the Text node; a number can also be used wherever text is wanted."
+  },
+  {
    "id": "node/media.input",
    "title": "Media Input",
    "quick": "Loads a media file and exposes the whole clip plus every stream, chapter and tag inside it.",

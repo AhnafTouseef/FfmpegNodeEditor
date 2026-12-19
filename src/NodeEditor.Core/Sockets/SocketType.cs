@@ -13,6 +13,10 @@ public enum DataForm
     Decoded,
     Chapters,
     Metadata,
+    /// <summary>A number (a size, a length of time, a count). Made by Math and Time Convert nodes.</summary>
+    Number,
+    /// <summary>A piece of text (a file name, a folder, a caption). Made by the Text node and the converters.</summary>
+    Text,
 }
 
 public enum Cardinality
@@ -41,6 +45,8 @@ public readonly record struct SocketType(DataForm Form, MediaKind Media, Cardina
     public static SocketType DecodedAudio => new(DataForm.Decoded, MediaKind.Audio, Cardinality.One);
     public static SocketType Chapters => new(DataForm.Chapters, MediaKind.None, Cardinality.Many);
     public static SocketType Metadata => new(DataForm.Metadata, MediaKind.None, Cardinality.One);
+    public static SocketType Number => new(DataForm.Number, MediaKind.None, Cardinality.One);
+    public static SocketType Text => new(DataForm.Text, MediaKind.None, Cardinality.One);
 
     /// <summary>Stable identifier, also the key of this type's documentation entry (<c>socket/{Id}</c>).</summary>
     public string Id => Form switch
@@ -50,6 +56,8 @@ public readonly record struct SocketType(DataForm Form, MediaKind Media, Cardina
         DataForm.Decoded => "decoded:" + Media.Noun(),
         DataForm.Chapters => "chapters",
         DataForm.Metadata => "metadata",
+        DataForm.Number => "number",
+        DataForm.Text => "text",
         _ => "unknown",
     };
 

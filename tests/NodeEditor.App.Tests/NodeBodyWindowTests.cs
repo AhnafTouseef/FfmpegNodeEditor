@@ -67,9 +67,9 @@ internal static class NodeBodyWindowTests
         {
             Color(frame, window, Screen(input.Outputs[0].X, input.Outputs[0].Y), "#A875C8", "Media Clip socket is circle-filled #A875C8", out _);
             var vid = input.Outputs.First(p => p.Id == "video1");
-            Color(frame, window, Screen(vid.X, vid.Y), "#36C5D9", "a single Video stream socket is #36C5D9", out _);
+            Color(frame, window, Screen(vid.X, vid.Y), "#2878D0", "a single Video stream socket has the same blue as a combined one (#2878D0); only the shape differs", out _);
             var aud = input.Outputs.First(p => p.Id == "audio1");
-            Color(frame, window, Screen(aud.X, aud.Y), "#A6D936", "a single Audio stream socket is #A6D936", out _);
+            Color(frame, window, Screen(aud.X, aud.Y), "#24A653", "a single Audio stream socket has the same green as a combined one (#24A653)", out _);
             var sub = input.Outputs.First(p => p.Id == "subtitle1");
             Color(frame, window, Screen(sub.X, sub.Y), "#E8C33B", "a single Subtitle stream socket is #E8C33B", out _);
             // A diamond reaches further along the axes than a circle of the same size, and falls short on the diagonals.
@@ -192,6 +192,7 @@ internal static class NodeBodyWindowTests
         Check(c.AddSocketAt(ax - 40, ay) == input && c.AddSocketAt(ax - 40, ay + 80) == null, "the row is found by position, and only there");
         Shot(window, Path.Combine(shots, "44-add-socket.png"));
         var audios = input.Outputs.Count(o => System.Text.RegularExpressions.Regex.IsMatch(o.Id, "^audio[0-9]+$"));
+        Click(Screen(5, 5));                       // an earlier step may have left a drop-down open; the first click only closes it
         Click(Screen(ax - 40, ay));
         Check(canvas.LastMenu.Any(m => m.Header == "Add audio socket"), "clicking the row opens a menu with 'Add audio socket'");
         canvas.LastMenu.First(m => m.Header == "Add audio socket").Invoke?.Invoke(); Render();
@@ -220,6 +221,28 @@ internal static class NodeBodyWindowTests
         Shot(window, Path.Combine(shots, "45-studio-sockets.png"));
         SetMode(true);
         c.SelectNodes(Array.Empty<Guid>()); Render();
+
+        // ---- value sockets: Text and Number have their own colours, and a field with a socket connected loses its edit box
+        var value = c.AddNode("util.text", 1100, 60)!; var math = c.AddNode("util.math", 1100, 260)!;
+        c.Editor.SetSetting(value.Id, "value", "episode.mp4");
+        Render(); canvas.ZoomToFit(); Render();
+        using (var frame = window.CaptureRenderedFrame()!)
+        {
+            Color(frame, window, Screen(value.Outputs[0].X, value.Outputs[0].Y), "#A8643C", "a Text socket is brown (#A8643C)", out _);
+            Color(frame, window, Screen(math.Outputs[0].X, math.Outputs[0].Y), "#6C7BD9", "a Number socket is periwinkle (#6C7BD9)", out _);
+        }
+        var nameBox = export.Settings.Any(s => s.Id == "name");
+        Check(nameBox, "the output's File name field is there while nothing is connected to its socket");
+        c.BeginConnection(value.Outputs[0], value.Outputs[0].X, value.Outputs[0].Y);
+        Check(c.CompleteConnection(export.Inputs.First(p => p.Id == "name"))?.Success == true, "a Text node connects to the File name socket");
+        Render();
+        Check(!export.Settings.Any(s => s.Id == "name") && export.Inputs.First(p => p.Id == "name").IsConnected, "…and the File name field is hidden while it is connected");
+        Check(c.Editor.Workflow.Connections.Any(k => k.ToPort == "name"), "…the connection is in the graph");
+        c.SelectNodes(Array.Empty<Guid>()); Render();
+        Shot(window, Path.Combine(shots, "46-value-nodes.png"));
+        c.Undo(); Render();
+        Check(export.Settings.Any(s => s.Id == "name"), "undoing the connection brings the field back");
+        c.Undo(); c.Undo(); Render();         // remove the two value nodes again so the later checks see the same graph
 
         // ---- dense graph screenshot and a pale-socket outline
         Shot(window, Path.Combine(shots, "43-overlap.png"));

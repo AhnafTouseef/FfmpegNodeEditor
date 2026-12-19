@@ -19,6 +19,8 @@ public enum ConnectionProblem
     MediaKindMismatch,
     /// <summary>Two unrelated forms, e.g. chapters into a metadata socket.</summary>
     FormMismatch,
+    /// <summary>Text was connected where a number is needed. (A number can always be used as text, never the other way round.)</summary>
+    TextToNumber,
 }
 
 public sealed record CompatibilityResult(
@@ -39,6 +41,15 @@ public static class SocketCompatibility
 {
     public static CompatibilityResult Check(SocketType output, SocketType input)
     {
+        // 0. Plain values. A number can stand in for text (it is written out); text cannot stand in for a number.
+        if (output.Form is DataForm.Number or DataForm.Text || input.Form is DataForm.Number or DataForm.Text)
+        {
+            if (output.Form == input.Form) return CompatibilityResult.Ok;
+            if (output.Form == DataForm.Number && input.Form == DataForm.Text) return CompatibilityResult.Ok;
+            if (output.Form == DataForm.Text && input.Form == DataForm.Number) return Fail(ConnectionProblem.TextToNumber);
+            return Fail(ConnectionProblem.FormMismatch);
+        }
+
         // 1. Media kind must agree first; if it does not, nothing else is worth reporting.
         if (CarriesMediaKind(output.Form) && CarriesMediaKind(input.Form))
         {

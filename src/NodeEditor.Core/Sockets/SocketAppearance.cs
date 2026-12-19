@@ -50,9 +50,9 @@ public static class SocketAppearances
     // ---- the colours, exactly as specified
     public const string MediaClip = "#A875C8";
     public const string CombinedVideo = "#2878D0";
-    public const string SingleVideo = "#36C5D9";
+    public const string SingleVideo = CombinedVideo;     // the shape (circle / diamond) says "one" or "many"; the colour only says what kind of data
     public const string CombinedAudio = "#24A653";
-    public const string SingleAudio = "#A6D936";
+    public const string SingleAudio = CombinedAudio;
     public const string VideoFrames = "#F08A36";
     public const string Subtitle = "#E8C33B";
     public const string DataStream = "#9853C9";
@@ -63,6 +63,9 @@ public static class SocketAppearances
     // Not in the specification's table; chosen so they cannot be mistaken for any listed colour.
     public const string AudioSamples = "#C49A6C";
     public const string AnyStream = "#B4BAC6";
+    // Plain values (not media): chosen to be unlike every colour above.
+    public const string NumberValue = "#6C7BD9";
+    public const string TextValue = "#A8643C";
 
     private static readonly object Gate = new();
     private static readonly Dictionary<string, SocketAppearance> ByKey = new(StringComparer.Ordinal);
@@ -109,6 +112,10 @@ public static class SocketAppearances
             "One encoded stream of any kind.");
         Define("any-streams", "Combined Streams (any kind)", AnyStream, SocketShape.Diamond, Cardinality.Many,
             "Any number of encoded streams of any kind.");
+        Define("number", "Number", NumberValue, SocketShape.Circle, Cardinality.One,
+            "A number: a size, a count, or a length of time in seconds.");
+        Define("text", "Text", TextValue, SocketShape.Circle, Cardinality.One,
+            "A piece of text: a file name, a folder, a path or a caption.");
         Define("unknown", "Unknown type", "#CCCCCC", SocketShape.Circle, Cardinality.One, "A socket type this version does not know.");
 
         AddBuiltInRules();
@@ -149,6 +156,8 @@ public static class SocketAppearances
         AddRuleCore(t => t.Form == DataForm.Clip, "clip");
         AddRuleCore(t => t.Form == DataForm.Chapters, "chapters");
         AddRuleCore(t => t.Form == DataForm.Metadata, "metadata");
+        AddRuleCore(t => t.Form == DataForm.Number, "number");
+        AddRuleCore(t => t.Form == DataForm.Text, "text");
         AddRuleCore(t => t.Form == DataForm.Decoded && t.Media == MediaKind.Video, "video-frames");
         AddRuleCore(t => t.Form == DataForm.Decoded && t.Media == MediaKind.Audio, "audio-samples");
         AddRuleCore(t => t.Form == DataForm.Encoded, t => KeyForStream(t));

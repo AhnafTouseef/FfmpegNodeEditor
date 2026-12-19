@@ -16,7 +16,7 @@ public sealed class NodeValidationContext
     {
         Workflow = workflow; Node = node; Definition = definition;
         Environment = environment; _report = report;
-        Settings = SettingsReader.For(node, definition);
+        Settings = Values.ValueGraph.Reader(workflow, environment.Catalog, node);
     }
 
     public Workflow Workflow { get; }
@@ -76,7 +76,7 @@ public sealed class NodeValidationContext
 
             if (upstream.TypeId == StandardNodeIds.MediaInput)
             {
-                var path = SettingsReader.For(upstream, Environment.Catalog.Find(upstream.TypeId)).OptionalString("path");
+                var path = Values.ValueGraph.Reader(Workflow, Environment.Catalog, upstream).OptionalString("path");
                 var info = path is null ? null : Environment.Media?.Get(path);
                 if (info is not null) found.Add(info);
                 continue;

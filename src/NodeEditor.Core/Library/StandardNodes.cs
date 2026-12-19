@@ -44,9 +44,9 @@ public static class StandardNodes
 
     /// <summary>Where an output goes: the folder to save in and the file name. They are joined into the path the compiler uses.</summary>
     internal static SettingDefinition OutFolder() =>
-        SettingDefinition.Folder("folder", "Folder") with { Help = "The folder the result is saved in. It is created when the job runs if it does not exist." };
+        SettingDefinition.Folder("folder", "Folder") with { Socket = true, Help = "The folder the result is saved in. It is created when the job runs if it does not exist." };
     internal static SettingDefinition OutName(string help = "The file name including its extension, such as result.mp4. The extension picks the format.") =>
-        SettingDefinition.Text("name", "File name", "") with { Help = help };
+        SettingDefinition.Text("name", "File name", "") with { Socket = true, Help = help };
     private static SettingDefinition Overwrite() => SettingDefinition.Bool("overwrite", "Overwrite existing file", true) with { DocId = "setting/shared/overwrite" };
     private static SettingDefinition FastStart() => SettingDefinition.Bool("faststart", "Fast start (MP4/MOV)", true) with { DocId = "setting/shared/faststart", Advanced = true };
 
@@ -85,7 +85,7 @@ public static class StandardNodes
             },
             SettingList = new[]
             {
-                SettingDefinition.Path("path", "File"),
+                SettingDefinition.Path("path", "File") with { Socket = true },
                 CountSetting("videoCount", 1), CountSetting("audioCount", 1), CountSetting("subtitleCount", 0),
                 CountSetting("dataCount", 0), CountSetting("attachmentCount", 0),
             },
@@ -149,7 +149,7 @@ public static class StandardNodes
             OutputPorts = new[] { new PortDefinition("samples", "Samples", SocketType.DecodedAudio) },
             SettingList = new[]
             {
-                SettingDefinition.Number("gain", "Gain", 0),
+                SettingDefinition.Number("gain", "Gain", 0) with { Socket = true },
                 SettingDefinition.Choice("unit", "Unit", "db", "volume-unit", ("db", "Decibels (dB)"), ("linear", "Multiplier")),
             },
             Validator = ctx =>
@@ -169,11 +169,11 @@ public static class StandardNodes
             SettingList = new[]
             {
                 SettingDefinition.Choice("unit", "Trim by", "time", "trim-unit", ("time", "Time"), ("frames", "Frame numbers")),
-                SettingDefinition.Time("start", "Start", "0") with { VisibleWhen = new SettingCondition("unit", "time") },
-                SettingDefinition.Time("end", "End") with { VisibleWhen = new SettingCondition("unit", "time") },
-                SettingDefinition.Time("duration", "Duration") with { VisibleWhen = new SettingCondition("unit", "time") },
-                SettingDefinition.Int("startFrame", "Start frame", 0, 0) with { VisibleWhen = new SettingCondition("unit", "frames") },
-                SettingDefinition.Int("endFrame", "End frame (exclusive)", null, 1) with { VisibleWhen = new SettingCondition("unit", "frames") },
+                SettingDefinition.Time("start", "Start", "0") with { Socket = true, VisibleWhen = new SettingCondition("unit", "time") },
+                SettingDefinition.Time("end", "End") with { Socket = true, VisibleWhen = new SettingCondition("unit", "time") },
+                SettingDefinition.Time("duration", "Duration") with { Socket = true, VisibleWhen = new SettingCondition("unit", "time") },
+                SettingDefinition.Int("startFrame", "Start frame", 0, 0) with { Socket = true, VisibleWhen = new SettingCondition("unit", "frames") },
+                SettingDefinition.Int("endFrame", "End frame (exclusive)", null, 1) with { Socket = true, VisibleWhen = new SettingCondition("unit", "frames") },
             },
             Validator = ValidateTrim,
         });
@@ -226,6 +226,7 @@ public static class StandardNodes
         });
 
         ExtendedNodes.Register(catalog);
+        ValueNodes.Register(catalog);
         return catalog;
     }
 

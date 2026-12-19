@@ -20,6 +20,7 @@ public enum NodeCategory
     ContainerMuxing,
     Streaming,
     Analysis,
+    Utility,
     Advanced,
 }
 
@@ -39,6 +40,7 @@ public static class NodeCategoryNames
         NodeCategory.ContainerMuxing => "Container & Muxing",
         NodeCategory.Streaming => "Streaming",
         NodeCategory.Analysis => "Analysis & Inspection",
+        NodeCategory.Utility => "Utilities",
         NodeCategory.Advanced => "Advanced",
         _ => c.ToString(),
     };
@@ -63,6 +65,12 @@ public sealed record PortDefinition(
 
     /// <summary>Studio mode: show this socket only when the inspected file has what it carries (chapters, tags). Developer mode always shows it.</summary>
     public Func<MediaInfo, bool>? PresentWhen { get; init; }
+
+    /// <summary>The setting this socket can fill in. A value connected here replaces what is typed in that field.</summary>
+    public string? SettingId { get; init; }
+
+    /// <summary>True for a Number or Text socket: it carries a plain value, not media, and the FFmpeg backend never sees it.</summary>
+    public bool IsValue => Type.Form is DataForm.Number or DataForm.Text;
 
     public string ResolveDocId(string nodeTypeId, bool isInput) =>
         DocId ?? $"port/{nodeTypeId}/{(isInput ? "in" : "out")}/{Id}";
@@ -109,6 +117,14 @@ public sealed record PortFamily(string Prefix, string DisplayName, MediaKind Kin
     }
 }
 
+/// <summary>A value node cannot work something out (divide by zero, a time it cannot read). The message is shown to the user as it is.</summary>
+public sealed class ValueException : Exception
+{
+    public ValueException(string message, string? hint = null, string? settingId = null) : base(message) { Hint = hint; SettingId = settingId; }
+    public string? Hint { get; }
+    public string? SettingId { get; }
+}
+
 public enum SettingKind { Text, Path, Integer, Number, Boolean, Choice, Time, Folder }
 
 public sealed record ChoiceOption(string Value, string Label, string? Help = null);
@@ -125,6 +141,11 @@ public sealed record SettingDefinition(string Id, string DisplayName, SettingKin
     public bool Advanced { get; init; }
     /// <summary>Kept in the project but never shown as a field (a socket count the "+" on the node changes, say).</summary>
     public bool Hidden { get; init; }
+    /// <summary>
+    /// The field also appears as a socket on the node (a Text socket for text, folders, paths and times; a Number socket for numbers), so another
+    /// node can supply the value. While something is connected, the field itself is hidden.
+    /// </summary>
+    public bool Socket { get; init; }
     /// <summary>Only meaningful in Developer (Export) mode, where files are not inspected; hidden in Studio mode. Saved values are kept.</summary>
     public bool ExportOnly { get; init; }
     /// <summary>Groups related choices (e.g. "video-codec") so their explanations are written once and shared.</summary>
@@ -136,6 +157,19 @@ public sealed record SettingDefinition(string Id, string DisplayName, SettingKin
     public string? DetailedHelp { get; init; }
 
     public string ResolveDocId(string nodeTypeId) => DocId ?? $"setting/{nodeTypeId}/{Id}";
+
+    /// <summary>False while this field is hidden by another setting's value (the frame fields while trimming by time, say).</summary>
+    public bool AppliesTo(SettingsReader reader)
+    {
+        if (VisibleWhen is not { } when) return true;
+        var expected = when.Value switch { bool b => b ? "true" : "false", var o => Convert.ToString(o, CultureInfo.InvariantCulture) ?? "" };
+        return string.Equals(reader.String(when.SettingId), expected, StringComparison.Ordinal);
+    }
+
+    /// <summary>The socket this field offers, or null when it is not meant to take a value from another node.</summary>
+    public PortDefinition? ValuePort(string nodeTypeId) => !Socket || Hidden || Kind is SettingKind.Boolean or SettingKind.Choice ? null
+        : new PortDefinition(Id, DisplayName, Kind is SettingKind.Integer or SettingKind.Number ? SocketType.Number : SocketType.Text, Optional: true, DocId: ResolveDocId(nodeTypeId))
+        { SettingId = Id };      // no Help of its own: it shares the field's explanation (same DocId)
 
     public string? ChoiceDocId(string value) => ChoiceGroup is null ? null : $"choice/{ChoiceGroup}/{value}";
 
@@ -355,6 +389,24 @@ public abstract class NodeDefinition
     public virtual IReadOnlyList<PortDefinition> ComposeOutputs(SettingsReader settings, Func<PortFamily, int> countOf, Func<PortDefinition, bool> include) =>
         GetOutputs(settings).Where(include).ToList();
 
+    /// <summary>
+    /// Value nodes (Text, Math, Time Convert) produce plain numbers and text instead of media. Given their own settings (already filled in from
+    /// anything connected to their sockets) they return one value per output socket, or throw <see cref="ValueException"/> with an explanation.
+    /// Null for every node that works on media.
+    /// </summary>
+    public virtual IReadOnlyDictionary<string, object?>? EvaluateValues(SettingsReader settings) => null;
+
+    /// <summary>True for nodes that only compute values.</summary>
+    public bool IsValueNode => this is NodeDef { ValueEvaluator: not null };
+
+    /// <summary>The input sockets that fill in settings (see <see cref="SettingDefinition.Socket"/>), after the node's own inputs.</summary>
+    protected IEnumerable<PortDefinition> SettingSockets(IEnumerable<PortDefinition> own, SettingsReader settings)
+    {
+        var taken = own.Select(p => p.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var s in Settings)
+            if (s.AppliesTo(settings) && s.ValuePort(TypeId) is { } port && !taken.Contains(port.Id)) yield return port;
+    }
+
     /// <summary>A sink produces an output file; every sink becomes at least one execution job.</summary>
     public virtual bool IsSink => false;
 
@@ -393,6 +445,8 @@ public sealed class NodeDef : NodeDefinition
     public IReadOnlyList<SettingDefinition> SettingList { get; init; } = Array.Empty<SettingDefinition>();
     public IReadOnlyList<string> KeywordList { get; init; } = Array.Empty<string>();
     public Action<NodeValidationContext>? Validator { get; init; }
+    /// <summary>Set on value nodes: computes their output values from their settings.</summary>
+    public Func<SettingsReader, IReadOnlyDictionary<string, object?>>? ValueEvaluator { get; init; }
     public bool Sink { get; init; }
     public bool Bridge { get; init; }
     public NodeHelp? HelpText { get; init; }
@@ -403,8 +457,14 @@ public sealed class NodeDef : NodeDefinition
     public override bool IsSink => Sink;
     public override bool IsBridge => Bridge;
 
-    public override IReadOnlyList<PortDefinition> GetInputs(SettingsReader settings) =>
-        DynamicInputs?.Invoke(settings) ?? InputPorts;
+    public override IReadOnlyList<PortDefinition> GetInputs(SettingsReader settings)
+    {
+        var own = DynamicInputs?.Invoke(settings) ?? InputPorts;
+        var sockets = SettingSockets(own, settings).ToList();
+        return sockets.Count == 0 ? own : own.Concat(sockets).ToList();
+    }
+
+    public override IReadOnlyDictionary<string, object?>? EvaluateValues(SettingsReader settings) => ValueEvaluator?.Invoke(settings);
 
     public override IReadOnlyList<PortDefinition> GetOutputs(SettingsReader settings) =>
         Families.Count == 0 ? OutputPorts : ComposeOutputs(settings, f => f.Count(settings), _ => true);

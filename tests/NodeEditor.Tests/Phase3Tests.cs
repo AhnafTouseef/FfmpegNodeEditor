@@ -150,7 +150,7 @@ public class FrameFitTests
     {
         var (c, a, b, f) = Grouped();
         c.Mode = WorkflowMode.Export;                // Developer mode: the Media Input lists its declared sockets and a "+" row
-        for (var i = 0; i < 3; i++) c.Editor.AddSocket(a.Id, "audio");
+        for (var i = 0; i < 8; i++) c.Editor.AddSocket(a.Id, "audio");
         var bottom0 = f.Bottom;
         c.ToggleCollapse(a);                         // a Media Input is much taller than a Trim node
         Assert.True(a.Height < 150);

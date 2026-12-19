@@ -43,7 +43,7 @@ public static class WorkflowValidator
                 continue;
             }
             defs[node.Id] = def;
-            var reader = SettingsReader.For(node, def);
+            var reader = Values.ValueGraph.Reader(wf, env.Catalog, node);
             inputs[node.Id] = def.GetInputs(reader);
             outputs[node.Id] = def.GetOutputs(reader);
             readers[node.Id] = reader;
@@ -68,7 +68,7 @@ public static class WorkflowValidator
             }
             if (!defs.ContainsKey(from.Id) || !defs.ContainsKey(to.Id)) continue; // unknown type already reported
 
-            var outPort = defs[from.Id].FindOutput(readers.TryGetValue(from.Id, out var fr) ? fr : SettingsReader.For(from, defs[from.Id]), c.FromPort);
+            var outPort = defs[from.Id].FindOutput(readers.TryGetValue(from.Id, out var fr) ? fr : Values.ValueGraph.Reader(wf, env.Catalog, from), c.FromPort);
             var inPort = inputs[to.Id].FirstOrDefault(p => p.Id == c.ToPort);
             if (outPort is null)
             {
@@ -121,6 +121,10 @@ public static class WorkflowValidator
                         node.Id, null, port.Id, null, port.ResolveDocId(node.TypeId, true)));
             }
 
+            foreach (var vp in Values.ValueGraph.Problems(wf, env.Catalog, node))
+                report.Add(new Diagnostic(vp.Code, Severity.Error, vp.Message, vp.Hint, node.Id, null, vp.PortId, vp.SettingId,
+                    vp.SettingId is null ? def.DocId : def.FindSetting(vp.SettingId)?.ResolveDocId(def.TypeId) ?? def.DocId));
+
             def.Validate(new NodeValidationContext(wf, node, def, env, report));
         }
 
@@ -146,7 +150,7 @@ public static class WorkflowValidator
     private static int? KnownCount(Workflow wf, ValidationEnvironment env, NodeInstance from, PortDefinition outPort)
     {
         if (from.TypeId != Library.StandardNodeIds.MediaInput) return null;
-        var path = SettingsReader.For(from, env.Catalog.Find(from.TypeId)).OptionalString("path");
+        var path = Values.ValueGraph.Reader(wf, env.Catalog, from).OptionalString("path");
         var info = path is null ? null : env.Media?.Get(path);
         return info?.OfKind(outPort.Type.Media).Count();
     }

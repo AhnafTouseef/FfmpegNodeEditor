@@ -188,7 +188,7 @@ public sealed class PreviewViewModel : ObservableObject, IDisposable
         if (range.Problem is not null) { Status = range.Problem; return null; }
 
         // make sure input files are inspected first, as a real run would
-        var paths = _canvas.Workflow.Nodes.Select(n => _canvas.Catalog.Settings(n))
+        var paths = _canvas.Workflow.Nodes.Select(n => _canvas.Catalog.Settings(_canvas.Workflow, n))
             .Select(s => s.OptionalString("path")).OfType<string>().Where(File.Exists);
         await _media.EnsureAllAsync(paths);
 

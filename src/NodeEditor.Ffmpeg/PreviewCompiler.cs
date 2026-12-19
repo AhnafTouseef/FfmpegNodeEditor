@@ -93,7 +93,7 @@ public static class PreviewCompiler
             if (def.IsSink)
             {
                 var context = new NodeCompileContext(session, node, def);
-                foreach (var port in def.GetInputs(context.Settings))
+                foreach (var port in def.GetInputs(context.Settings).Where(p => !p.IsValue))
                     values.AddRange(context.Inputs(port.Id));
             }
             else

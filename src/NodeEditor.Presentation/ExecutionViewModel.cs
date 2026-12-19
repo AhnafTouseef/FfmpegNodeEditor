@@ -127,7 +127,7 @@ public sealed class ExecutionViewModel : ObservableObject
         {
             Status = "Inspecting input files...";
             var paths = _canvas.Workflow.Nodes.Where(n => n.TypeId == "media.input")
-                .Select(n => _canvas.Catalog.Settings(n).OptionalString("path")).OfType<string>().Where(File.Exists);
+                .Select(n => _canvas.Catalog.Settings(_canvas.Workflow, n).OptionalString("path")).OfType<string>().Where(File.Exists);
             await _media.EnsureAllAsync(paths);
 
             var result = Compile();

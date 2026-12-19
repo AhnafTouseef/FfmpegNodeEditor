@@ -20,6 +20,18 @@ public static class Explanations
         var noun = (from.Media == MediaKind.None ? to.Media : from.Media).Noun();
         var decodedThing = to.Media == MediaKind.Audio ? "samples" : "frames";
 
+        if (problems.Contains(ConnectionProblem.TextToNumber))
+            return (
+                $"'{toPort}' on {toNode} needs a number, but '{fromPort}' on {fromNode} is text.",
+                "Text can be used wherever text is wanted, but a number field needs a number. Use a Math node or a Time Convert node to make one.");
+
+        if (from.Form is DataForm.Number or DataForm.Text || to.Form is DataForm.Number or DataForm.Text)
+            return (
+                $"'{fromPort}' on {fromNode} ({from.DisplayName}) cannot be connected to '{toPort}' on {toNode} ({to.DisplayName}); one carries media and the other a plain value.",
+                to.Form is DataForm.Number or DataForm.Text
+                    ? "Number and Text sockets take values from the Text, Math and Time Convert nodes, not from media."
+                    : $"Connect something that produces {Article(to.DisplayName)}.");
+
         if (problems.Contains(ConnectionProblem.MediaKindMismatch))
             return (
                 $"'{fromPort}' on {fromNode} carries {from.Media.Noun()}, but '{toPort}' on {toNode} expects {to.Media.Noun()}.",

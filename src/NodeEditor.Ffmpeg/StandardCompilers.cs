@@ -26,6 +26,8 @@ public static class StandardCompilers
         r.Register(ClipExport, CompileExport);
         r.Register(OutputMux, CompileMux);
         ExtendedCompilers.Register(r);
+        // Value nodes (Text, Math, Time Convert) make no media: what they produce is put into the fields that receive it before compiling.
+        foreach (var id in new[] { ValueNodes.TextId, ValueNodes.MathId, ValueNodes.TimeId }) r.Register(id, _ => { });
         return r;
     }
 

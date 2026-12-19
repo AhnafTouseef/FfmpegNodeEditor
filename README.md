@@ -36,10 +36,8 @@ is an input or an output).
 | Socket | Colour | Shape |
 |---|---|---|
 | Media Clip | `#A875C8` | circle |
-| Combined Video Streams | `#2878D0` | diamond |
-| Single Video Stream | `#36C5D9` | circle |
-| Combined Audio Streams | `#24A653` | diamond |
-| Single Audio Stream | `#A6D936` | circle |
+| Video Streams (a bundle) / Single Video Stream | `#2878D0` | diamond / circle |
+| Audio Streams (a bundle) / Single Audio Stream | `#24A653` | diamond / circle |
 | Video Frames (collection) / Single Video Frame | `#F08A36` | diamond / circle |
 | Subtitle | `#E8C33B` | circle (a bundle of tracks is a diamond) |
 | Data Stream | `#9853C9` | circle (a bundle is a diamond) |
@@ -47,6 +45,8 @@ is an input or an output).
 | Metadata | `#9299A3` | circle |
 | Attachments | `#E6E6E6` (gets a contrasting outline) | circle (a bundle is a diamond) |
 | Online Stream | `#35AFA0` | circle |
+| Number | `#6C7BD9` | circle |
+| Text | `#A8643C` | circle |
 
 Two types the list did not cover get their own colours: decoded Audio Samples `#C49A6C` (diamond) and "any stream" `#B4BAC6`.
 The existing decoded video and audio sockets carry every frame/sample in order, so they are drawn as Video Frames /
@@ -103,6 +103,19 @@ the Preview tab. Play / pause (Space), frame step (`,` and `.`), seek bar, loop,
 (Full / Half / Quarter / Proxy / Cached), a time range to preview, full-screen window (double-click the picture, F11),
 and **before / after compare** (split with a draggable divider, or side by side). Renders are cached on disk, so
 previewing an unchanged node again is instant.
+
+**Values: Text, Math and Time Convert** (Add menu → Utilities) — nodes that make plain values instead of media. The **Text**
+node holds a piece of text (a file name, a folder, a path, a caption). **Math** does add, subtract, multiply, divide, power,
+remainder, smaller / larger, average, absolute value, negate, round (to B decimals), round down / up and square root. **Time
+Convert** turns seconds, milliseconds, minutes, hours, frames or a timecode (`1:30.5`, `00:01:30:12`) into any of those; it
+outputs a Number (in the chosen unit) and a Text (written out). Frames need a frame rate you give it; nothing is assumed.
+Fields that can take a value show a **socket of their own** on the node, labelled like the field and marked "(optional)":
+the Folder and File name of every output, the file of a Media Input / image / subtitle input, trim and fade times and
+durations, frame numbers, sizes, frame rates, gain, drawtext text, stream addresses. Connect a Text or Number socket there
+and the field disappears for as long as the line is connected (undo brings it back); the value is used when the command is
+made, so it works in the preview, the run and the exported command alike. A number may be used where text is wanted, never
+the other way round; a whole-number field refuses 2.5 and tells you to put a Math node set to Round in front. A calculation
+that cannot be done (dividing by zero, a time that cannot be read) is reported on the node that failed, with the reason.
 
 **Help** — every node, setting, option and socket type has a quick, a detailed and a technical explanation
 (hover, or *Learn more* in the inspector). Errors say what is wrong and how to fix it. The **Ask** tab answers

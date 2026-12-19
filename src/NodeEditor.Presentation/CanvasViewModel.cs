@@ -105,7 +105,7 @@ public sealed partial class CanvasViewModel : ObservableObject
     private void RebuildPortsIfNeeded(NodeViewModel vm)
     {
         if (vm.Definition is null) return;
-        var settings = _catalog.Settings(vm.Node);
+        var settings = _catalog.Settings(Workflow, vm.Node);          // what is connected to a field's socket counts as its value
         var inputs = vm.Definition.GetInputs(settings);
         // Which output sockets are drawn: what the inspected file has (Studio mode) or what the author declared (Developer mode).
         var path = settings.OptionalString("path");
@@ -121,6 +121,8 @@ public sealed partial class CanvasViewModel : ObservableObject
         {
             var quick = Help.Quick(p.ResolveDocId(vm.TypeId, isInput), p.DisplayName);
             var a = p.Type.Appearance;
+            if (p.IsValue)
+                return $"{quick}\n{a.DisplayName} socket" + (p.SettingId is null ? "" : ": connect a node here to fill in this field; the field is hidden while something is connected") + (p.Optional && p.SettingId is null ? " (optional)" : "");
             var extra = p.Optional ? " (optional)" : "";
             return $"{quick}\n{a.DisplayName}: {(a.Cardinality == NodeEditor.Core.Sockets.Cardinality.Many ? "a collection (combined)" : "an individual item")}{extra}";
         }
@@ -182,7 +184,7 @@ public sealed partial class CanvasViewModel : ObservableObject
     {
         foreach (var n in Workflow.Nodes.Where(n => n.TypeId == "media.input"))
         {
-            var path = _catalog.Settings(n).OptionalString("path");
+            var path = _catalog.Settings(Workflow, n).OptionalString("path");
             if (path is not null && File.Exists(path)) _media.Request(path);
         }
     }

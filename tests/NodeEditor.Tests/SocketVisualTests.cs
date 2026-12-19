@@ -15,9 +15,9 @@ public class SocketAppearanceTests
         {
             ("clip", "Media Clip", "#A875C8", SocketShape.Circle),
             ("video-streams", "Combined Video Streams", "#2878D0", SocketShape.Diamond),
-            ("video-stream", "Single Video Stream", "#36C5D9", SocketShape.Circle),
+            ("video-stream", "Single Video Stream", "#2878D0", SocketShape.Circle),
             ("audio-streams", "Combined Audio Streams", "#24A653", SocketShape.Diamond),
-            ("audio-stream", "Single Audio Stream", "#A6D936", SocketShape.Circle),
+            ("audio-stream", "Single Audio Stream", "#24A653", SocketShape.Circle),
             ("video-frames", "Video Frames", "#F08A36", SocketShape.Diamond),
             ("video-frame", "Single Video Frame", "#F08A36", SocketShape.Circle),
             ("subtitle-stream", "Subtitle", "#E8C33B", SocketShape.Circle),
@@ -50,7 +50,10 @@ public class SocketAppearanceTests
         Assert.Equal("metadata", SocketType.Metadata.Appearance.Key);
         Assert.Equal(SocketShape.Diamond, SocketType.Collection(MediaKind.Subtitle).Appearance.Shape);
         Assert.Equal(SocketShape.Circle, SocketType.Stream(MediaKind.Subtitle).Appearance.Shape);
-        // The same colour on single and combined versions of one kind.
+        // The same colour on single and combined versions of one kind: the shape alone says one or many.
+        Assert.Equal(SocketType.Stream(MediaKind.Video).Appearance.ColorHex, SocketType.Collection(MediaKind.Video).Appearance.ColorHex);
+        Assert.Equal(SocketType.Stream(MediaKind.Audio).Appearance.ColorHex, SocketType.Collection(MediaKind.Audio).Appearance.ColorHex);
+        Assert.Equal(SocketType.Stream(MediaKind.Subtitle).Appearance.ColorHex, SocketType.Collection(MediaKind.Subtitle).Appearance.ColorHex);
         Assert.Equal(SocketType.Stream(MediaKind.Data).Appearance.ColorHex, SocketType.Collection(MediaKind.Data).Appearance.ColorHex);
         Assert.Equal(SocketType.Stream(MediaKind.Attachment).Appearance.ColorHex, SocketType.Collection(MediaKind.Attachment).Appearance.ColorHex);
         Assert.Equal(SocketType.Clip.Appearance.DisplayName, SocketType.Clip.DisplayName);
@@ -59,8 +62,8 @@ public class SocketAppearanceTests
     [Fact]
     public void Colours_are_unique_per_kind_so_neighbouring_sockets_can_be_told_apart()
     {
-        var kinds = new[] { SocketAppearances.MediaClip, SocketAppearances.CombinedVideo, SocketAppearances.SingleVideo, SocketAppearances.CombinedAudio,
-            SocketAppearances.SingleAudio, SocketAppearances.VideoFrames, SocketAppearances.Subtitle, SocketAppearances.DataStream, SocketAppearances.Chapters,
+        var kinds = new[] { SocketAppearances.MediaClip, SocketAppearances.CombinedVideo, SocketAppearances.CombinedAudio,
+            SocketAppearances.VideoFrames, SocketAppearances.Subtitle, SocketAppearances.DataStream, SocketAppearances.Chapters,
             SocketAppearances.Metadata, SocketAppearances.Attachments, SocketAppearances.OnlineStream };
         Assert.Equal(kinds.Length, kinds.Distinct().Count());
     }

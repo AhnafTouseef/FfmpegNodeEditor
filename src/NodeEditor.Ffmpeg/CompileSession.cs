@@ -187,7 +187,7 @@ public sealed class NodeCompileContext
     internal NodeCompileContext(CompileSession session, NodeInstance node, NodeDefinition definition)
     {
         Session = session; Node = node; Definition = definition;
-        Settings = SettingsReader.For(node, definition);
+        Settings = session.Catalog.Settings(session.Workflow, node);
     }
 
     public CompileSession Session { get; }

@@ -9,6 +9,17 @@ namespace Xunit;
 [AttributeUsage(AttributeTargets.Method)]
 public class FactAttribute : Attribute { }
 
+/// <summary>A test that runs once for each <see cref="InlineDataAttribute"/> row.</summary>
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class TheoryAttribute : FactAttribute { }
+
+[AttributeUsage(AttributeTargets.Method, AllowMultiple = true)]
+public sealed class InlineDataAttribute : Attribute
+{
+    public InlineDataAttribute(params object?[] data) { Data = data; }
+    public object?[] Data { get; }
+}
+
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class SkippableFactAttribute : FactAttribute { }
 
@@ -164,6 +175,16 @@ public static class Assert
 
 public static class MiniRunner
 {
+    private static object?[] ConvertArgs(MethodInfo method, object?[] args)
+    {
+        var parameters = method.GetParameters();
+        var converted = new object?[args.Length];
+        for (var i = 0; i < args.Length; i++)
+            converted[i] = args[i] is null || i >= parameters.Length || parameters[i].ParameterType.IsInstanceOfType(args[i])
+                ? args[i] : Convert.ChangeType(args[i], parameters[i].ParameterType, System.Globalization.CultureInfo.InvariantCulture);
+        return converted;
+    }
+
     public static int Run(Assembly assembly, string? filter)
     {
         int passed = 0, failed = 0, skipped = 0;
@@ -173,18 +194,20 @@ public static class MiniRunner
             .Where(t => t.IsClass && !t.IsAbstract && t.IsPublic)
             .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Instance)
                 .Where(m => m.GetCustomAttribute<FactAttribute>() is not null)
-                .Select(m => (Type: t, Method: m)))
+                .SelectMany(m => m.GetCustomAttributes<InlineDataAttribute>().Any()
+                    ? m.GetCustomAttributes<InlineDataAttribute>().Select(d => (Type: t, Method: m, Args: (object?[]?)d.Data))
+                    : new[] { (Type: t, Method: m, Args: (object?[]?)null) }))
             .Where(x => filter is null || $"{x.Type.Name}.{x.Method.Name}".Contains(filter, StringComparison.OrdinalIgnoreCase))
             .OrderBy(x => x.Type.Name).ThenBy(x => x.Method.Name)
             .ToList();
 
-        foreach (var (type, method) in methods)
+        foreach (var (type, method, args) in methods)
         {
-            var name = $"{type.Name}.{method.Name}";
+            var name = $"{type.Name}.{method.Name}" + (args is null ? "" : "(" + string.Join(", ", args.Select(a => a is string ? $"\"{a}\"" : Convert.ToString(a, System.Globalization.CultureInfo.InvariantCulture))) + ")");
             try
             {
                 var instance = Activator.CreateInstance(type);
-                var result = method.Invoke(instance, null);
+                var result = method.Invoke(instance, args is null ? null : ConvertArgs(method, args));
                 if (result is Task task) task.GetAwaiter().GetResult();
                 passed++;
                 Console.WriteLine($"  PASS  {name}");

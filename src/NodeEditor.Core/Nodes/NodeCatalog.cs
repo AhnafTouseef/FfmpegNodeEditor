@@ -53,5 +53,8 @@ public sealed class NodeCatalog
 
     public SettingsReader Settings(NodeInstance node) => SettingsReader.For(node, Find(node.TypeId));
 
+    /// <summary>The node's settings with anything connected to a Number or Text socket applied: this is what validation and compilation use.</summary>
+    public SettingsReader Settings(Workflow workflow, NodeInstance node) => Values.ValueGraph.Reader(workflow, this, node);
+
     public static NodeCatalog CreateStandard() => Library.StandardNodes.RegisterAll(new NodeCatalog());
 }

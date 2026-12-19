@@ -108,19 +108,19 @@ public static class ExtendedNodes
 
     // ---------- shared settings ----------
     private static SettingDefinition StartAt(string id = "start", string name = "Starts at") =>
-        SettingDefinition.Time(id, name, "0") with { DocId = "setting/shared/time-start", Help = "When it begins, in seconds or minutes:seconds (1:30.5).", Unit = "time" };
+        SettingDefinition.Time(id, name, "0") with { Socket = true, DocId = "setting/shared/time-start", Help = "When it begins, in seconds or minutes:seconds (1:30.5).", Unit = "time" };
 
     private static SettingDefinition Duration(string id = "duration", string name = "Duration", double dflt = 1) =>
-        SettingDefinition.Number(id, name, dflt, 0.01, 86400) with { DocId = "setting/shared/duration-seconds", Help = "How long it lasts, in seconds.", Unit = "s" };
+        SettingDefinition.Number(id, name, dflt, 0.01, 86400) with { Socket = true, DocId = "setting/shared/duration-seconds", Help = "How long it lasts, in seconds.", Unit = "s" };
 
     private static SettingDefinition Width(double dflt = 1280) => SettingDefinition.Int("width", "Width", (long)dflt, 1, 16384) with
-    { DocId = "setting/shared/width", Help = "Width in pixels.", Unit = "px" };
+    { Socket = true, DocId = "setting/shared/width", Help = "Width in pixels.", Unit = "px" };
 
     private static SettingDefinition Height(double dflt = 720) => SettingDefinition.Int("height", "Height", (long)dflt, 1, 16384) with
-    { DocId = "setting/shared/height", Help = "Height in pixels.", Unit = "px" };
+    { Socket = true, DocId = "setting/shared/height", Help = "Height in pixels.", Unit = "px" };
 
     private static SettingDefinition Fps(double dflt = 30) => SettingDefinition.Number("fps", "Frame rate", dflt, 1, 1000) with
-    { DocId = "setting/shared/fps", Help = "Frames per second.", Unit = "fps" };
+    { Socket = true, DocId = "setting/shared/fps", Help = "Frames per second.", Unit = "fps" };
 
     private static SettingDefinition ColorText(string id, string name, string dflt, string help) =>
         SettingDefinition.Text(id, name, dflt) with { DocId = "setting/shared/color", Help = help };
@@ -164,7 +164,7 @@ public static class ExtendedNodes
             OutputPorts = new[] { ClipOut("clip", "Clip", "The image as a silent video clip that lasts for the chosen duration.") with { DocId = "port/image.input/out/clip" } },
             SettingList = new[]
             {
-                SettingDefinition.Path("path", "Image file") with { Help = "A PNG, JPG, WebP, BMP or other still image." },
+                SettingDefinition.Path("path", "Image file") with { Socket = true, Help = "A PNG, JPG, WebP, BMP or other still image." },
                 Duration("duration", "Duration", 5) with { Help = "How long the image should last as a clip. For a logo overlay, make it at least as long as the video it sits on." },
                 Fps(30) with { Help = "Frame rate of the clip made from the image." },
             },
@@ -262,7 +262,7 @@ public static class ExtendedNodes
                 new PortFamily("subtitle", "Subtitle", MediaKind.Subtitle, "subtitleCount", "port/subtitle.input/out/subtitle-track", 1)
                     { Help = "One subtitle track of the file (an .srt has exactly one)." },
             },
-            SettingList = new[] { SettingDefinition.Path("path", "Subtitle file") with { Help = "An .srt, .ass, .ssa or .vtt file." }, StandardNodes.CountSetting("subtitleCount", 1) },
+            SettingList = new[] { SettingDefinition.Path("path", "Subtitle file") with { Socket = true, Help = "An .srt, .ass, .ssa or .vtt file." }, StandardNodes.CountSetting("subtitleCount", 1) },
             HelpText = new NodeHelp("Reads a separate subtitle file so it can be burned into the picture, converted or muxed into a video.",
                 "Works like Media Input but for a subtitle-only file. Each subtitle track gets its own socket (an .srt has one), ready to connect.",
                 "Many subtitles come as separate .srt or .ass files. This brings them into the same graph as everything else.",
@@ -394,7 +394,7 @@ public static class ExtendedNodes
                     ("pixelize", "Pixelize", "Both pictures break into growing pixels and swap."),
                     ("radial", "Radial", "A clock-hand sweep reveals the second clip.")) with { Help = "The visual effect used to change from the first clip to the second." },
                 Duration("duration", "Transition length", 1) with { Help = "How long the two clips overlap while the effect plays." },
-                SettingDefinition.Time("offset", "Starts at") with { Help = "Time in the first clip at which the transition begins. Leave empty to start it so that it ends exactly when the first clip ends.", Unit = "time" },
+                SettingDefinition.Time("offset", "Starts at") with { Socket = true, Help = "Time in the first clip at which the transition begins. Leave empty to start it so that it ends exactly when the first clip ends.", Unit = "time" },
                 SettingDefinition.Int("width", "Width (0 = first clip)", 0, 0, 16384) with { Advanced = true, Unit = "px", Help = "Both clips are converted to this size. 0 uses the first clip's size, which is only known when the file can be inspected (Studio mode); in Developer mode set it here." },
                 SettingDefinition.Int("height", "Height (0 = first clip)", 0, 0, 16384) with { Advanced = true, Unit = "px", Help = "Both clips are converted to this height. 0 uses the first clip's height." },
                 SettingDefinition.Number("fps", "Frame rate (0 = first clip)", 0, 0, 1000) with { Advanced = true, Unit = "fps", Help = "Both clips are converted to this frame rate. 0 uses the first clip's." },
@@ -564,7 +564,7 @@ public static class ExtendedNodes
                 SettingDefinition.Int("scaleWidth", "Overlay width (0 = original)", 0, 0, 16384) with { Unit = "px", Help = "Resizes the overlay to this width, keeping its shape. 0 keeps its own size." },
                 Opacity(1) with { Help = "0 is invisible, 1 is fully opaque. Works with overlays that have no transparency, too." },
                 StartAt("start", "Appears at") with { Help = "When the overlay appears, in seconds. The overlay clip itself is shifted to begin then." },
-                SettingDefinition.Time("end", "Disappears at") with { Help = "When the overlay disappears. Leave empty to keep it until the overlay clip ends.", Unit = "time" },
+                SettingDefinition.Time("end", "Disappears at") with { Socket = true, Help = "When the overlay disappears. Leave empty to keep it until the overlay clip ends.", Unit = "time" },
             },
             HelpText = new NodeHelp("Places one video or image on top of another: logos, watermarks, picture-in-picture and layered edits.",
                 "The overlay is optionally resized and made semi-transparent, then drawn onto the base at the chosen position during the chosen time range. Transparent parts of PNG logos stay transparent.",
@@ -643,8 +643,8 @@ public static class ExtendedNodes
             { Limitations = new[] { "Without a font file FFmpeg uses the system's default font, which needs fontconfig; on Windows choose a .ttf file.",
                                     "Text is positioned with FFmpeg expressions: w, h are the picture's size and text_w, text_h the text's." },
               FfmpegOptions = new[] { "drawtext=text='...':fontsize=48:fontcolor=white:x=..:y=..:enable='between(t,a,b)'" } },
-            SettingDefinition.Text("text", "Text", "Your text here") with { Help = "What to write. Any characters are fine; quotes and colons are handled for you." },
-            SettingDefinition.Path("fontFile", "Font file") with { Help = "A .ttf or .otf file. Leave empty for the system default (needs fontconfig).", Advanced = false },
+            SettingDefinition.Text("text", "Text", "Your text here") with { Socket = true, Help = "What to write. Any characters are fine; quotes and colons are handled for you." },
+            SettingDefinition.Path("fontFile", "Font file") with { Socket = true, Help = "A .ttf or .otf file. Leave empty for the system default (needs fontconfig).", Advanced = false },
             SettingDefinition.Int("fontSize", "Size", 48, 4, 1000) with { Unit = "px", Help = "Height of the letters in pixels." },
             ColorText("color", "Color", "white", "Text color: a name (white, yellow) or hex such as 0xFFCC00."),
             SettingDefinition.Text("x", "X", "(w-text_w)/2") with { Help = "Horizontal position. A number, or an expression: (w-text_w)/2 centres the text." },
@@ -652,7 +652,7 @@ public static class ExtendedNodes
             SettingDefinition.Bool("box", "Background box", true) with { Help = "Draws a semi-transparent box behind the text so it stays readable." },
             ColorText("boxColor", "Box color", "black@0.5", "Color of the box. Add @0.5 for 50% transparency.") with { VisibleWhen = new SettingCondition("box", true) },
             StartAt("start", "Appears at") with { Help = "When the text appears, in seconds." },
-            SettingDefinition.Time("end", "Disappears at") with { Help = "When the text disappears. Leave empty to keep it to the end.", Unit = "time" }));
+            SettingDefinition.Time("end", "Disappears at") with { Socket = true, Help = "When the text disappears. Leave empty to keep it to the end.", Unit = "time" }));
 
         c.Register(new NodeDef(ExtendedNodeIds.VideoCustom, "Custom Video Filter", NodeCategory.Advanced)
         {
@@ -729,8 +729,8 @@ public static class ExtendedNodes
         c.Register(AFx(ExtendedNodeIds.AudioTrim, "Trim Audio", new[] { "cut", "start", "end", "section", "portion" },
             new NodeHelp("Keeps only a section of the audio.", "Samples before the start and after the end are dropped; the kept part starts at time 0.",
                 "Audio edits often need an exact range, or you need to move sound earlier to fix sync.", "Use it on music and voice-over; for whole clips with picture, use Trim Clip."),
-            SettingDefinition.Time("start", "Start", "0") with { Help = "Where to begin keeping audio.", Unit = "time" },
-            SettingDefinition.Time("end", "End") with { Help = "Where to stop. Leave empty to keep everything to the end.", Unit = "time" }));
+            SettingDefinition.Time("start", "Start", "0") with { Socket = true, Help = "Where to begin keeping audio.", Unit = "time" },
+            SettingDefinition.Time("end", "End") with { Socket = true, Help = "Where to stop. Leave empty to keep everything to the end.", Unit = "time" }));
 
         c.Register(new NodeDef(ExtendedNodeIds.AudioMix, "Audio Mix", NodeCategory.AudioProcessing)
         {
@@ -936,7 +936,7 @@ public static class ExtendedNodes
                 SettingDefinition.ChoiceH("mode", "Take", "single", "image-mode",
                     ("single", "One frame", "A single picture at the chosen time."),
                     ("interval", "One frame every N seconds", "A numbered sequence of pictures.")) with { Help = "One picture or a sequence." },
-                SettingDefinition.Time("time", "At time", "0") with { Help = "Which moment to capture.", VisibleWhen = new SettingCondition("mode", "single"), Unit = "time" },
+                SettingDefinition.Time("time", "At time", "0") with { Socket = true, Help = "Which moment to capture.", VisibleWhen = new SettingCondition("mode", "single"), Unit = "time" },
                 SettingDefinition.Number("interval", "Every", 5, 0.04, 3600) with { Unit = "s", Help = "Seconds between pictures.", VisibleWhen = new SettingCondition("mode", "interval") },
                 SettingDefinition.Int("quality", "JPEG quality (2 best - 31 worst)", 3, 2, 31) with { Help = "Only for .jpg files: lower numbers are better and bigger.", Advanced = true },
             },
@@ -1022,7 +1022,7 @@ public static class ExtendedNodes
             InputPorts = new[] { ClipIn("clip", "Clip", "What to send over the network.") with { DocId = "port/output.stream/in/clip" } },
             SettingList = new[]
             {
-                SettingDefinition.Text("url", "Address", "rtmp://localhost/live/stream") with { Help = "Where to send: rtmp://..., rtmps://..., srt://..., udp://..., rtp://... or rtsp://..." },
+                SettingDefinition.Text("url", "Address", "rtmp://localhost/live/stream") with { Socket = true, Help = "Where to send: rtmp://..., rtmps://..., srt://..., udp://..., rtp://... or rtsp://..." },
                 SettingDefinition.Number("videoBitrate", "Video bitrate", 3000, 100, 100000) with { Unit = "kbit/s", Help = "Streaming uses a fixed bitrate so the connection is not overloaded." },
                 SettingDefinition.Text("audioBitrate", "Audio bitrate", "128k") with { DocId = "setting/shared/audio-bitrate", Help = "Bits per second for audio, such as 128k." },
                 SettingDefinition.Int("keyframeSeconds", "Keyframe every", 2, 1, 10) with { Unit = "s", Help = "Streaming services usually require a keyframe every 2 seconds." },

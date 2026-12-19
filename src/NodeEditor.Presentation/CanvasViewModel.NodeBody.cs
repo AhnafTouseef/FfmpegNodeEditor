@@ -22,7 +22,8 @@ public sealed partial class CanvasViewModel
         if (vm.Definition is null) { if (vm.Settings.Count > 0) vm.SetSettings(Array.Empty<SettingViewModel>()); return; }
 
         var reader = _catalog.Settings(vm.Node);
-        var visible = vm.Definition.Settings.Where(s => SettingApplies(s, reader, Mode)).ToList();
+        var driven = Workflow.IncomingTo(vm.Id).Any() ? Core.Values.ValueGraph.DrivenSettings(Workflow, _catalog, vm.Node) : null;
+        var visible = vm.Definition.Settings.Where(s => SettingApplies(s, reader, Mode) && driven?.Contains(s.Id) != true).ToList();   // a field filled in by a socket is hidden
         var signature = string.Join(",", visible.Select(s => s.Id));
         if (signature != vm.SettingsSignature)
         {
@@ -45,9 +46,7 @@ public sealed partial class CanvasViewModel
     {
         if (setting.Hidden) return false;
         if (setting.ExportOnly && mode == WorkflowMode.Local) return false;
-        if (setting.VisibleWhen is not { } when) return true;
-        var expected = when.Value switch { bool b => b ? "true" : "false", var o => Convert.ToString(o, CultureInfo.InvariantCulture) ?? "" };
-        return string.Equals(reader.String(when.SettingId), expected, StringComparison.Ordinal);
+        return setting.AppliesTo(reader);
     }
 
     private void RefreshSettingAvailability()
