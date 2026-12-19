@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using NodeEditor.Core.Graph;
+using NodeEditor.Core.Nodes;
 
 namespace NodeEditor.Presentation;
 
@@ -358,9 +359,56 @@ public sealed partial class CanvasViewModel
         return CanvasMenu(x, y);
     }
 
+    // ------------------------------------------------------------------ numbered stream sockets (Developer mode)
+
+    /// <summary>The node whose "+" row is under the point, if any.</summary>
+    public NodeViewModel? AddSocketAt(double x, double y)
+    {
+        foreach (var n in Nodes)
+        {
+            if (!n.ShowsAddSocket) continue;
+            var (px, py) = NodeLayout.PortAnchor(n.X, n.Y, n.Outputs.Count, false, n.Width);
+            if (Math.Abs(y - py) <= 10 && x >= px - 112 && x <= px + 8) return n;
+        }
+        return null;
+    }
+
+    /// <summary>Adds a socket (or removes the last unconnected one) of a stream kind on a node. Entries are plain data for the shell.</summary>
+    public IReadOnlyList<MenuEntry> SocketMenu(NodeViewModel node)
+    {
+        var entries = new List<MenuEntry>();
+        if (node.Definition is not { } def || def.OutputFamilies.Count == 0) return entries;
+        var reader = _catalog.Settings(node.Node);
+        foreach (var family in def.OutputFamilies)
+            entries.Add(new MenuEntry($"Add {family.DisplayName.ToLowerInvariant()} socket", () => AddSocket(node, family)));
+        entries.Add(MenuEntry.Separator);
+        foreach (var family in def.OutputFamilies)
+        {
+            var count = family.Count(reader);
+            if (count == 0) continue;
+            var last = family.IdFor(count);
+            var free = !Workflow.Connections.Any(c => c.FromNode == node.Id && c.FromPort == last);
+            entries.Add(new MenuEntry($"Remove {family.NameFor(count)}" + (free ? "" : "  (disconnect it first)"), () => RemoveSocket(node, family), free));
+        }
+        return entries;
+    }
+
+    public void AddSocket(NodeViewModel node, PortFamily family)
+    {
+        var id = Editor.AddSocket(node.Id, family.Prefix);
+        Status = id is null ? $"A node cannot have more than {PortFamily.Max} {family.DisplayName.ToLowerInvariant()} sockets." : $"Added {family.NameFor(int.Parse(id[family.Prefix.Length..]))}.";
+    }
+
+    public void RemoveSocket(NodeViewModel node, PortFamily family)
+    {
+        var count = family.Count(_catalog.Settings(node.Node));
+        Status = Editor.RemoveSocket(node.Id, family.Prefix) ? $"Removed {family.NameFor(count)}." : "That socket has a connection. Disconnect it first.";
+    }
+
     private IReadOnlyList<MenuEntry> NodeMenu(NodeViewModel node, double x, double y)
     {
         var many = _selected.Count > 1;
+        var socketItems = !many && node.CanAddSocket ? SocketMenu(node) : Array.Empty<MenuEntry>();
         var items = new List<MenuEntry>
         {
             new(node.Collapsed && !many ? "Expand  (H)" : many && SelectedNodes.All(n => n.Collapsed) ? "Expand  (H)" : "Collapse  (H)", ToggleCollapseSelection),
@@ -388,6 +436,11 @@ public sealed partial class CanvasViewModel
             new("Take out of its frame", RemoveSelectionFromFrames, Workflow.Frames.Any(f => f.Members.Any(_selected.Contains))),
             new("Save as reusable group…", () => SaveTemplateRequested?.Invoke(_selected.ToList()), Templates is not null),
         };
+        if (socketItems.Count > 0)
+        {
+            items.Add(MenuEntry.Separator);
+            items.Add(new("Sockets", null, true, socketItems));
+        }
         return items;
     }
 

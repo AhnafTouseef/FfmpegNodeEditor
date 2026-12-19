@@ -65,7 +65,7 @@ public class CanvasTests
 
         Assert.True(clipOut.IsConnected);
         Assert.True(trim.In("clip").IsConnected);
-        Assert.False(input.Out("audio").IsConnected);
+        Assert.Equal(1, input.Outputs.Count(p => p.IsConnected));      // only the clip socket is wired
 
         // Hit testing agrees with the geometry that is drawn.
         Assert.True(c.PortAt(clipOut.X + 2, clipOut.Y - 1) == clipOut);
@@ -191,17 +191,17 @@ public class CanvasTests
     [Fact]
     public void Dragging_a_connection_lights_up_compatible_and_incompatible_sockets_with_reasons()
     {
-        var c = Ui.NewCanvas();
+        var c = Ui.NewCanvas(WorkflowMode.Export);          // Developer mode: the node declares its own stream sockets
         var input = c.Add("media.input", 0, 0);
         var selectVideo = c.Add("stream.select_video", 300, 0);
         var export = c.Add("clip.export", 300, 200);
 
-        var source = input.Out("video");
+        var source = input.Out("video1");
         c.BeginConnection(source, source.X, source.Y);
         Assert.Equal(PortDragState.Source, source.DragState);
         Assert.Equal(PortDragState.Compatible, selectVideo.In("collection").DragState);
         Assert.Equal(PortDragState.Incompatible, export.In("clip").DragState);
-        Assert.Equal(PortDragState.Incompatible, input.Out("audio").DragState);   // outputs can't take a connection
+        Assert.Equal(PortDragState.Incompatible, input.Out("audio1").DragState);   // outputs can't take a connection
 
         c.UpdateConnection(export.In("clip").X, export.In("clip").Y, export.In("clip"));
         Assert.False(c.Draft!.Feedback!.CanConnect);
@@ -224,7 +224,7 @@ public class CanvasTests
     [Fact]
     public void Only_output_sockets_start_a_connection_and_an_unconnected_input_does_nothing()
     {
-        var c = Ui.NewCanvas();
+        var c = Ui.NewCanvas(WorkflowMode.Export);
         var input = c.Add("media.input", 0, 0);
         var selectAudio = c.Add("stream.select_audio", 300, 0);
 
@@ -233,12 +233,12 @@ public class CanvasTests
         Assert.Null(c.Draft);
 
         // Start at the output, end at the input.
-        Assert.True(c.BeginConnection(input.Out("audio"), 0, 0));
+        Assert.True(c.BeginConnection(input.Out("audio1"), 0, 0));
         Assert.Equal(PortDragState.Compatible, selectAudio.In("collection").DragState);
         var result = c.CompleteConnection(selectAudio.In("collection"));
         Assert.True(result!.Success);
         Assert.Equal(1, c.Connections.Count);
-        Assert.True(c.Connections[0].From == input.Out("audio"));
+        Assert.True(c.Connections[0].From == input.Out("audio1"));
     }
 
     [Fact]
@@ -367,10 +367,14 @@ public class CanvasTests
 
         var input = c.Add("media.input", 0, 0, ("path", multi));
         var pick = c.Add("stream.select_audio", 300, 0, ("mode", "position"), ("value", "9"));
-        c.Wire(input.Out("audio"), pick.In("collection"));
+        Assert.Equal(new[] { "clip" }, input.Outputs.Select(p => p.Id).ToArray());          // Studio mode: nothing to show until the file is known
 
         media.EnsureAsync(multi).GetAwaiter().GetResult();   // what the background request does
         Assert.NotNull(media.Get(multi));
+        c.Refresh();
+        Assert.True(input.Outputs.Any(p => p.Id == "audio2") && !input.Outputs.Any(p => p.Id == "audio3"), "the sockets now match the file: two audio streams");
+        c.Wire(input.Out("audio1"), pick.In("collection"));
+        c.Revalidate();
         Assert.True(c.Report.Items.Any(d => d.NodeId == pick.Id && d.Severity == Severity.Error),
             "selecting audio track 9 of a two-track file should be an error once the file is known:\n" + string.Join("\n", c.Report.Items));
         c.Editor.SetSetting(pick.Id, "value", "2");

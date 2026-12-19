@@ -43,7 +43,10 @@ public static class DocumentationCoverage
                 foreach (var d in Once(new RequiredDoc($"socket/{port.Type.Id}", DocLevel.Quick, $"socket type {port.Type.DisplayName}"))) yield return d;
             }
 
-            foreach (var setting in def.Settings)
+            foreach (var family in def.OutputFamilies)
+                foreach (var d in Once(new RequiredDoc(family.DocId, DocLevel.Quick, $"numbered {family.DisplayName} sockets of {def.DisplayName}"))) yield return d;
+
+            foreach (var setting in def.Settings.Where(s => !s.Hidden))
             {
                 foreach (var d in Once(new RequiredDoc(setting.ResolveDocId(def.TypeId), DocLevel.Quick, $"setting '{setting.DisplayName}' of {def.DisplayName}"))) yield return d;
                 if (setting.Choices is null) continue;

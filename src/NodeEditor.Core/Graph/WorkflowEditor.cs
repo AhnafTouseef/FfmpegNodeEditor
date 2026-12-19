@@ -250,6 +250,45 @@ public sealed class WorkflowEditor
             () => { if (had) node.Settings[settingId] = old; else node.Settings.Remove(settingId); });
     }
 
+    /// <summary>
+    /// Adds one more numbered output socket (the "+" on a Media Input in Developer mode). The new socket is the next number of its kind.
+    /// Returns the new socket's id, or null when the node has no such family or is at the limit.
+    /// </summary>
+    public string? AddSocket(Guid nodeId, string familyPrefix)
+    {
+        var node = Require(nodeId);
+        var def = _catalog.Find(node.TypeId);
+        var family = def?.OutputFamilies.FirstOrDefault(f => f.Prefix == familyPrefix);
+        if (def is null || family is null) return null;
+        var reader = _catalog.Settings(node);
+        var count = family.Count(reader);
+        if (count >= PortFamily.Max) return null;
+        var had = node.Settings.TryGetValue(family.CountSetting, out var old);
+        var next = SettingValue.Normalize(count + 1);
+        Do($"Add {family.DisplayName.ToLowerInvariant()} socket",
+            () => node.Settings[family.CountSetting] = next,
+            () => { if (had) node.Settings[family.CountSetting] = old; else node.Settings.Remove(family.CountSetting); });
+        return family.IdFor(count + 1);
+    }
+
+    /// <summary>Removes the last numbered socket of a family, unless something is connected to it (then nothing changes).</summary>
+    public bool RemoveSocket(Guid nodeId, string familyPrefix)
+    {
+        var node = Require(nodeId);
+        var def = _catalog.Find(node.TypeId);
+        var family = def?.OutputFamilies.FirstOrDefault(f => f.Prefix == familyPrefix);
+        if (def is null || family is null) return false;
+        var count = family.Count(_catalog.Settings(node));
+        if (count <= 0) return false;
+        if (Workflow.Connections.Any(c => c.FromNode == nodeId && c.FromPort == family.IdFor(count))) return false;
+        var had = node.Settings.TryGetValue(family.CountSetting, out var old);
+        var next = SettingValue.Normalize(count - 1);
+        Do($"Remove {family.DisplayName.ToLowerInvariant()} socket",
+            () => node.Settings[family.CountSetting] = next,
+            () => { if (had) node.Settings[family.CountSetting] = old; else node.Settings.Remove(family.CountSetting); });
+        return true;
+    }
+
     /// <summary>Switches Local/Export. Only the target changes: no node, setting or connection is touched.</summary>
     public void SetTarget(TargetProfile target)
     {
@@ -279,7 +318,7 @@ public sealed class WorkflowEditor
         if (fromDef is null || toDef is null)
             return Refuse("UNKNOWN_NODE_TYPE", "Cannot connect a node whose type is not known to this version.", null);
 
-        var outPort = fromDef.GetOutputs(_catalog.Settings(from)).FirstOrDefault(p => p.Id == fromPort);
+        var outPort = fromDef.FindOutput(_catalog.Settings(from), fromPort);
         var inPort = toDef.GetInputs(_catalog.Settings(to)).FirstOrDefault(p => p.Id == toPort);
         if (outPort is null) return Refuse("INVALID_PORT", $"{fromDef.DisplayName} has no output '{fromPort}'.", null);
         if (inPort is null) return Refuse("INVALID_PORT", $"{toDef.DisplayName} has no input '{toPort}'.", null);
@@ -507,7 +546,7 @@ public sealed class WorkflowEditor
         var from = Workflow.FindNode(fromNode); var to = Workflow.FindNode(toNode);
         var fromDef = from is null ? null : _catalog.Find(from.TypeId);
         var toDef = to is null ? null : _catalog.Find(to.TypeId);
-        var outPort = fromDef?.GetOutputs(_catalog.Settings(from!)).FirstOrDefault(p => p.Id == fromPort);
+        var outPort = fromDef?.FindOutput(_catalog.Settings(from!), fromPort);
         var inPort = toDef?.GetInputs(_catalog.Settings(to!)).FirstOrDefault(p => p.Id == toPort);
         if (from is null || to is null || outPort is null || inPort is null || Workflow.WouldCreateCycle(fromNode, toNode)) return direct;
 
@@ -547,7 +586,7 @@ public sealed class WorkflowEditor
         var from = Workflow.FindNode(fromNode); var to = Workflow.FindNode(toNode);
         if (from is null || to is null || Workflow.WouldCreateCycle(fromNode, toNode)) return null;
         var fromDef = _catalog.Find(from.TypeId); var toDef = _catalog.Find(to.TypeId);
-        var outPort = fromDef?.GetOutputs(_catalog.Settings(from)).FirstOrDefault(p => p.Id == fromPort);
+        var outPort = fromDef?.FindOutput(_catalog.Settings(from), fromPort);
         var inPort = toDef?.GetInputs(_catalog.Settings(to)).FirstOrDefault(p => p.Id == toPort);
         if (outPort is null || inPort is null) return null;
         foreach (var (def, _, _) in BridgeCandidates(outPort, inPort)) return def;
@@ -561,7 +600,7 @@ public sealed class WorkflowEditor
         if (from is null || to is null) return Refuse("NODE_NOT_FOUND", "One of the nodes no longer exists.", null);
         var fromDef = _catalog.Find(from.TypeId); var toDef = _catalog.Find(to.TypeId);
         if (fromDef is null || toDef is null) return Refuse("UNKNOWN_NODE_TYPE", "Unknown node type.", null);
-        var outPort = fromDef.GetOutputs(_catalog.Settings(from)).FirstOrDefault(p => p.Id == fromPort);
+        var outPort = fromDef.FindOutput(_catalog.Settings(from), fromPort);
         var inPort = toDef.GetInputs(_catalog.Settings(to)).FirstOrDefault(p => p.Id == toPort);
         if (outPort is null || inPort is null) return Refuse("INVALID_PORT", "No such socket.", null);
         var compat = SocketCompatibility.Check(outPort.Type, inPort.Type);

@@ -117,9 +117,17 @@ until you press Cancel. Progress is shown per job.
 
 **Two modes, one graph** — the dropdown at the top left of the editor: **Studio mode** inspects real files and your FFmpeg;
 **Developer mode** produces commands for another machine and checks nothing locally (and shows the command tab). Switching
-never changes the graph. Settings that only make sense when files cannot be inspected (a Media Input's assumed
-video/audio, size, frame rate and sample rate; an image's assumed size) appear in Developer mode only; Studio mode reads
-those facts from the file itself. Values you typed in Developer mode are kept when you switch back and forth.
+never changes the graph.
+
+**One socket per stream** — a Media Input (and a Subtitle File Input) has a Media Clip socket plus one numbered socket per
+stream: Video 1, Audio 1, Audio 2, Subtitle 1, Data 1, Attachment 1 … In **Studio mode** it shows exactly the streams the
+inspected file has (plus Chapters and Metadata when the file has them); until the file has been inspected only the Media
+Clip socket shows. In **Developer mode**, where files are not inspected, the node shows the streams you declared and a
+**+ Add socket** row under them (right-click the node → Sockets to remove one; a wired socket is never removed or hidden).
+Nothing about a file is assumed: no width, height, frame rate or sample rate is invented. Nodes that need them (Concat
+with "match clips", Transition) take explicit values or stop with a clear message; key-frame spacing falls back to a
+time schedule when the frame rate is unknown. Older projects with the combined Video/Audio sockets load and compile
+unchanged (those sockets show while wired).
 
 **Properties panel** — the panel on the right works like Blender's N panel: **N** (or the small tab on its edge) hides and
 shows it, and the choice is remembered.

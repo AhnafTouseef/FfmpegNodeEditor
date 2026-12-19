@@ -172,8 +172,7 @@ public static class ExtendedCompilers
         var index = c.Session.RegisterInput(path, new[] { "-loop", "1", "-framerate", N(fps), "-t", N(duration) });
         var info = c.Probe(path);
         var v = info?.PrimaryVideo;
-        var w = v?.Width ?? c.Settings.Int("assumeWidth");
-        var h = v?.Height ?? c.Settings.Int("assumeHeight");
+        var w = v?.Width; var h = v?.Height;      // unknown without the file: never guessed
         c.SetOutput("clip", new ClipValue(new MediaRef($"{index}:v:0", false), null,
             new ClipFormat(w, h, fps, N(fps), "1:1", null, null, duration)));
     }
@@ -182,7 +181,9 @@ public static class ExtendedCompilers
     {
         var path = c.Settings.String("path");
         var index = c.Session.RegisterInput(path);
-        c.SetOutput("subtitle", new StreamCollectionValue(index, MediaKind.Subtitle, c.Probe(path)?.OfKind(MediaKind.Subtitle).ToList()));
+        var info = c.Probe(path);
+        c.SetOutput("subtitle", new StreamCollectionValue(index, MediaKind.Subtitle, info?.OfKind(MediaKind.Subtitle).ToList()));
+        StandardCompilers.EmitStreamSockets(c, index, info);
     }
 
     // ============================================================ bridges
@@ -282,8 +283,13 @@ public static class ExtendedCompilers
         if (b.Format.Duration is { } bd && duration > bd)
             throw c.Fail($"The transition ({N(duration)}s) is longer than the second clip ({N(bd)}s).", "Shorten the transition.");
 
-        var w = a.Format.Width ?? 1920; var h = a.Format.Height ?? 1080;
-        var fpsText = a.Format.FpsText ?? "30";
+        var wSetting = c.Settings.Int("width"); var hSetting = c.Settings.Int("height"); var fpsSetting = c.Settings.Double("fps");
+        var wOpt = wSetting > 0 ? wSetting : a.Format.Width;
+        var hOpt = hSetting > 0 ? hSetting : a.Format.Height;
+        var fpsTextOpt = fpsSetting > 0 ? N(fpsSetting) : a.Format.FpsText;
+        if (wOpt is not { } w || hOpt is not { } h || fpsTextOpt is not { } fpsText)
+            throw c.Fail("The size or frame rate of the first clip is not known, so the second clip cannot be matched to it.",
+                "Set the width, height and frame rate on this node (Advanced), or use Studio mode so the files are inspected.");
         var va = NormalizeVideo(c, a.Video, w, h, fpsText);
         var vb = NormalizeVideo(c, b.Video, w, h, fpsText);
         var outV = a.Video.Derive(c.Session.NewLabel("v"));
@@ -301,7 +307,7 @@ public static class ExtendedCompilers
         }
 
         double? total = a.Format.Duration is { } d1 && b.Format.Duration is { } d2 ? d1 + d2 - duration : null;
-        c.SetOutput("clip", new ClipValue(outV, outA, new ClipFormat(w, h, a.Format.Fps, fpsText, "1:1",
+        c.SetOutput("clip", new ClipValue(outV, outA, new ClipFormat(w, h, fpsSetting > 0 ? fpsSetting : a.Format.Fps, fpsText, "1:1",
             outA is null ? null : a.Format.SampleRate ?? 48000, outA is null ? null : (a.Format.Channels == 1 ? 1 : 2), total)));
     }
 
@@ -599,20 +605,29 @@ public static class ExtendedCompilers
             new[] { "-map", $"[{o}]", "-loop", c.Settings.Bool("loop") ? "0" : "-1", path });
     }
 
+    /// <summary>
+    /// A key frame every N seconds. With a known frame rate that is a group-of-pictures length (-g); without one nothing is guessed:
+    /// FFmpeg is asked to force a key frame on a time schedule instead, which needs no frame rate.
+    /// </summary>
+    private static string[] KeyframeArguments(ClipValue clip, int seconds) =>
+        clip.Format.Fps is { } fps
+            ? new[] { "-g", Math.Max(1, (int)Math.Round(fps * seconds)).ToString(CultureInfo.InvariantCulture) }
+            : new[] { "-force_key_frames", $"expr:gte(t,n_forced*{seconds.ToString(CultureInfo.InvariantCulture)})" };
+
     private static void CompileStreamOut(NodeCompileContext c)
     {
         var clip = c.Require<ClipValue>("clip");
         var url = c.Settings.String("url");
         var scheme = ExtendedNodes.StreamScheme(url) ?? throw c.Fail("The stream address has no supported protocol.");
         var kbps = c.Settings.Double("videoBitrate");
-        var key = Math.Max(1, (int)Math.Round((clip.Format.Fps ?? 30) * c.Settings.Int("keyframeSeconds")));
+        var keyframes = KeyframeArguments(clip, c.Settings.Int("keyframeSeconds"));
 
         var args = new List<string>();
         if (clip.Video is not null) { args.Add("-map"); args.Add(clip.Video.AsMapArgument); }
         if (clip.Audio is not null) { args.Add("-map"); args.Add(clip.Audio.AsMapArgument); }
         if (clip.Video is not null)
             args.AddRange(new[] { "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency", "-pix_fmt", "yuv420p",
-                "-b:v", $"{N(kbps)}k", "-maxrate", $"{N(kbps)}k", "-bufsize", $"{N(kbps * 2)}k", "-g", key.ToString(CultureInfo.InvariantCulture) });
+                "-b:v", $"{N(kbps)}k", "-maxrate", $"{N(kbps)}k", "-bufsize", $"{N(kbps * 2)}k" }.Concat(keyframes));
         if (clip.Audio is not null)
             args.AddRange(new[] { "-c:a", "aac", "-b:a", c.Settings.String("audioBitrate"), "-ar", "44100" });
         args.AddRange(SafeTokens(c, c.Settings.String("extraArgs")));
@@ -637,8 +652,8 @@ public static class ExtendedCompilers
         if (clip.Video is not null) { args.Add("-map"); args.Add(clip.Video.AsMapArgument); }
         if (clip.Audio is not null) { args.Add("-map"); args.Add(clip.Audio.AsMapArgument); }
         if (clip.Video is not null)
-            args.AddRange(new[] { "-c:v", "libx264", "-crf", c.Settings.Int("quality").ToString(CultureInfo.InvariantCulture), "-preset", "veryfast", "-pix_fmt", "yuv420p",
-                "-g", Math.Max(1, (int)Math.Round((clip.Format.Fps ?? 30) * c.Settings.Int("segmentSeconds"))).ToString(CultureInfo.InvariantCulture), "-sc_threshold", "0" });
+            args.AddRange(new[] { "-c:v", "libx264", "-crf", c.Settings.Int("quality").ToString(CultureInfo.InvariantCulture), "-preset", "veryfast", "-pix_fmt", "yuv420p"
+                }.Concat(KeyframeArguments(clip, c.Settings.Int("segmentSeconds"))).Concat(new[] { "-sc_threshold", "0" }));
         if (clip.Audio is not null) args.AddRange(new[] { "-c:a", "aac", "-b:a", "128k" });
         args.AddRange(new[] { "-f", "hls", "-hls_time", c.Settings.Int("segmentSeconds").ToString(CultureInfo.InvariantCulture), "-hls_playlist_type", "vod", path });
         c.Session.SetSink(path, c.Settings.Bool("overwrite"), args);

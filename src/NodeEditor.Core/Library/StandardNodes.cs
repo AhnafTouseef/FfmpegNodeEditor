@@ -61,23 +61,33 @@ public static class StandardNodes
             OutputPorts = new[]
             {
                 new PortDefinition("clip", "Clip", SocketType.Clip),
-                new PortDefinition("video", "Video streams", SocketType.Collection(MediaKind.Video)),
-                new PortDefinition("audio", "Audio streams", SocketType.Collection(MediaKind.Audio)),
-                new PortDefinition("subtitle", "Subtitle streams", SocketType.Collection(MediaKind.Subtitle)),
-                new PortDefinition("data", "Data streams", SocketType.Collection(MediaKind.Data)),
-                new PortDefinition("attachments", "Attachments", SocketType.Collection(MediaKind.Attachment)),
-                new PortDefinition("chapters", "Chapters", SocketType.Chapters),
-                new PortDefinition("metadata", "Metadata", SocketType.Metadata),
+                // One socket per stream is drawn through the families below; these combined sockets stay for projects that use them.
+                new PortDefinition("video", "Video streams", SocketType.Collection(MediaKind.Video)) { HiddenUnlessConnected = true },
+                new PortDefinition("audio", "Audio streams", SocketType.Collection(MediaKind.Audio)) { HiddenUnlessConnected = true },
+                new PortDefinition("subtitle", "Subtitle streams", SocketType.Collection(MediaKind.Subtitle)) { HiddenUnlessConnected = true },
+                new PortDefinition("data", "Data streams", SocketType.Collection(MediaKind.Data)) { HiddenUnlessConnected = true },
+                new PortDefinition("attachments", "Attachments", SocketType.Collection(MediaKind.Attachment)) { HiddenUnlessConnected = true },
+                new PortDefinition("chapters", "Chapters", SocketType.Chapters) { PresentWhen = i => i.Chapters.Count > 0 },
+                new PortDefinition("metadata", "Metadata", SocketType.Metadata) { PresentWhen = i => i.Tags.Count > 0 || i.Streams.Any(x => x.Tags.Count > 0) },
+            },
+            Families = new[]
+            {
+                new PortFamily("video", "Video", MediaKind.Video, "videoCount", "port/media.input/out/video-track", 1) { LegacyFlag = "assumeVideo", InsertAfter = "clip",
+                    Help = "One video stream of the file." },
+                new PortFamily("audio", "Audio", MediaKind.Audio, "audioCount", "port/media.input/out/audio-track", 1) { LegacyFlag = "assumeAudio", InsertAfter = "clip",
+                    Help = "One audio stream of the file." },
+                new PortFamily("subtitle", "Subtitle", MediaKind.Subtitle, "subtitleCount", "port/media.input/out/subtitle-track") { InsertAfter = "clip",
+                    Help = "One subtitle track of the file." },
+                new PortFamily("data", "Data", MediaKind.Data, "dataCount", "port/media.input/out/data-track") { InsertAfter = "clip",
+                    Help = "One data track of the file (timecode, telemetry)." },
+                new PortFamily("attachment", "Attachment", MediaKind.Attachment, "attachmentCount", "port/media.input/out/attachment-track") { InsertAfter = "clip",
+                    Help = "One file attached to the container (a font, cover art)." },
             },
             SettingList = new[]
             {
                 SettingDefinition.Path("path", "File"),
-                SettingDefinition.Bool("assumeVideo", "Assume it has video", true) with { Advanced = true, ExportOnly = true },
-                SettingDefinition.Bool("assumeAudio", "Assume it has audio", true) with { Advanced = true, ExportOnly = true },
-                SettingDefinition.Int("assumeWidth", "Assumed width", 1920, 1, 16384) with { Advanced = true, ExportOnly = true, Unit = "px" },
-                SettingDefinition.Int("assumeHeight", "Assumed height", 1080, 1, 16384) with { Advanced = true, ExportOnly = true, Unit = "px" },
-                SettingDefinition.Number("assumeFps", "Assumed frame rate", 30, 1, 1000) with { Advanced = true, ExportOnly = true, Unit = "fps" },
-                SettingDefinition.Int("assumeSampleRate", "Assumed audio sample rate", 48000, 8000, 384000) with { Advanced = true, ExportOnly = true, Unit = "Hz" },
+                CountSetting("videoCount", 1), CountSetting("audioCount", 1), CountSetting("subtitleCount", 0),
+                CountSetting("dataCount", 0), CountSetting("attachmentCount", 0),
             },
             Validator = ValidateMediaInput,
         });
@@ -223,6 +233,10 @@ public static class StandardNodes
     // Definitions that need a little code
     // =====================================================================================
 
+    /// <summary>How many sockets of one kind a node declares in Developer mode. Never shown as a field: the "+" on the node changes it.</summary>
+    internal static SettingDefinition CountSetting(string id, int defaultCount) =>
+        SettingDefinition.Int(id, id, defaultCount, 0, PortFamily.Max) with { Hidden = true };
+
     private static NodeDef MakeSelector(string typeId, string name, MediaKind kind) => new(typeId, name, NodeCategory.StreamManagement)
     {
         KeywordList = new[] { "pick", "choose", "track", "language", "stream", kind.Noun() },
@@ -258,6 +272,7 @@ public static class StandardNodes
         }
 
         var info = ctx.Environment.Media?.Get(path);
+        ValidateStreamSockets(ctx, info);
         if (ctx.Mode == WorkflowMode.Local)
         {
             if (!File.Exists(path))
@@ -277,8 +292,26 @@ public static class StandardNodes
 
         if (info is null)
             ctx.Info("STREAMS_ASSUMED",
-                $"Developer mode: '{path}' was not inspected. The streams are taken from this node's assumed values.",
-                "In Developer mode, open the node's advanced settings to say whether it has video and audio, and its size, frame rate and sample rate.", "path");
+                $"Developer mode: '{path}' was not inspected. Which streams it has is whatever sockets this node shows; its size, frame rate and sample rate are unknown here.",
+                "Use the \"+\" on the node to add a socket for each stream the file will have. Nodes that need the size or frame rate ask for it where it is used.", "path");
+    }
+
+    /// <summary>
+    /// A numbered stream socket that something is connected to, on a file that does not have that many streams of the kind.
+    /// Only checked once the file has been inspected; without it there is nothing to compare with.
+    /// </summary>
+    internal static void ValidateStreamSockets(NodeValidationContext ctx, MediaInfo? info)
+    {
+        if (info is null) return;
+        foreach (var c in ctx.Workflow.Connections.Where(c => c.FromNode == ctx.Node.Id))
+            foreach (var family in ctx.Definition.OutputFamilies)
+                if (family.TryParse(c.FromPort, out var number) && number > info.OfKind(family.Kind).Count())
+                {
+                    var have = info.OfKind(family.Kind).Count();
+                    ctx.Error("STREAM_SOCKET_MISSING",
+                        $"{family.NameFor(number)} is connected, but this file has {(have == 0 ? "no" : "only " + have)} {family.Kind.Noun()} stream{(have == 1 ? "" : "s")}.",
+                        "Reconnect the wire to a socket the file has, or choose a different file.", portId: c.FromPort);
+                }
     }
 
     private static void ValidateSelector(NodeValidationContext ctx, MediaKind kind)

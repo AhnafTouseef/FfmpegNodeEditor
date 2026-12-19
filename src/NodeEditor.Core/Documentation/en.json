@@ -95,14 +95,14 @@
   },
   {
    "id": "concept/workflow-modes",
-   "title": "Local and Export mode",
+   "title": "Studio and Developer mode",
    "quick": "Local runs on this computer with its FFmpeg. Export builds commands for another machine and assumes nothing about this one.",
-   "what": "Both modes edit the same workflow. In Local mode the editor inspects your real files and checks what your installed FFmpeg supports. In Export mode it only uses what you state: the 'assumed' file details on Media Input and the target's FFmpeg version and encoders.",
+   "what": "Both modes edit the same workflow. In Studio mode the editor inspects your real files and checks what your installed FFmpeg supports. In Developer mode it only uses what you state: whether each Media Input has video and audio, and the target's FFmpeg version and encoders.",
    "why": "You can design a workflow without owning the right FFmpeg build, then hand the commands to a server or another computer. Switching modes never removes or changes nodes or settings.",
    "whenToUse": "Use Local to run here. Use Export to prepare commands for a render machine, a colleague or a script.",
    "limitations": [
-    "In Export mode this editor cannot know whether the other machine has an encoder or file; it can only warn based on your stated assumptions.",
-    "Running is only available in Local mode."
+    "In Developer mode this editor cannot know whether the other machine has an encoder or file; it can only warn based on your stated assumptions.",
+    "Running is only available in Studio mode."
    ],
    "related": [
     "node/media.input",
@@ -224,7 +224,7 @@
     "Connect Audio streams to Select Audio Stream to pick the commentary track."
    ],
    "limitations": [
-    "Without the file (for example in Export mode on another machine) streams are assumed from the 'Assume...' settings and may differ from the real file."
+    "Without the file (for example in Developer mode on another machine) only 'File has video / audio' is declared; its size, frame rate and sample rate stay unknown and nodes that need them ask you to set them where they are used, so nothing is guessed."
    ],
    "related": [
     "concept/stream-selection",
@@ -521,24 +521,54 @@
    }
   },
   {
+   "id": "port/media.input/out/video-track",
+   "title": "Video",
+   "quick": "One video stream of the file. Studio mode shows one socket for each video stream the file has; in Developer mode add them with the + on the node."
+  },
+  {
+   "id": "port/media.input/out/audio-track",
+   "title": "Audio",
+   "quick": "One audio stream of the file. Studio mode shows one socket for each audio stream the file has (a film with two languages shows Audio 1 and Audio 2); in Developer mode add them with the + on the node."
+  },
+  {
+   "id": "port/media.input/out/subtitle-track",
+   "title": "Subtitle",
+   "quick": "One subtitle track of the file. Studio mode shows exactly the tracks the file has; in Developer mode add them with the + on the node."
+  },
+  {
+   "id": "port/media.input/out/data-track",
+   "title": "Data",
+   "quick": "One data track of the file, such as timecode or telemetry. Shown when the file has one; add it with the + in Developer mode."
+  },
+  {
+   "id": "port/media.input/out/attachment-track",
+   "title": "Attachment",
+   "quick": "One file embedded in the container, such as a font or cover image. Shown when the file has one; add it with the + in Developer mode."
+  },
+  {
+   "id": "port/subtitle.input/out/subtitle-track",
+   "title": "Subtitle",
+   "quick": "One subtitle track of the file (an .srt has exactly one). Studio mode shows the tracks the file has; in Developer mode add more with the + on the node."
+  },
+  {
    "id": "port/media.input/out/clip",
    "title": "Clip",
    "quick": "The whole file as one clip: video, audio and subtitles together."
   },
   {
    "id": "port/media.input/out/video",
-   "title": "Video streams",
-   "quick": "Every video stream in the file."
+   "title": "Video streams (combined)",
+   "quick": "Every video stream in the file as one bundle. Older projects use this; new ones use one socket per stream."
   },
   {
    "id": "port/media.input/out/audio",
-   "title": "Audio streams",
-   "quick": "Every audio track in the file."
+   "title": "Audio streams (combined)",
+   "quick": "Every audio track in the file as one bundle. Older projects use this; new ones use one socket per stream."
   },
   {
    "id": "port/media.input/out/subtitle",
-   "title": "Subtitle streams",
-   "quick": "Every subtitle track in the file."
+   "title": "Subtitle streams (combined)",
+   "quick": "Every subtitle track in the file as one bundle. Older projects use this; new ones use one socket per track."
   },
   {
    "id": "port/media.input/out/data",
@@ -677,33 +707,13 @@
   },
   {
    "id": "setting/media.input/assumeVideo",
-   "title": "Assume it has video",
-   "quick": "Used when the file can't be inspected (Export mode): pretend the file has a video stream."
+   "title": "File has video",
+   "quick": "Developer mode only, when the file is not on this machine: say whether the file will contain a picture. Studio mode reads it from the file."
   },
   {
    "id": "setting/media.input/assumeAudio",
-   "title": "Assume it has audio",
-   "quick": "Used when the file can't be inspected: pretend the file has an audio stream."
-  },
-  {
-   "id": "setting/media.input/assumeWidth",
-   "title": "Assumed width",
-   "quick": "Width used for planning when the real file can't be inspected."
-  },
-  {
-   "id": "setting/media.input/assumeHeight",
-   "title": "Assumed height",
-   "quick": "Height used for planning when the real file can't be inspected."
-  },
-  {
-   "id": "setting/media.input/assumeFps",
-   "title": "Assumed frame rate",
-   "quick": "Frame rate used for planning when the real file can't be inspected."
-  },
-  {
-   "id": "setting/media.input/assumeSampleRate",
-   "title": "Assumed audio sample rate",
-   "quick": "Audio sample rate used for planning when the real file can't be inspected."
+   "title": "File has audio",
+   "quick": "Developer mode only, when the file is not on this machine: say whether the file will contain sound. Studio mode reads it from the file."
   },
   {
    "id": "setting/stream.select/mode",

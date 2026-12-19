@@ -73,7 +73,8 @@ internal static class WindowTests
         Check(vm.Canvas.Connections.Count == 2, "second connection made with the mouse");
 
         // --- Incompatible drop explains itself.
-        var video = input.Outputs.First(p => p.Id == "video"); var clipIn = export.Inputs.First(p => p.Id == "clip");
+        vm.Canvas.Mode = NodeEditor.Core.Graph.WorkflowMode.Export; Render();      // Developer mode lists the Media Input's stream sockets
+        var video = input.Outputs.First(p => p.Id == "video1"); var clipIn = export.Inputs.First(p => p.Id == "clip");
         window.MouseDown(Screen(video.X, video.Y), MouseButton.Left);
         window.MouseMove(Screen(clipIn.X, clipIn.Y));
         Check(vm.Canvas.Draft?.Feedback?.CanConnect == false, "hovering an incompatible socket says it won't connect");

@@ -149,6 +149,8 @@ public class FrameFitTests
     public void A_frame_follows_a_collapsing_member()
     {
         var (c, a, b, f) = Grouped();
+        c.Mode = WorkflowMode.Export;                // Developer mode: the Media Input lists its declared sockets and a "+" row
+        for (var i = 0; i < 3; i++) c.Editor.AddSocket(a.Id, "audio");
         var bottom0 = f.Bottom;
         c.ToggleCollapse(a);                         // a Media Input is much taller than a Trim node
         Assert.True(a.Height < 150);
@@ -614,10 +616,8 @@ public class LiveCommandTests
 /// <summary>Settings that only make sense in Developer (Export) mode must not appear in Studio mode.</summary>
 public class ExportOnlySettingTests
 {
-    private static readonly string[] Assumed = { "assumeVideo", "assumeAudio", "assumeWidth", "assumeHeight", "assumeFps", "assumeSampleRate" };
-
     [Fact]
-    public void Media_input_hides_its_assumed_values_in_studio_mode_and_shows_them_in_developer_mode()
+    public void Media_input_has_no_assumed_values_in_any_mode()
     {
         var c = Ui.NewCanvas();
         c.Mode = WorkflowMode.Local;
@@ -626,35 +626,19 @@ public class ExportOnlySettingTests
         Assert.Empty(input.AdvancedSettings);                        // so no empty "Advanced" section either
 
         c.Mode = WorkflowMode.Export;
-        Assert.Equal(6, input.AdvancedSettings.Count);
-        foreach (var id in Assumed) Assert.True(input.Settings.Any(s => s.Id == id), id);
+        Assert.Empty(input.AdvancedSettings);                        // nothing is assumed any more: the sockets on the node are the declaration
+        Assert.Equal(new[] { "path" }, input.Settings.Select(s => s.Id).ToArray());   // and the socket counts are never shown as fields
 
         c.Mode = WorkflowMode.Local;
         Assert.Empty(input.AdvancedSettings);
     }
 
     [Fact]
-    public void Values_typed_in_developer_mode_survive_a_trip_through_studio_mode()
+    public void Image_input_has_no_assumed_size_in_any_mode()
     {
         var c = Ui.NewCanvas();
         c.Mode = WorkflowMode.Export;
-        var input = c.Add(MediaInput, 0, 0, ("path", "in.mp4"), ("assumeWidth", 1280), ("assumeHeight", 720));
-        c.Mode = WorkflowMode.Local;
-        c.Mode = WorkflowMode.Export;
-        var w = input.Settings.First(s => s.Id == "assumeWidth");
-        Assert.Equal("1280", Convert.ToString(c.Workflow.Nodes.First(n => n.Id == input.Id).Settings["assumeWidth"], System.Globalization.CultureInfo.InvariantCulture));
-        Assert.NotNull(w);
-    }
-
-    [Fact]
-    public void Image_input_hides_its_assumed_size_in_studio_mode()
-    {
-        var c = Ui.NewCanvas();
-        c.Mode = WorkflowMode.Local;
         var image = c.Add(ExtendedNodeIds.ImageInput, 0, 0, ("path", "logo.png"));
         Assert.DoesNotContain(image.Settings, s => s.Id is "assumeWidth" or "assumeHeight");
-        c.Mode = WorkflowMode.Export;
-        Assert.Contains(image.Settings, s => s.Id == "assumeWidth");
-        Assert.Contains(image.Settings, s => s.Id == "assumeHeight");
     }
 }

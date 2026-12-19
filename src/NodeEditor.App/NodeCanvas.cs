@@ -427,6 +427,7 @@ public sealed class NodeCanvas : Control
 
         foreach (var p in n.Inputs) if (p.IsShown) DrawPort(context, p, n);
         foreach (var p in n.Outputs) if (p.IsShown) DrawPort(context, p, n);
+        if (n.ShowsAddSocket) DrawAddSocket(context, n);
 
         // Resize grips: shown on the selected node and on the edge being hovered.
         foreach (var side in new[] { CanvasViewModel.EdgeSide.Left, CanvasViewModel.EdgeSide.Right })
@@ -455,6 +456,19 @@ public sealed class NodeCanvas : Control
         }
         context.DrawGeometry(fill, pen, g);
     }
+
+    /// <summary>The "+" row under a Developer-mode node's outputs: the button that adds another stream socket.</summary>
+    private void DrawAddSocket(DrawingContext context, NodeViewModel n)
+    {
+        var (px, py) = NodeLayout.PortAnchor(n.X, n.Y, n.Outputs.Count, false, n.Width);
+        var rect = new Rect(px - 106, py - 9, 96, 18);
+        var hot = _hoverAddSocket == n;
+        context.DrawRectangle(new SolidColorBrush(Color.Parse(hot ? "#464955" : "#3A3C45")), new Pen(new SolidColorBrush(Color.Parse(hot ? "#7C8090" : "#50525E")), 1), rect, 9, 9);
+        var label = Text("+  Add socket", 11, new SolidColorBrush(Color.Parse("#D5D6DC")));
+        context.DrawText(label, new Point(rect.X + (rect.Width - label.Width) / 2, rect.Y + (rect.Height - label.Height) / 2));
+    }
+
+    private NodeViewModel? _hoverAddSocket;
 
     private void DrawPort(DrawingContext context, PortViewModel p, NodeViewModel owner)
     {
@@ -552,6 +566,13 @@ public sealed class NodeCanvas : Control
                 e.Handled = true;
                 return;
             }
+            else if (_vm.AddSocketAt(p.X, p.Y) is { } addNode)
+            {
+                if (!addNode.IsSelected) _vm.Select(addNode);
+                OpenMenu(screen, _vm.SocketMenu(addNode));
+                e.Handled = true;
+                return;
+            }
             else if (_vm.PortAt(p.X, p.Y) is { } port && _vm.BeginConnection(port, p.X, p.Y))
             {
                 // Only an output starts a line; a connected input lifts its line off (Blender behaviour).
@@ -623,7 +644,11 @@ public sealed class NodeCanvas : Control
     {
         if (_vm is null) return;
         var p = ToCanvas(screen);
-        var entries = _vm.BuildMenu(p.X, p.Y, 8 / _scale);
+        OpenMenu(screen, _vm.BuildMenu(p.X, p.Y, 8 / _scale));
+    }
+
+    private void OpenMenu(Point screen, IReadOnlyList<MenuEntry> entries)
+    {
         LastMenu = entries;
         var menu = new ContextMenu { ItemsSource = ToItems(entries) };
         ContextMenu = menu;
@@ -765,16 +790,18 @@ public sealed class NodeCanvas : Control
     {
         string? tip = null;
         var port = _vm?.PortAt(canvasPoint.X, canvasPoint.Y);
-        var edge = port is null ? _vm?.EdgeAt(canvasPoint.X, canvasPoint.Y, Math.Max(NodeLayout.EdgeGrab, 6 / _scale)) : null;
+        var add = port is null ? _vm?.AddSocketAt(canvasPoint.X, canvasPoint.Y) : null;
+        var edge = port is null && add is null ? _vm?.EdgeAt(canvasPoint.X, canvasPoint.Y, Math.Max(NodeLayout.EdgeGrab, 6 / _scale)) : null;
         if (port is not null) tip = port.Tooltip;
+        else if (add is not null) tip = "Add a socket for another stream this file will have. Developer mode lets you declare streams of a file that is not on this machine.";
         else if (edge is { } e) tip = "Drag to change this node's width. Double-click to reset it.";
         else if (_vm?.NodeAt(canvasPoint.X, canvasPoint.Y) is { } node)
             tip = node.Quick + (node.Diagnostics.Count > 0 ? "\n\n" + node.DiagnosticSummary : "");
         ToolTip.SetTip(this, tip);
 
-        var changed = !ReferenceEquals(_hoverPort, port) || !Equals(_hoverEdge, edge);
-        _hoverPort = port; _hoverEdge = edge;
-        Cursor = edge is not null ? new Cursor(StandardCursorType.SizeWestEast) : null;
+        var changed = !ReferenceEquals(_hoverPort, port) || !Equals(_hoverEdge, edge) || !ReferenceEquals(_hoverAddSocket, add);
+        _hoverPort = port; _hoverEdge = edge; _hoverAddSocket = add;
+        Cursor = edge is not null ? new Cursor(StandardCursorType.SizeWestEast) : add is not null ? new Cursor(StandardCursorType.Hand) : null;
         if (changed) Redraw();
     }
 

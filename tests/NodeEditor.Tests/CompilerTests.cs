@@ -22,6 +22,17 @@ public static class CompileFx
     }
 
     public static string Joined(this FfmpegJob job) => string.Join(" ", job.Arguments);
+
+    /// <summary>A hand-described file with one video stream (index 0) and one audio stream (index 1), so format-dependent tests need no ffmpeg.</summary>
+    public static MediaInfo Clip(string path, int width = 1920, int height = 1080, int fps = 30, int sampleRate = 48000, bool audio = true) => new()
+    {
+        Path = path,
+        Streams = new List<StreamInfo>
+        {
+            new() { Index = 0, Kind = MediaKind.Video, KindIndex = 0, CodecName = "h264", Width = width, Height = height, FrameRate = fps, FrameRateText = fps.ToString(), SampleAspectRatio = "1:1" },
+            new() { Index = 1, Kind = MediaKind.Audio, KindIndex = 0, CodecName = "aac", SampleRate = sampleRate, Channels = 2 },
+        }.Take(audio ? 2 : 1).ToList(),
+    };
 }
 
 public class CompilerGoldenTests
@@ -83,7 +94,7 @@ public class CompilerGoldenTests
     public void Duration_and_frame_based_trims_are_supported()
     {
         var e = Fx.NewEditor();
-        var input = e.Add(MediaInput, ("path", "in.mp4"), ("assumeFps", 25));
+        var input = e.Add(MediaInput, ("path", "in.mp4"));
         var t1 = e.Add(ClipTrim, ("start", "1:30"), ("duration", "10"));
         var t2 = e.Add(ClipTrim, ("unit", "frames"), ("startFrame", 50), ("endFrame", 100));
         var export = e.Add(ClipExport, ("path", "out.mp4"));
@@ -91,7 +102,7 @@ public class CompilerGoldenTests
         e.Link(t1, "clip", t2, "clip");
         e.Link(t2, "clip", export, "clip");
 
-        var graph = e.Compile().OnlyJob().FilterGraph!;
+        var graph = e.Compile(Fx.Provider(CompileFx.Clip("in.mp4", fps: 25))).OnlyJob().FilterGraph!;      // the frame rate comes from the inspected file
         Assert.Contains("trim=start=90:duration=10,setpts", graph);
         Assert.Contains("trim=start_frame=50:end_frame=100,setpts", graph);
         Assert.Contains("atrim=start=2:end=4,asetpts", graph);       // frames converted to seconds at 25 fps
@@ -111,7 +122,7 @@ public class CompilerGoldenTests
         e.Link(ta, "clip", cat, "clip1"); e.Link(tb, "clip", cat, "clip2");
         e.Link(cat, "clip", export, "clip");
 
-        var job = e.Compile().OnlyJob();
+        var job = e.Compile(Fx.Provider(CompileFx.Clip("a.mp4"), CompileFx.Clip("b.mp4"))).OnlyJob();
         Assert.Equal(new[] { "a.mp4", "b.mp4" }, job.InputPaths);
         Assert.Contains("[v1][a2][v3][a4]concat=n=2:v=1:a=1[v5][a6]", job.FilterGraph!);
         Assert.DoesNotContain("scale=", job.FilterGraph!);
@@ -123,17 +134,17 @@ public class CompilerGoldenTests
     {
         var e = Fx.NewEditor();
         var a = e.Add(MediaInput, ("path", "a.mp4"));
-        var b = e.Add(MediaInput, ("path", "b.mp4"), ("assumeWidth", 1280), ("assumeHeight", 720), ("assumeSampleRate", 44100));
+        var b = e.Add(MediaInput, ("path", "b.mp4"));
         var cat = e.Add(ClipConcat);
         var export = e.Add(ClipExport, ("path", "out.mp4"));
         e.Link(a, "clip", cat, "clip1"); e.Link(b, "clip", cat, "clip2");
         e.Link(cat, "clip", export, "clip");
 
-        var graph = e.Compile().OnlyJob().FilterGraph!;
-        Assert.Contains("[1:v:0]scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30[v1]", graph);
-        Assert.Contains("[1:a:0]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo[a2]", graph);
-        Assert.DoesNotContain("[0:v:0]scale", graph);             // the first clip already matches itself
-        Assert.Contains("[0:v:0][0:a:0][v1][a2]concat=n=2:v=1:a=1", graph);
+        var graph = e.Compile(Fx.Provider(CompileFx.Clip("a.mp4"), CompileFx.Clip("b.mp4", 1280, 720, 30, 44100))).OnlyJob().FilterGraph!;
+        Assert.Contains("[1:0]scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30[v1]", graph);
+        Assert.Contains("[1:1]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo[a2]", graph);
+        Assert.DoesNotContain("[0:0]scale", graph);               // the first clip already matches itself
+        Assert.Contains("[0:0][0:1][v1][a2]concat=n=2:v=1:a=1", graph);
     }
 
     [Fact]
@@ -141,17 +152,18 @@ public class CompilerGoldenTests
     {
         var e = Fx.NewEditor();
         var a = e.Add(MediaInput, ("path", "a.mp4"));
-        var b = e.Add(MediaInput, ("path", "b.mp4"), ("assumeWidth", 1280), ("assumeHeight", 720));
+        var b = e.Add(MediaInput, ("path", "b.mp4"));
         var cat = e.Add(ClipConcat, ("normalize", false));
         var export = e.Add(ClipExport, ("path", "out.mp4"));
         e.Link(a, "clip", cat, "clip1"); e.Link(b, "clip", cat, "clip2"); e.Link(cat, "clip", export, "clip");
-        Assert.DoesNotContain("scale=", e.Compile().OnlyJob().FilterGraph!);
+        var media = Fx.Provider(CompileFx.Clip("a.mp4"), CompileFx.Clip("b.mp4", 1280, 720));
+        Assert.DoesNotContain("scale=", e.Compile(media).OnlyJob().FilterGraph!);
 
         e.SetSetting(cat.Id, "normalize", true);
         e.SetSetting(cat.Id, "width", 1280); e.SetSetting(cat.Id, "height", 720);
-        var graph = e.Compile().OnlyJob().FilterGraph!;
-        Assert.Contains("[0:v:0]scale=1280:720", graph);          // now the first clip is the one that differs
-        Assert.DoesNotContain("[1:v:0]scale", graph);
+        var graph = e.Compile(media).OnlyJob().FilterGraph!;
+        Assert.Contains("[0:0]scale=1280:720", graph);            // now the first clip is the one that differs
+        Assert.DoesNotContain("[1:0]scale", graph);
     }
 
     [Fact]
@@ -159,7 +171,7 @@ public class CompilerGoldenTests
     {
         var e = Fx.NewEditor();
         var a = e.Add(MediaInput, ("path", "a.mp4"));
-        var b = e.Add(MediaInput, ("path", "b.mp4"), ("assumeAudio", false));
+        var b = e.Add(MediaInput, ("path", "b.mp4"), ("audioCount", 0));      // a file declared without sound
         var cat = e.Add(ClipConcat);
         var export = e.Add(ClipExport, ("path", "out.mp4"));
         e.Link(a, "clip", cat, "clip1"); e.Link(b, "clip", cat, "clip2"); e.Link(cat, "clip", export, "clip");

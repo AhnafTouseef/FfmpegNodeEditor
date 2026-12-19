@@ -29,6 +29,7 @@ public static class WorkflowValidator
         var defs = new Dictionary<Guid, NodeDefinition>();
         var inputs = new Dictionary<Guid, IReadOnlyList<PortDefinition>>();
         var outputs = new Dictionary<Guid, IReadOnlyList<PortDefinition>>();
+        var readers = new Dictionary<Guid, SettingsReader>();
 
         foreach (var node in nodes)
         {
@@ -45,6 +46,7 @@ public static class WorkflowValidator
             var reader = SettingsReader.For(node, def);
             inputs[node.Id] = def.GetInputs(reader);
             outputs[node.Id] = def.GetOutputs(reader);
+            readers[node.Id] = reader;
         }
 
         string NameOf(NodeInstance n) =>
@@ -66,7 +68,7 @@ public static class WorkflowValidator
             }
             if (!defs.ContainsKey(from.Id) || !defs.ContainsKey(to.Id)) continue; // unknown type already reported
 
-            var outPort = outputs[from.Id].FirstOrDefault(p => p.Id == c.FromPort);
+            var outPort = defs[from.Id].FindOutput(readers.TryGetValue(from.Id, out var fr) ? fr : SettingsReader.For(from, defs[from.Id]), c.FromPort);
             var inPort = inputs[to.Id].FirstOrDefault(p => p.Id == c.ToPort);
             if (outPort is null)
             {

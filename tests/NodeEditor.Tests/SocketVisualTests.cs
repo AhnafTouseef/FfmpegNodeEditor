@@ -91,12 +91,12 @@ public class SocketAppearanceTests
     [Fact]
     public void The_colours_do_not_change_which_connections_are_allowed()
     {
-        var c = Ui.NewCanvas();
+        var c = Ui.NewCanvas(WorkflowMode.Export);
         var input = c.Add("media.input", 0, 0); var trim = c.Add("clip.trim", 500, 0);
         Assert.True(c.Wire(input.Out("clip"), trim.In("clip")).Success);
         var export = c.Add("clip.export", 1000, 0);
-        // A combined video bundle still cannot feed a clip input.
-        Assert.False(c.Wire(input.Out("video"), export.In("clip")).Success);
+        // A single video stream still cannot feed a clip input.
+        Assert.False(c.Wire(input.Out("video1"), export.In("clip")).Success);
     }
 
     [Fact]
@@ -194,7 +194,7 @@ public class NodeWidthAndSettingsTests
     public void Node_height_grows_with_its_settings_and_the_Advanced_section()
     {
         var c = Ui.NewCanvas();
-        var n = c.Add("media.input", 0, 0);
+        var n = c.Add("clip.export", 0, 0);
         Assert.True(n.Settings.Count > 0);
         var closed = n.Height; Assert.True(closed > NodeLayout.HeaderHeight + n.PortRows * NodeLayout.RowHeight);
         c.ToggleAdvanced(n);

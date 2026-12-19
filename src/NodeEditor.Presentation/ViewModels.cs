@@ -99,7 +99,11 @@ public sealed class NodeViewModel : ObservableObject
     /// <summary>The rows the sockets use: all of them, or only the connected ones when collapsed.</summary>
     public int PortRows => Collapsed
         ? Math.Max(Inputs.Count(p => p.IsConnected), Outputs.Count(p => p.IsConnected))
-        : Math.Max(Inputs.Count, Outputs.Count);
+        : Math.Max(Inputs.Count, Outputs.Count + (CanAddSocket ? 1 : 0));
+
+    /// <summary>Developer mode on a node with numbered stream sockets: a "+" row is drawn under the outputs.</summary>
+    public bool CanAddSocket { get; internal set; }
+    public bool ShowsAddSocket => CanAddSocket && !Collapsed;
     public double Height => Collapsed ? NodeLayout.CollapsedHeightFor(PortRows) : NodeLayout.HeightFor(PortRows, BodyHeight);
 
     /// <summary>Every visible setting, in definition order. The inspector shows this same list, so both always agree.</summary>

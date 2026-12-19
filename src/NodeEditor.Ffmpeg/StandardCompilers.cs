@@ -1,5 +1,6 @@
 using System.Globalization;
 using NodeEditor.Core.Library;
+using NodeEditor.Core.Nodes;
 using NodeEditor.Media;
 using static NodeEditor.Core.Library.StandardNodeIds;
 
@@ -51,23 +52,18 @@ public static class StandardCompilers
         }
         else
         {
-            // Export mode without the file: use what the author declared on the node.
-            var hasV = c.Settings.Bool("assumeVideo");
-            var hasA = c.Settings.Bool("assumeAudio");
-            var fps = c.Settings.Double("assumeFps");
+            // Developer mode without the file: only which streams exist is declared (the sockets on the node). Size, frame rate and
+            // sample rate stay unknown on purpose, so nothing guessed is ever written into a command; nodes that need them say so.
+            var families = c.Definition.OutputFamilies;
+            var hasV = families.FirstOrDefault(f => f.Kind == MediaKind.Video)?.Count(c.Settings) > 0;
+            var hasA = families.FirstOrDefault(f => f.Kind == MediaKind.Audio)?.Count(c.Settings) > 0;
             video = hasV ? new MediaRef($"{index}:v:0", false) : null;
             audio = hasA ? new MediaRef($"{index}:a:0", false) : null;
-            format = new ClipFormat(
-                hasV ? c.Settings.Int("assumeWidth") : null,
-                hasV ? c.Settings.Int("assumeHeight") : null,
-                hasV ? fps : null,
-                hasV ? Num(fps) : null,
-                hasV ? "1:1" : null,
-                hasA ? c.Settings.Int("assumeSampleRate") : null,
-                hasA ? 2 : null);
+            format = new ClipFormat(null, null, null, null, null, null, null);
         }
 
         c.SetOutput("clip", new ClipValue(video, audio, format));
+        EmitStreamSockets(c, index, info);
         c.SetOutput("video", new StreamCollectionValue(index, MediaKind.Video, info?.OfKind(MediaKind.Video).ToList()));
         c.SetOutput("audio", new StreamCollectionValue(index, MediaKind.Audio, info?.OfKind(MediaKind.Audio).ToList()));
         c.SetOutput("subtitle", new StreamCollectionValue(index, MediaKind.Subtitle, info?.OfKind(MediaKind.Subtitle).ToList()));
@@ -75,6 +71,28 @@ public static class StandardCompilers
         c.SetOutput("attachments", new StreamCollectionValue(index, MediaKind.Attachment, info?.OfKind(MediaKind.Attachment).ToList()));
         c.SetOutput("chapters", new ChaptersValue(index));
         c.SetOutput("metadata", new MetadataValue(index));
+    }
+
+    /// <summary>
+    /// One value per numbered stream socket. With the file inspected they point at its real streams (and a socket past the last one
+    /// produces nothing, which validation reports). Without it, every number up to the limit points at "the Nth stream of that kind".
+    /// </summary>
+    internal static void EmitStreamSockets(NodeCompileContext c, int inputIndex, MediaInfo? info)
+    {
+        foreach (var f in c.Definition.OutputFamilies)
+        {
+            if (info is not null)
+            {
+                var streams = info.OfKind(f.Kind).ToList();
+                for (var i = 0; i < streams.Count && i < PortFamily.Max; i++)
+                    c.SetOutput(f.IdFor(i + 1), new EncodedStreamValue(new MediaRef($"{inputIndex}:{streams[i].Index}", false), f.Kind, null));
+            }
+            else
+            {
+                for (var i = 1; i <= PortFamily.Max; i++)
+                    c.SetOutput(f.IdFor(i), new EncodedStreamValue(new MediaRef($"{inputIndex}:{f.Kind.Letter()}:{i - 1}", false), f.Kind, null));
+            }
+        }
     }
 
     // ====================================================================== stream selection / decode
@@ -191,7 +209,7 @@ public static class StandardCompilers
                 // Audio has no frames; convert frame numbers to seconds with the clip's frame rate.
                 var fps = clip.Format.Fps ?? throw c.Fail(
                     "Trimming by frame number needs the clip's frame rate, which is not known.",
-                    "Trim by time instead, or (in Developer mode) set the assumed frame rate on the Media Input.");
+                    "Trim by time instead, or switch to Studio mode so the file can be inspected.");
                 var aParts = new List<string>();
                 if (start > 0) aParts.Add($"start={Num(start / fps)}");
                 if (end is { } e2) aParts.Add($"end={Num(e2 / fps)}");
@@ -263,15 +281,18 @@ public static class StandardCompilers
 
         // The common format every segment is converted to (unless it already matches).
         var first = clips[0].Format;
-        var width = c.Settings.Int("width") > 0 ? c.Settings.Int("width") : first.Width ?? 1920;
-        var height = c.Settings.Int("height") > 0 ? c.Settings.Int("height") : first.Height ?? 1080;
-        var fpsSetting = c.Settings.Double("fps");
-        var fpsText = fpsSetting > 0 ? Num(fpsSetting) : first.FpsText ?? "30";
-        var fps = fpsSetting > 0 ? fpsSetting : first.Fps ?? 30;
-        var sampleRate = c.Settings.Int("sampleRate") > 0 ? c.Settings.Int("sampleRate") : first.SampleRate ?? 48000;
+        var normalize = c.Settings.Bool("normalize");
+        var wSetting = c.Settings.Int("width"); var hSetting = c.Settings.Int("height"); var fpsSetting = c.Settings.Double("fps");
+        var width = wSetting > 0 ? wSetting : first.Width ?? 0;
+        var height = hSetting > 0 ? hSetting : first.Height ?? 0;
+        var fps = fpsSetting > 0 ? fpsSetting : first.Fps ?? 0;
+        var fpsText = fpsSetting > 0 ? Num(fpsSetting) : first.FpsText ?? "";
+        if (anyVideo && normalize && (width <= 0 || height <= 0 || fps <= 0))
+            throw c.Fail("The size or frame rate of the clips is not known, so there is nothing to match them to.",
+                "Set the target width, height and frame rate on this node (Advanced), switch off 'Match clips to a common format', or use Studio mode so the files are inspected.");
+        var sampleRate = c.Settings.Int("sampleRate") > 0 ? c.Settings.Int("sampleRate") : first.SampleRate ?? 48000;   // a conversion target, applied to every clip
         var channels = first.Channels is 1 or 6 ? first.Channels!.Value : 2;
         var layout = channels switch { 1 => "mono", 6 => "5.1", _ => "stereo" };
-        var normalize = c.Settings.Bool("normalize");
 
         var pads = new System.Text.StringBuilder();
         foreach (var clip in clips)
@@ -310,7 +331,7 @@ public static class StandardCompilers
 
         c.Session.AddFilter($"{pads}concat=n={count}:v={(anyVideo ? 1 : 0)}:a={(anyAudio ? 1 : 0)}{outputs}");
         c.SetOutput("clip", new ClipValue(outV, outA,
-            new ClipFormat(anyVideo ? width : null, anyVideo ? height : null, anyVideo ? fps : null, anyVideo ? fpsText : null,
+            new ClipFormat(anyVideo && width > 0 ? width : null, anyVideo && height > 0 ? height : null, anyVideo && fps > 0 ? fps : null, anyVideo && fps > 0 ? fpsText : null,
                 anyVideo ? "1:1" : null, anyAudio ? sampleRate : null, anyAudio ? channels : null,
                 clips.All(x => x.Format.Duration is not null) ? clips.Sum(x => x.Format.Duration!.Value) : null)));
     }

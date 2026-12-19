@@ -27,7 +27,7 @@ public sealed partial class CanvasViewModel : ObservableObject
         Editor = editor; _catalog = catalog; Help = help; _media = media;
         help.Target = () => Workflow.Target;
         Editor.Changed += Refresh;
-        _media.Updated += () => UiInvoke(Revalidate);
+        _media.Updated += () => UiInvoke(() => { Refresh(); Revalidate(); });   // the file's streams decide which sockets are drawn
         Refresh();
     }
 
@@ -107,9 +107,14 @@ public sealed partial class CanvasViewModel : ObservableObject
         if (vm.Definition is null) return;
         var settings = _catalog.Settings(vm.Node);
         var inputs = vm.Definition.GetInputs(settings);
-        var outputs = vm.Definition.GetOutputs(settings);
+        // Which output sockets are drawn: what the inspected file has (Studio mode) or what the author declared (Developer mode).
+        var path = settings.OptionalString("path");
+        var info = path is null ? null : _media.Get(path);
+        var outputs = PortVisibility.Outputs(vm.Definition, settings, Mode, info, PortVisibility.ConnectedOutputs(Workflow, vm.Id));
+        var canAdd = Mode == WorkflowMode.Export && vm.Definition.OutputFamilies.Count > 0;
         var signature = string.Join(";", inputs.Select(p => $"i:{p.Id}:{p.Type.Id}:{p.DisplayName}"))
-                      + "|" + string.Join(";", outputs.Select(p => $"o:{p.Id}:{p.Type.Id}:{p.DisplayName}"));
+                      + "|" + string.Join(";", outputs.Select(p => $"o:{p.Id}:{p.Type.Id}:{p.DisplayName}"))
+                      + (canAdd ? "|+" : "");
         if (signature == vm.PortSignature) return;
 
         string Tip(PortDefinition p, bool isInput)
@@ -122,6 +127,7 @@ public sealed partial class CanvasViewModel : ObservableObject
 
         vm.Inputs = inputs.Select((p, i) => new PortViewModel(vm, p, i, true) { Tooltip = Tip(p, true) }).ToList();
         vm.Outputs = outputs.Select((p, i) => new PortViewModel(vm, p, i, false) { Tooltip = Tip(p, false) }).ToList();
+        vm.CanAddSocket = canAdd;
         vm.PortSignature = signature;
     }
 

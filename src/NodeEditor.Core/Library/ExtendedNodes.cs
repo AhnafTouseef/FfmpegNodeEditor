@@ -167,8 +167,6 @@ public static class ExtendedNodes
                 SettingDefinition.Path("path", "Image file") with { Help = "A PNG, JPG, WebP, BMP or other still image." },
                 Duration("duration", "Duration", 5) with { Help = "How long the image should last as a clip. For a logo overlay, make it at least as long as the video it sits on." },
                 Fps(30) with { Help = "Frame rate of the clip made from the image." },
-                SettingDefinition.Int("assumeWidth", "Assumed width", 1920, 1, 16384) with { Advanced = true, ExportOnly = true, DocId = "setting/shared/assumed-width", Help = "Developer mode only: the image's width, because the file is not inspected.", Unit = "px" },
-                SettingDefinition.Int("assumeHeight", "Assumed height", 1080, 1, 16384) with { Advanced = true, ExportOnly = true, DocId = "setting/shared/assumed-height", Help = "Developer mode only: the image's height, because the file is not inspected.", Unit = "px" },
             },
             HelpText = new NodeHelp(
                 "Turns a still image into a clip so it can be overlaid, used as a title card or joined into a slideshow.",
@@ -258,16 +256,22 @@ public static class ExtendedNodes
         {
             KeywordList = new[] { "srt", "ass", "vtt", "captions", "subs", "external subtitles", "sidecar" },
             OutputPorts = new[] { new PortDefinition("subtitle", "Subtitle streams", SocketType.Collection(MediaKind.Subtitle), DocId: "port/subtitle.input/out/subtitle")
-                { Help = "The subtitle tracks found in the file (an .srt has exactly one)." } },
-            SettingList = new[] { SettingDefinition.Path("path", "Subtitle file") with { Help = "An .srt, .ass, .ssa or .vtt file." } },
+                { Help = "The subtitle tracks found in the file, combined. Older projects use this socket; new ones use the numbered sockets.", HiddenUnlessConnected = true } },
+            Families = new[]
+            {
+                new PortFamily("subtitle", "Subtitle", MediaKind.Subtitle, "subtitleCount", "port/subtitle.input/out/subtitle-track", 1)
+                    { Help = "One subtitle track of the file (an .srt has exactly one)." },
+            },
+            SettingList = new[] { SettingDefinition.Path("path", "Subtitle file") with { Help = "An .srt, .ass, .ssa or .vtt file." }, StandardNodes.CountSetting("subtitleCount", 1) },
             HelpText = new NodeHelp("Reads a separate subtitle file so it can be burned into the picture, converted or muxed into a video.",
-                "Works like Media Input but for a subtitle-only file. The subtitle track comes out as a collection that a Select Subtitle Stream node can pick from.",
+                "Works like Media Input but for a subtitle-only file. Each subtitle track gets its own socket (an .srt has one), ready to connect.",
                 "Many subtitles come as separate .srt or .ass files. This brings them into the same graph as everything else.",
                 "Use it when you have subtitles from a different source than the video."),
             Validator = ctx =>
             {
                 var path = ctx.Settings.OptionalString("path");
                 if (path is null) { ctx.Error("PATH_REQUIRED", "No subtitle file has been chosen.", "Select an .srt, .ass or .vtt file.", "path"); return; }
+                StandardNodes.ValidateStreamSockets(ctx, ctx.Environment.Media?.Get(path));
                 if (ctx.Mode == WorkflowMode.Local && !File.Exists(path))
                     ctx.Error("INPUT_FILE_MISSING", $"The file '{path}' does not exist on this machine.", "Choose an existing subtitle file.", "path");
             },
@@ -391,6 +395,9 @@ public static class ExtendedNodes
                     ("radial", "Radial", "A clock-hand sweep reveals the second clip.")) with { Help = "The visual effect used to change from the first clip to the second." },
                 Duration("duration", "Transition length", 1) with { Help = "How long the two clips overlap while the effect plays." },
                 SettingDefinition.Time("offset", "Starts at") with { Help = "Time in the first clip at which the transition begins. Leave empty to start it so that it ends exactly when the first clip ends.", Unit = "time" },
+                SettingDefinition.Int("width", "Width (0 = first clip)", 0, 0, 16384) with { Advanced = true, Unit = "px", Help = "Both clips are converted to this size. 0 uses the first clip's size, which is only known when the file can be inspected (Studio mode); in Developer mode set it here." },
+                SettingDefinition.Int("height", "Height (0 = first clip)", 0, 0, 16384) with { Advanced = true, Unit = "px", Help = "Both clips are converted to this height. 0 uses the first clip's height." },
+                SettingDefinition.Number("fps", "Frame rate (0 = first clip)", 0, 0, 1000) with { Advanced = true, Unit = "fps", Help = "Both clips are converted to this frame rate. 0 uses the first clip's." },
             },
             HelpText = new NodeHelp("Joins two clips with a visual transition (cross-fade, wipe, slide...) instead of a hard cut.",
                 "For the transition length both clips overlap; the effect blends their pictures (xfade) and cross-fades their sound (acrossfade). The second clip is matched to the first clip's size and frame rate first.",

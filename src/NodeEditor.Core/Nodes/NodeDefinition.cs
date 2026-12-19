@@ -1,5 +1,6 @@
 using System.Globalization;
 using NodeEditor.Core.Graph;
+using NodeEditor.Media;
 using NodeEditor.Core.Sockets;
 using NodeEditor.Core.Validation;
 
@@ -57,8 +58,55 @@ public sealed record PortDefinition(
     /// <summary>Quick help shown on hover. Used to build this port's documentation entry when none is written separately.</summary>
     public string? Help { get; init; }
 
+    /// <summary>An older, combined socket kept so projects that use it still load and compile. It is only drawn while something is connected to it.</summary>
+    public bool HiddenUnlessConnected { get; init; }
+
+    /// <summary>Studio mode: show this socket only when the inspected file has what it carries (chapters, tags). Developer mode always shows it.</summary>
+    public Func<MediaInfo, bool>? PresentWhen { get; init; }
+
     public string ResolveDocId(string nodeTypeId, bool isInput) =>
         DocId ?? $"port/{nodeTypeId}/{(isInput ? "in" : "out")}/{Id}";
+}
+
+/// <summary>
+/// A numbered row of output sockets, one per stream: Video 1, Audio 1, Audio 2 ... In Studio mode a node shows exactly as many as the
+/// inspected file has; in Developer mode the author chooses how many (the "+" on the node), because the file is not here to look at.
+/// </summary>
+public sealed record PortFamily(string Prefix, string DisplayName, MediaKind Kind, string CountSetting, string DocId, int DefaultCount = 0)
+{
+    /// <summary>No node can ask for more than this many sockets of one kind.</summary>
+    public const int Max = 64;
+
+    /// <summary>Settings saved by older versions: a Media Input's "assume it has audio" being false meant no audio socket.</summary>
+    public string? LegacyFlag { get; init; }
+    /// <summary>The socket after which the family is listed.</summary>
+    public string InsertAfter { get; init; } = "";
+    public string? Help { get; init; }
+
+    public string IdFor(int number) => Prefix + number.ToString(CultureInfo.InvariantCulture);
+    public string NameFor(int number) => $"{DisplayName} {number}";
+    public SocketType Type => SocketType.Stream(Kind);
+
+    /// <summary>True for "audio2" style ids (a number from 1 to <see cref="Max"/> after the prefix).</summary>
+    public bool TryParse(string id, out int number)
+    {
+        number = 0;
+        if (!id.StartsWith(Prefix, StringComparison.Ordinal) || id.Length == Prefix.Length) return false;
+        var tail = id.AsSpan(Prefix.Length);
+        foreach (var ch in tail) if (ch is < '0' or > '9') return false;
+        if (!int.TryParse(tail, NumberStyles.None, CultureInfo.InvariantCulture, out number)) return false;
+        return number is >= 1 and <= Max && IdFor(number) == id;
+    }
+
+    public PortDefinition Port(int number) => new(IdFor(number), NameFor(number), Type, DocId: DocId) { Help = Help };
+
+    /// <summary>How many sockets the author declared (Developer mode). Projects saved before the counts existed keep what they had.</summary>
+    public int Count(SettingsReader settings)
+    {
+        if (!settings.HasValue(CountSetting))
+            return LegacyFlag is not null && settings.HasValue(LegacyFlag) && !settings.Bool(LegacyFlag) ? 0 : DefaultCount;
+        return Math.Clamp(settings.Int(CountSetting), 0, Max);
+    }
 }
 
 public enum SettingKind { Text, Path, Integer, Number, Boolean, Choice, Time, Folder }
@@ -75,6 +123,8 @@ public sealed record SettingDefinition(string Id, string DisplayName, SettingKin
     public double? Max { get; init; }
     public string? Unit { get; init; }
     public bool Advanced { get; init; }
+    /// <summary>Kept in the project but never shown as a field (a socket count the "+" on the node changes, say).</summary>
+    public bool Hidden { get; init; }
     /// <summary>Only meaningful in Developer (Export) mode, where files are not inspected; hidden in Studio mode. Saved values are kept.</summary>
     public bool ExportOnly { get; init; }
     /// <summary>Groups related choices (e.g. "video-codec") so their explanations are written once and shared.</summary>
@@ -214,6 +264,9 @@ public sealed class SettingsReader
         return _defs.TryGetValue(id, out var d) ? d.Default : null;
     }
 
+    /// <summary>True when the project itself stores a value (not just the definition's default).</summary>
+    public bool HasValue(string id) => IsSetRaw(id);
+
     private bool IsSetRaw(string id) => _values.TryGetValue(id, out var v) && v is not null && v is not "";
 
     public string String(string id) => Raw(id) switch
@@ -282,6 +335,26 @@ public abstract class NodeDefinition
     public abstract IReadOnlyList<PortDefinition> GetInputs(SettingsReader settings);
     public abstract IReadOnlyList<PortDefinition> GetOutputs(SettingsReader settings);
 
+    /// <summary>Numbered per-stream output sockets (empty for most nodes).</summary>
+    public virtual IReadOnlyList<PortFamily> OutputFamilies => Array.Empty<PortFamily>();
+
+    /// <summary>
+    /// Finds an output by id. A numbered socket the node does not currently list (a project saved with three audio sockets,
+    /// opened where the node lists one) is still found, so its connection keeps working.
+    /// </summary>
+    public PortDefinition? FindOutput(SettingsReader settings, string id)
+    {
+        var found = GetOutputs(settings).FirstOrDefault(p => p.Id == id);
+        if (found is not null) return found;
+        foreach (var family in OutputFamilies)
+            if (family.TryParse(id, out var n)) return family.Port(n);
+        return null;
+    }
+
+    /// <summary>The outputs with a chosen number of sockets per family and a filter on the fixed ones. Most nodes ignore both.</summary>
+    public virtual IReadOnlyList<PortDefinition> ComposeOutputs(SettingsReader settings, Func<PortFamily, int> countOf, Func<PortDefinition, bool> include) =>
+        GetOutputs(settings).Where(include).ToList();
+
     /// <summary>A sink produces an output file; every sink becomes at least one execution job.</summary>
     public virtual bool IsSink => false;
 
@@ -315,6 +388,7 @@ public sealed class NodeDef : NodeDefinition
 
     public IReadOnlyList<PortDefinition> InputPorts { get; init; } = Array.Empty<PortDefinition>();
     public IReadOnlyList<PortDefinition> OutputPorts { get; init; } = Array.Empty<PortDefinition>();
+    public IReadOnlyList<PortFamily> Families { get; init; } = Array.Empty<PortFamily>();
     public Func<SettingsReader, IReadOnlyList<PortDefinition>>? DynamicInputs { get; init; }
     public IReadOnlyList<SettingDefinition> SettingList { get; init; } = Array.Empty<SettingDefinition>();
     public IReadOnlyList<string> KeywordList { get; init; } = Array.Empty<string>();
@@ -332,7 +406,28 @@ public sealed class NodeDef : NodeDefinition
     public override IReadOnlyList<PortDefinition> GetInputs(SettingsReader settings) =>
         DynamicInputs?.Invoke(settings) ?? InputPorts;
 
-    public override IReadOnlyList<PortDefinition> GetOutputs(SettingsReader settings) => OutputPorts;
+    public override IReadOnlyList<PortDefinition> GetOutputs(SettingsReader settings) =>
+        Families.Count == 0 ? OutputPorts : ComposeOutputs(settings, f => f.Count(settings), _ => true);
+
+    public override IReadOnlyList<PortFamily> OutputFamilies => Families;
+
+    public override IReadOnlyList<PortDefinition> ComposeOutputs(SettingsReader settings, Func<PortFamily, int> countOf, Func<PortDefinition, bool> include)
+    {
+        var list = new List<PortDefinition>();
+        void AddFamilies(string after)
+        {
+            foreach (var f in Families.Where(f => f.InsertAfter == after))
+                for (var i = 1; i <= Math.Clamp(countOf(f), 0, PortFamily.Max); i++) list.Add(f.Port(i));
+        }
+        AddFamilies("");
+        foreach (var p in OutputPorts.Where(p => !p.HiddenUnlessConnected))
+        {
+            if (include(p)) list.Add(p);
+            AddFamilies(p.Id);
+        }
+        foreach (var p in OutputPorts.Where(p => p.HiddenUnlessConnected && include(p))) list.Add(p);
+        return list;
+    }
 
     public override void Validate(NodeValidationContext context) => Validator?.Invoke(context);
 }

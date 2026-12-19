@@ -192,6 +192,11 @@ public class SourceAndBridgeTests
         Assert.Contains(r.Report.Items, d => d.Message.Contains("length is not known"));
 
         e.SetSetting(t.Id, "offset", "4");
+        r = e.Compile();
+        Assert.False(r.Success);
+        Assert.Contains(r.Report.Items, d => d.Message.Contains("size or frame rate"));      // nothing is guessed about a file that was not inspected
+
+        e.SetSetting(t.Id, "width", 1280); e.SetSetting(t.Id, "height", 720); e.SetSetting(t.Id, "fps", 30);
         Assert.True(e.Compile().Success, string.Join("\n", e.Compile().Report.Items));
     }
 }

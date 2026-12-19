@@ -43,6 +43,7 @@ public sealed partial class CanvasViewModel
 
     private static bool SettingApplies(SettingDefinition setting, SettingsReader reader, WorkflowMode mode)
     {
+        if (setting.Hidden) return false;
         if (setting.ExportOnly && mode == WorkflowMode.Local) return false;
         if (setting.VisibleWhen is not { } when) return true;
         var expected = when.Value switch { bool b => b ? "true" : "false", var o => Convert.ToString(o, CultureInfo.InvariantCulture) ?? "" };
