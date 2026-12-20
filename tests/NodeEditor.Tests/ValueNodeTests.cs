@@ -66,7 +66,7 @@ public class ValueNodeTests
         Assert.Contains("Math", hint);
         var (msg2, hint2) = Explanations.ForConnection(SocketCompatibility.Check(SocketType.Clip, SocketType.Text), SocketType.Clip, SocketType.Text, "Media Input", "Clip", "Export", "File name");
         Assert.Contains("plain value", msg2);
-        Assert.Contains("Text, Math and Time Convert", hint2);
+        Assert.Contains("String, Math and Time Convert", hint2);
     }
 
     // ------------------------------------------------------------------ fields that take a socket
@@ -421,7 +421,7 @@ public class ValueNodeTests
     public void The_Add_menu_lists_the_value_nodes_under_Utilities()
     {
         var group = Fx.Catalog.ByCategory().Single(g => g.Key == NodeCategory.Utility);
-        Assert.Equal(new[] { "Math", "Text", "Time Convert" }, group.Select(d => d.DisplayName).OrderBy(n => n).ToArray());
+        Assert.Equal(new[] { "Math", "String", "Time Convert" }, group.Select(d => d.DisplayName).OrderBy(n => n).ToArray());
         Assert.Contains(ValueNodes.TextId, Fx.Catalog.Search("string").Select(d => d.TypeId));
         Assert.Contains(ValueNodes.TimeId, Fx.Catalog.Search("timecode").Select(d => d.TypeId));
     }

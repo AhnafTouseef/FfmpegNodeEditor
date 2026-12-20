@@ -74,9 +74,8 @@ public sealed class NodeSearchViewModel : ObservableObject
         }
         if (From is null)
         {
-            var q = _query.Trim();
-            foreach (var t in _templates.Items.Where(t => q.Length == 0 || t.Name.Contains(q, StringComparison.OrdinalIgnoreCase)).Take(6).Reverse())
-                Results.Insert(0, new SearchResult("template:" + t.Name, t.Name, "Group", t.Description, true));
+            foreach (var t in FuzzySearch.Rank(_query, _templates.Items, t => t.Name, t => new[] { (t.Description, 0.5) }).Take(6).Reverse())
+                Results.Insert(0, new SearchResult("template:" + t.Item.Name, t.Item.Name, "Group", t.Item.Description, true));
         }
         _selectedIndex = Results.Count == 0 ? -1 : 0;
         Raise(nameof(SelectedIndex)); Raise(nameof(Selected));

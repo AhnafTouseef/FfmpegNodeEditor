@@ -29,7 +29,7 @@ public static class Explanations
             return (
                 $"'{fromPort}' on {fromNode} ({from.DisplayName}) cannot be connected to '{toPort}' on {toNode} ({to.DisplayName}); one carries media and the other a plain value.",
                 to.Form is DataForm.Number or DataForm.Text
-                    ? "Number and Text sockets take values from the Text, Math and Time Convert nodes, not from media."
+                    ? "Number and Text sockets take values from the String, Math and Time Convert nodes, not from media."
                     : $"Connect something that produces {Article(to.DisplayName)}.");
 
         if (problems.Contains(ConnectionProblem.MediaKindMismatch))

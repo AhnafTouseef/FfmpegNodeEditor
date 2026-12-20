@@ -15,7 +15,7 @@ public enum DataForm
     Metadata,
     /// <summary>A number (a size, a length of time, a count). Made by Math and Time Convert nodes.</summary>
     Number,
-    /// <summary>A piece of text (a file name, a folder, a caption). Made by the Text node and the converters.</summary>
+    /// <summary>A piece of text (a file name, a folder, a caption). Made by the String node and the converters.</summary>
     Text,
 }
 

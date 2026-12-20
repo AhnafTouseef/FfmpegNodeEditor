@@ -27,20 +27,18 @@ public sealed class NodeCatalog
     public IEnumerable<IGrouping<NodeCategory, NodeDefinition>> ByCategory() =>
         All.GroupBy(d => d.Category).OrderBy(g => g.Key);
 
-    /// <summary>Every query word must appear in the node's name, type id, category or keywords.</summary>
-    public IEnumerable<NodeDefinition> Search(string query)
-    {
-        var words = query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-        if (words.Length == 0) return All.OrderBy(d => d.DisplayName);
+    /// <summary>
+    /// Fuzzy search over node names, keywords, group names and ids, best match first (see <see cref="FuzzySearch"/>).
+    /// An empty query returns every node by name.
+    /// </summary>
+    public IEnumerable<NodeDefinition> Search(string query) => SearchRanked(query).Select(r => r.Item);
 
-        return All
-            .Select(d => (Def: d, Haystack: string.Join(' ',
-                new[] { d.DisplayName, d.TypeId, d.Category.Display() }.Concat(d.Keywords)).ToLowerInvariant()))
-            .Where(x => words.All(w => x.Haystack.Contains(w.ToLowerInvariant())))
-            .OrderBy(x => x.Def.DisplayName.StartsWith(words[0], StringComparison.OrdinalIgnoreCase) ? 0 : 1)
-            .ThenBy(x => x.Def.DisplayName)
-            .Select(x => x.Def);
-    }
+    /// <summary>Like <see cref="Search"/>, with the score and the letters of the name that matched (for highlighting).</summary>
+    public IReadOnlyList<FuzzyResult<NodeDefinition>> SearchRanked(string query) =>
+        FuzzySearch.Rank(query, All, d => d.DisplayName, d =>
+            d.Keywords.Select(k => (k, 0.75))
+             .Append((d.Category.Display(), 0.5))
+             .Append((d.TypeId.Replace('.', ' ').Replace('_', ' '), 0.4)));
 
     /// <summary>A new node of the given type with every setting at its default.</summary>
     public NodeInstance CreateNode(string typeId, double x = 0, double y = 0)

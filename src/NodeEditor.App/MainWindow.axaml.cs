@@ -218,6 +218,8 @@ public sealed partial class MainWindow : Window
         AddHandler(PointerPressedEvent, OnAnyPress, RoutingStrategies.Tunnel);
         // Escape and the Add menu's keys, before any control has a say.
         AddHandler(KeyDownEvent, OnMenuKey, RoutingStrategies.Tunnel);
+        AddHandler(TextInputEvent, OnMenuText, RoutingStrategies.Tunnel);
+        this.FindControl<NodeCanvas>("Canvas")!.ShortcutsSuspended = () => _vm.AddMenu.IsOpen;     // while the Add menu is up, typing is for its search
 
         _vm.PropertyChanged += (_, e) =>
         {
@@ -263,8 +265,17 @@ public sealed partial class MainWindow : Window
             case Key.Right: _vm.AddMenu.MoveRight(); break;
             case Key.Left: _vm.AddMenu.MoveLeft(); break;
             case Key.Enter: _vm.AddMenu.AcceptActive(); break;
+            case Key.Back: if (!_vm.AddMenu.IsSearching) return; _vm.AddMenu.Backspace(); break;
             default: return;
         }
+        e.Handled = true;
+    }
+
+    /// <summary>Anything typed while the Add menu is open goes into its search, like Blender.</summary>
+    private void OnMenuText(object? sender, TextInputEventArgs e)
+    {
+        if (!_vm.AddMenu.IsOpen || string.IsNullOrEmpty(e.Text)) return;
+        _vm.AddMenu.Type(e.Text);
         e.Handled = true;
     }
 

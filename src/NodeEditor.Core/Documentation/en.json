@@ -220,7 +220,7 @@
   {
    "id": "socket/text",
    "title": "Text",
-   "quick": "A piece of text: a file name, a folder, a path or a caption. Made by the Text node; a number can also be used wherever text is wanted."
+   "quick": "A piece of text: a file name, a folder, a path or a caption. Made by the String node; a number can also be used wherever text is wanted."
   },
   {
    "id": "node/media.input",

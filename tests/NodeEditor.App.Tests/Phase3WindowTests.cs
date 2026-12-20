@@ -132,6 +132,81 @@ internal static class Phase3WindowTests
         window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null); Render();
         Check(!vm.AddMenu.IsOpen && c.Nodes.Count == 2 && c.Nodes[^1].TypeId == wanted, "Enter adds the highlighted node");
 
+        // ---- type-to-search: the menu turns into a fuzzy node search as soon as a letter is typed (Blender style)
+        void TypeText(string text)
+        {
+            foreach (var ch in text)
+            {
+                var key = Enum.TryParse<Key>(char.ToUpperInvariant(ch).ToString(), out var k) ? k : Key.None;
+                window.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, ch.ToString());
+                window.KeyTextInput(ch.ToString());
+            }
+            Render();
+        }
+        void Back() { window.KeyPress(Key.Back, RawInputModifiers.None, PhysicalKey.Backspace, null); Render(); }
+        var before = c.Nodes.Count;
+        Open();
+        Check(!vm.AddMenu.IsSearching && menu.GroupsPanel.IsVisible && !menu.SearchPanel.IsVisible, "a freshly opened menu shows the groups, not the search");
+        TypeText("trim");
+        Check(vm.AddMenu.IsSearching && vm.AddMenu.Query == "trim", $"typing starts the search (query '{vm.AddMenu.Query}')");
+        Check(menu.SearchPanel.IsVisible && !menu.GroupsPanel.IsVisible && !menu.ItemsPanel.IsVisible, "the search list replaces the group columns");
+        Check(menu.QueryText.Contains("trim"), $"the typed text is shown ({menu.QueryText})");
+        Check(menu.ResultRows.Count > 0 && vm.AddMenu.Results.Count == menu.ResultRows.Count, $"results are listed ({menu.ResultRows.Count})");
+        Check(vm.AddMenu.Selected?.Item.Name == "Trim Clip", $"'trim' puts Trim Clip first ({vm.AddMenu.Selected?.Item.Name})");
+        Check(c.Nodes.Count == before, "typing letters does not trigger canvas shortcuts (A/H/X/Space/F)");
+        Shot(window, Path.Combine(shots, "47-add-menu-search.png"));
+        TypeText("x");
+        Check(vm.AddMenu.Query == "trimx", "more text refines the query");
+        Back();
+        Check(vm.AddMenu.Query == "trim", "Backspace removes the last letter");
+        Back(); Back(); Back(); Back();
+        Check(!vm.AddMenu.IsSearching && menu.GroupsPanel.IsVisible && !menu.SearchPanel.IsVisible, "Backspace down to nothing brings the groups back");
+
+        TypeText("tirm");
+        Check(vm.AddMenu.Selected?.Item.Name == "Trim Clip", $"a typo ('tirm') still finds Trim Clip ({vm.AddMenu.Selected?.Item.Name})");
+        TypeText("zzzqqq");
+        Check(vm.AddMenu.IsSearching && vm.AddMenu.Results.Count == 0 && menu.SearchPanel.IsVisible, "a query that matches nothing keeps the search open with an empty list");
+        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null); Render();
+        Check(vm.AddMenu.IsOpen && c.Nodes.Count == before, "Enter with no result adds nothing and keeps the menu open");
+        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null); Render();
+        Check(!vm.AddMenu.IsOpen && !menu.IsVisible && !vm.AddMenu.IsSearching, "Escape closes the search");
+
+        Open();
+        TypeText("fade");
+        var second = vm.AddMenu.Results.Count > 1 ? vm.AddMenu.Results[1].Item.Name : "";
+        window.KeyPress(Key.Down, RawInputModifiers.None, PhysicalKey.ArrowDown, null); Render();
+        Check(second != "" && vm.AddMenu.Selected?.Item.Name == second, $"Down moves the highlight to the next result ({vm.AddMenu.Selected?.Item.Name})");
+        window.KeyPress(Key.Up, RawInputModifiers.None, PhysicalKey.ArrowUp, null); Render();
+        Check(vm.AddMenu.SelectedResult == 0, "Up moves it back");
+        var chosen = vm.AddMenu.Selected!.Item;
+        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null); Render();
+        Check(!vm.AddMenu.IsOpen && c.Nodes.Count == before + 1 && c.Nodes[^1].TypeId == chosen.TypeId, $"Enter adds the highlighted result ({chosen.Name})");
+
+        Open();
+        TypeText("speed");
+        window.MouseMove(CentreOf(menu.ResultRows[0])); Render();
+        var wantedByClick = vm.AddMenu.Selected!.Item;
+        Click(CentreOf(menu.ResultRows[0]));
+        window.MouseMove(Blank()); Render();            // the pointer moves on, as it would for a person
+        Check(!vm.AddMenu.IsOpen && c.Nodes.Count == before + 2 && c.Nodes[^1].TypeId == wantedByClick.TypeId, $"clicking a result adds that node ({wantedByClick.Name})");
+
+        Open(); TypeText("mux");
+        Click(Blank());
+        Check(!vm.AddMenu.IsOpen && !menu.IsVisible && c.Nodes.Count == before + 2, "clicking a blank area closes the search");
+        Open(); TypeText("mux");
+        Click(Blank(), MouseButton.Right);
+        Check(!vm.AddMenu.IsOpen && !menu.IsVisible && c.Nodes.Count == before + 2, "a right-click closes the search");
+        Open();
+        Check(!vm.AddMenu.IsSearching && menu.GroupsPanel.IsVisible, "reopening starts with the groups again, not the old query");
+        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null); Render();
+        // the Add button's menu searches too
+        Click(CentreOf(addButton));
+        TypeText("math");
+        Check(vm.AddMenu.IsSearching && vm.AddMenu.Selected?.Item.Name == "Math", $"the Add button's menu searches as well ({vm.AddMenu.Selected?.Item.Name})");
+        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null); Render();
+        window.MouseMove(Blank()); Render();
+        canvas.Focus();
+
         // the quick-add search and a normal context menu go away the same ways
         c.RequestSearch(100, 100); Render();
         Check(vm.Search.IsOpen, "the quick-add search opens");

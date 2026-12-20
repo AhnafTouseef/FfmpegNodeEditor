@@ -742,10 +742,14 @@ public sealed class NodeCanvas : Control
         Redraw();
     }
 
+    /// <summary>Asked before any single-key shortcut (A, H, X, Space, F…): true while something else, such as the Add menu's search, is taking the typing.</summary>
+    public Func<bool>? ShortcutsSuspended { get; set; }
+
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
         if (_vm is null || e.Handled) return;
+        if (ShortcutsSuspended?.Invoke() == true && e.Key != Key.Escape) return;
         var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
         switch (e.Key)
         {

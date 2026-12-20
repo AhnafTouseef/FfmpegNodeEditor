@@ -80,6 +80,13 @@ to add it where the menu opened; arrow keys and Enter work too. **Escape, a righ
 closes any menu** (Add menu, quick-add search, right-click menus). **Space** or a double-click on empty canvas still opens
 the quick-add search. Right-click a node, line, frame or empty canvas for its menu.
 
+**Searching for a node** — with the Add menu open, just start typing (as in Blender): the group columns turn into a ranked list and
+the keyboard shortcuts (A, H, X, Space…) stay out of the way. **Up/Down** move the highlight, **Enter** or a click adds the node,
+**Backspace** deletes a letter (all of them brings the groups back), **Esc**, a right-click or a click outside closes it. The search is
+fuzzy: whole words and word starts rank first, then letters in order ("ctrm" finds Trim Clip), and small typos are forgiven
+("tirm", "fadee"). It looks at the node name, its keywords (typing "cut" finds Trim Clip), its group and its id, shows the matched
+letters in bold and the group on the right. The quick-add popup (Space / double-click) ranks saved groups the same way.
+
 **Collapsing nodes** — click the arrow at the left of a node's header, or press **H** with nodes selected. A collapsed node
 shows only its title and the sockets that have a line on them, stacked underneath; settings are hidden. Connecting to a
 collapsed node shows that socket. Collapsed state is saved with the project.
@@ -104,7 +111,7 @@ the Preview tab. Play / pause (Space), frame step (`,` and `.`), seek bar, loop,
 and **before / after compare** (split with a draggable divider, or side by side). Renders are cached on disk, so
 previewing an unchanged node again is instant.
 
-**Values: Text, Math and Time Convert** (Add menu → Utilities) — nodes that make plain values instead of media. The **Text**
+**Values: String, Math and Time Convert** (Add menu → Utilities) — nodes that make plain values instead of media. The **String**
 node holds a piece of text (a file name, a folder, a path, a caption). **Math** does add, subtract, multiply, divide, power,
 remainder, smaller / larger, average, absolute value, negate, round (to B decimals), round down / up and square root. **Time
 Convert** turns seconds, milliseconds, minutes, hours, frames or a timecode (`1:30.5`, `00:01:30:12`) into any of those; it

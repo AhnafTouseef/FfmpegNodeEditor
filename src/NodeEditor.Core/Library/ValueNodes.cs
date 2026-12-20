@@ -7,7 +7,7 @@ using NodeEditor.Media;
 namespace NodeEditor.Core.Library;
 
 /// <summary>
-/// Nodes that make plain values instead of media: a piece of text, the result of a sum, a time written another way.
+/// Nodes that make plain values instead of media: a piece of text (the String node), the result of a sum, a time written another way.
 /// Their Number and Text sockets plug into any field that shows a matching socket (a file name, a folder, a trim time, a size).
 /// They never reach FFmpeg: whatever they produce is put into the field that receives it before the command is made.
 /// </summary>
@@ -25,10 +25,10 @@ public static class ValueNodes
 
     public static void Register(NodeCatalog catalog)
     {
-        // ----- Text -----
-        catalog.Register(new NodeDef(TextId, "Text", NodeCategory.Utility)
+        // ----- String -----
+        catalog.Register(new NodeDef(TextId, "String", NodeCategory.Utility)
         {
-            KeywordList = new[] { "string", "name", "file name", "path", "folder", "caption", "constant", "value" },
+            KeywordList = new[] { "text", "string", "name", "file name", "path", "folder", "caption", "constant", "value" },
             OutputPorts = new[]
             {
                 new PortDefinition("text", "Text", SocketType.Text) { Help = "The text typed into this node." },
@@ -39,8 +39,8 @@ public static class ValueNodes
             },
             ValueEvaluator = s => new Dictionary<string, object?> { ["text"] = s.String("value") },
             HelpText = new NodeHelp(
-                "Holds a piece of text and sends it to the Text sockets of other nodes.",
-                "A Text node stores one piece of text: a file name, a folder, a caption. Its output goes to any Text socket, for example the File name or Folder on an output node, or the file on a Media Input.",
+                "Holds a piece of text (a string) and sends it to the Text sockets of other nodes.",
+                "A String node stores one piece of text: a file name, a folder, a caption. Its output goes to any Text socket, for example the File name or Folder on an output node, or the file on a Media Input.",
                 "Typing a name once and sending it to several nodes keeps them in step, and it lets other nodes (a Math node, a Time Convert node) feed the same fields.",
                 "Use it when more than one node needs the same text, or when you want a name or path to live in one clearly labelled place in the graph."),
         });
