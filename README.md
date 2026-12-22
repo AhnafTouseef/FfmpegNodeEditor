@@ -66,7 +66,7 @@ it is saved with the project (old projects open at the standard width).
 
 **Canvas look** — flat dark grey with Blender-style dots: small dots every 20 units, a bigger one every fifth, fading as you zoom out. No lines by default; **Settings → Canvas → Show grid lines** (or the canvas right-click menu) draws faint lines through the dots, and the choice is remembered. Snap to grid uses the same 20-unit spacing.
 
-**Buttons** — one shared style set in `App.axaml`: standard (grey face, 5 px corners, 30 px high), **primary** (accent blue: Run, OK, Apply, Preview selected node, Ask), **flat** (toolbar buttons that show a face on hover), **danger** (Cancel, Stop rendering) and a dimmed disabled state. New windows get it automatically; use `Classes="primary"` etc.
+**Buttons** — one shared style set in `App.axaml`: standard (grey face, 5 px corners, 30 px high), **primary** (accent blue: Run, OK, Apply, Ask), **flat** (toolbar buttons that show a face on hover), **danger** (Cancel, Stop viewing) and a dimmed disabled state. New windows get it automatically; use `Classes="primary"` etc.
 
 **Organising** — double-click a line to add a *reroute point* (drag it, double-click to remove); *frames* group nodes
 under a title and colour (Ctrl+G, drag by the title). A frame that holds nodes **fits them by itself** (bounding box of its nodes plus a margin) and follows them as they move, collapse or resize; drag a node into a frame to put it in, drag it out to take it out (or use *Take out of its frame* in the node's menu, *Release the nodes* on the frame). A frame with nothing in it is a plain rectangle you resize by its corner; alignment guides while dragging; optional
@@ -117,11 +117,15 @@ delay / loudness normalise / frequency filter / channel layout, *clips* that car
 video, audio, GIF, still image and HLS, streaming out to a network address, analysis nodes (volume, loudness, silence,
 black borders, black frames, scene changes), and custom video / audio filter nodes for anything not covered.
 
-**Preview** — select a node and press **Preview** (Ctrl+P): the program renders what that node produces and plays it in
-the Preview tab. Play / pause (Space), frame step (`,` and `.`), seek bar, loop, mute and volume, quality
-(Full / Half / Quarter / Proxy / Cached), a time range to preview, full-screen window (double-click the picture, F11),
-and **before / after compare** (split with a draggable divider, or side by side). Renders are cached on disk, so
-previewing an unchanged node again is instant.
+**Preview (live, Viewer only)** — the Preview tab plays whatever a **Viewer** node is looking at, and nothing else: there is no
+"preview this node" button. FFmpeg runs the graph while you watch and hands the picture and sound to the player as they are made,
+so the first picture shows at once, even for an hour-long source; nothing is rendered or cached first. Play / pause (Space; the
+pictures already decoded stay put, so playing again carries on instantly), frame step (`,` and `.`), seek bar (a jump restarts FFmpeg
+at that time), loop, mute and volume, quality (Full / Half / Quarter / Proxy), a time range, full-screen window (double-click the
+picture, F11), and **before / after compare** of two Viewers (split with a draggable divider, or side by side).
+**Deleting a Viewer, unplugging it, or switching to Developer mode stops playback and ends FFmpeg and the sound player; so does
+closing the program** (every FFmpeg / ffplay the editor starts is tracked and ended on exit, and if the program is killed they end by
+themselves because their input pipe closes).
 
 **Values: String, Math, Time Convert and the string tools** (Add menu → Utilities) — nodes that make plain values instead of media. The **String**
 node holds a piece of text (a file name, a folder, a path, a caption). The string tools follow Blender's set: **Join Strings** (any
@@ -169,8 +173,10 @@ and compile unchanged; those sockets show while wired.
 **Viewer** — a Viewer node (Utility) takes a clip, an encoded stream or decoded frames / samples from any point of the
 graph and shows it in the Preview tab. **Ctrl+Shift+click** a node (or one of its output sockets) and a Viewer is made beside
 it, plugged in and shown; Ctrl+Shift+click another node to move the same Viewer there (click the same node again to step
-through its outputs). The Viewer's "Update when the graph changes" setting re-renders after each edit. Viewing needs
-Studio mode (it inspects and renders real files).
+through its outputs). The Viewer's "Update when the graph changes" setting (on by default) restarts the live preview after each edit,
+keeping your place and whether it was playing. Sockets that take several noodles (the Viewer's Input, Mux's Streams) are drawn as
+**vertical pills**, and their noodles fan out along the pill in the order they were connected. Viewing needs Studio mode (it plays
+real files).
 
 **Mute** — **M** passes a node over: its first compatible input comes out of each output, validation skips it, and a muted
 output node writes nothing. Muted nodes are drawn dashed with "(muted)" in the title.
@@ -192,7 +198,7 @@ Press **F1** (or the **Keys** button) for this list inside the program.
 | Key | Does |
 |---|---|
 | Shift+A | Add menu; type to search (fuzzy). The chosen node follows the cursor until you click |
-| Space | on the canvas: quick-add popup; when a preview is loaded and focus is not in a box: play / pause |
+| Space | on the canvas: quick-add popup; when a Viewer is playing and focus is not in a box: play / pause |
 | G | grab: carry the selected nodes with the mouse; click or Enter drops, Esc or right-click puts back |
 | Shift+D | duplicate and carry the copies (Esc removes them again) |
 | Ctrl+C / V | copy, paste |
@@ -209,7 +215,7 @@ Press **F1** (or the **Keys** button) for this list inside the program.
 | Ctrl+J, Ctrl+G, Alt+P | frame the selection, take it out of its frame |
 | Home, Numpad . (or `.`) | fit everything, fit the selection |
 | N | show / hide the properties panel |
-| `,` / `.` | previous / next frame of a loaded preview |
+| `,` / `.` | previous / next frame of the Viewer |
 | Ctrl+Z, Ctrl+Y | undo, redo |
 | Ctrl+N / O / S | new, open, save |
 | F11, Esc | preview window full screen, close |
@@ -261,7 +267,7 @@ stepping / split compare, parallel jobs, cancellation, failure isolation, settin
 - hardware encoding: NVENC is the only hardware encoder offered in the Encode Video node (other encoders can be used through the extra-arguments box or a custom node); its commands are generated and the GPU limit is tested with stand-ins only, never on a GPU;
 - Windows itself: the code is cross-platform and the paths and command styles are tested, but it was built on Linux.
 
-Known limits: final exports are always rendered (only previews are cached); an export node's trim still decodes from
+Known limits: previews are live and never cached, so seeking far into a long file takes a moment (FFmpeg decodes up to that point); an export node's trim still decodes from
 the start of the file (correct, just slower than input-side seeking); one window / one document at a time.
 
 ## Layout

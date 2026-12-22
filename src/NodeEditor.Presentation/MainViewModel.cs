@@ -75,8 +75,8 @@ public sealed class MainViewModel : ObservableObject
     private CancellationTokenSource? _viewerRefresh;
 
     /// <summary>
-    /// A Viewer set to "Update when the graph changes" renders again a moment after the last edit, so you can tweak a value and watch the
-    /// result. Debounced; skipped while a render is already running and outside Studio mode.
+    /// A Viewer set to "Update when the graph changes" starts again a moment after the last edit (keeping its place and whether it was
+    /// playing), so you can tweak a value and watch the result. Debounced; only outside Developer mode.
     /// </summary>
     private void ScheduleViewerRefresh(CanvasViewModel canvas)
     {
@@ -85,10 +85,10 @@ public sealed class MainViewModel : ObservableObject
         var viewer = canvas.Workflow.FindNode(id);
         if (viewer is null || !canvas.Catalog.Settings(canvas.Workflow, viewer).Bool("autoRefresh")) return;
         var cts = _viewerRefresh = new CancellationTokenSource();
-        _ = Task.Delay(1200, cts.Token).ContinueWith(t =>
+        _ = Task.Delay(500, cts.Token).ContinueWith(t =>
         {
             if (t.IsCanceled) return;
-            UiInvoke(() => { if (!cts.IsCancellationRequested && !Preview.IsRendering) _ = Preview.PreviewAsync(id); });
+            UiInvoke(() => { if (!cts.IsCancellationRequested && Preview.ViewerId == id) _ = Preview.RefreshAsync(); });
         });
     }
     public BackgroundMediaInfo Media => _media;
@@ -221,13 +221,11 @@ public sealed class MainViewModel : ObservableObject
             Settings.Save();
         };
         Preview = new Playback.PreviewViewModel(canvas, _media, () => Execution.FfmpegPath) { UiInvoke = a => UiInvoke(a) };
-        Preview.TrimCache(TimeSpan.FromDays(7));
         oldPreview?.Dispose();
         Search = new NodeSearchViewModel(canvas, Help, Templates);
         AddMenu = new AddMenuViewModel(canvas, Palette);
         Ask = new AskViewModel(canvas, () => Execution.FfmpegPath);
-        canvas.PreviewRequested += id => { _ = Preview.PreviewAsync(id); };
-        canvas.ViewerShown += id => { _autoViewer = id; ShowPreviewRequested?.Invoke(); _ = Preview.PreviewAsync(id); };
+        canvas.ViewerShown += id => { _autoViewer = id; ShowPreviewRequested?.Invoke(); _ = Preview.ViewAsync(id); };
         canvas.RenameNodeRequested += n => RenameNodeRequested?.Invoke(n);
         canvas.RenameFrameRequested += f => Prompt.Open("Group name", f.Title, text => canvas.SetFrameTitle(f, text));
         canvas.SaveTemplateRequested += ids =>

@@ -25,6 +25,7 @@ public static class ProcessRunner
 
         using var process = new Process { StartInfo = psi };
         process.Start();
+        ChildProcesses.Track(process);
         process.StandardInput.Close();
 
         using var reg = ct.Register(() =>

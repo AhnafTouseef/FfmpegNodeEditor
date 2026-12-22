@@ -593,6 +593,13 @@ public sealed class NodeCanvas : Control
         context.DrawGeometry(fill, pen, g);
     }
 
+    private static void DrawRing(DrawingContext context, Point centre, double radius, bool pill, IPen pen)
+    {
+        if (!pill) { context.DrawEllipse(null, pen, centre, radius, radius); return; }
+        var w = NodeLayout.PillWidth + (radius - NodeLayout.PortRadius) * 2; var h = NodeLayout.PillHeight + (radius - NodeLayout.PortRadius) * 2;
+        context.DrawRectangle(null, pen, new Rect(centre.X - w / 2, centre.Y - h / 2, w, h), w / 2, w / 2);
+    }
+
     /// <summary>The "+" row under a Developer-mode node's outputs: the button that adds another stream socket.</summary>
     private void DrawAddSocket(DrawingContext context, NodeViewModel n)
     {
@@ -617,16 +624,23 @@ public sealed class NodeCanvas : Control
         var centre = new Point(p.X, p.Y);
         var radius = NodeLayout.PortRadius + (p.DragState == PortDragState.Compatible || hover ? 1.5 : 0);
 
+        var pill = p.IsInput && p.AllowsMultiple;          // takes several noodles: a vertical pill, like Blender's multi-input sockets
         if (p.DragState == PortDragState.Compatible)
-            context.DrawEllipse(null, new Pen(new SolidColorBrush(Good), 2), centre, radius + 5, radius + 5);
+            DrawRing(context, centre, radius + 5, pill, new Pen(new SolidColorBrush(Good), 2));
         if (p.DragState == PortDragState.Source)
-            context.DrawEllipse(null, new Pen(Brushes.White, 2), centre, radius + 5, radius + 5);
+            DrawRing(context, centre, radius + 5, pill, new Pen(Brushes.White, 2));
 
         // Outline: dark when free, light when connected; the pale types get a visible grey / blue one so they never vanish.
         var light = a.NeedsOutline;
         var outline = p.IsConnected ? (light ? Color.Parse("#5AA9FF") : Color.Parse("#F4F5F8"))
                                     : (light ? Color.Parse("#6F727E") : Color.Parse("#0F1013"));
-        DrawSocketShape(context, centre, radius, a.Shape, new SolidColorBrush(colour), new Pen(new SolidColorBrush(outline), p.IsConnected ? 2 : 1.25));
+        var outlinePen = new Pen(new SolidColorBrush(outline), p.IsConnected ? 2 : 1.25);
+        if (pill)
+        {
+            var w = NodeLayout.PillWidth + (radius - NodeLayout.PortRadius) * 2; var h = NodeLayout.PillHeight + (radius - NodeLayout.PortRadius) * 2;
+            context.DrawRectangle(new SolidColorBrush(colour), outlinePen, new Rect(centre.X - w / 2, centre.Y - h / 2, w, h), w / 2, w / 2);
+        }
+        else DrawSocketShape(context, centre, radius, a.Shape, new SolidColorBrush(colour), outlinePen);
 
         if (p.IsFieldSocket && !owner.Collapsed) return;      // its field's own label sits beside it, inside the node
         var both = owner.Collapsed ? owner.Inputs.Any(q => q.IsShown && q.DisplayIndex == p.DisplayIndex) && owner.Outputs.Any(q => q.IsShown && q.DisplayIndex == p.DisplayIndex)

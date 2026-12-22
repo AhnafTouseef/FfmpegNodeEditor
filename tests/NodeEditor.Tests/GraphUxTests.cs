@@ -327,7 +327,8 @@ public class SearchAndMenuTests
         c.Wire(a.Out("clip"), b.In("clip"));
 
         var nodeMenu = c.BuildMenu(a.X + 20, a.Y + 10);
-        Assert.Contains(nodeMenu, m => m.Header == "Preview this node");
+        Assert.DoesNotContain(nodeMenu, m => m.Header == "Preview this node");
+        Assert.Contains(nodeMenu, m => m.Header.StartsWith("View in a Viewer"));
         Assert.Contains(nodeMenu, m => m.Header == "Delete");
         Assert.False(nodeMenu.First(m => m.Header == "Align").IsEnabled);          // one node: nothing to align to
         Assert.True(a.IsSelected);                                                // the right-clicked node became the selection
@@ -362,12 +363,12 @@ public class SearchAndMenuTests
     {
         var c = Ui.NewCanvas();
         var a = c.Add(MediaInput, 0, 0);
-        Guid previewed = default; NodeViewModel? renamed = null; double sx = 0, sy = 0;
-        c.PreviewRequested += id => previewed = id; c.RenameNodeRequested += n => renamed = n; c.SearchRequested += (x, y, _) => { sx = x; sy = y; };
+        NodeViewModel? renamed = null; double sx = 0, sy = 0;
+        c.RenameNodeRequested += n => renamed = n; c.SearchRequested += (x, y, _) => { sx = x; sy = y; };
         var menu = c.BuildMenu(a.X + 10, a.Y + 10);
-        menu.First(m => m.Header == "Preview this node").Invoke!();
+        Assert.DoesNotContain(menu, m => m.Header == "Preview this node");              // the player only ever plays a Viewer
         menu.First(m => m.Header == "Rename…").Invoke!();
-        Assert.Equal(a.Id, previewed); Assert.Same(a, renamed);
+        Assert.Same(a, renamed);
         c.BuildMenu(2000, 2000).First(m => m.Header == "Add node…").Invoke!();
         Assert.Equal((2000d, 2000d), (sx, sy));
     }

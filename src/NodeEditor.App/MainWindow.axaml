@@ -12,7 +12,6 @@
     <KeyBinding Gesture="Ctrl+D" Command="{Binding DuplicateCommand}" />
     <KeyBinding Gesture="Ctrl+A" Command="{Binding SelectAllCommand}" />
     <KeyBinding Gesture="Delete" Command="{Binding DeleteCommand}" />
-    <KeyBinding Gesture="Ctrl+P" Command="{Binding Preview.PreviewSelectedCommand}" />
   </Window.KeyBindings>
 
   <DockPanel>
@@ -50,7 +49,6 @@
         <CheckBox Content="Minimap" IsChecked="{Binding Canvas.ShowMinimap, Mode=TwoWay}" />
         <Button Classes="flat" Content="Fit" Click="OnFit" ToolTip.Tip="Fit everything (or the selection) in the window (Home, or . for the selection)" />
         <Border Width="1" Background="{StaticResource Stroke}" Margin="6,3" />
-        <Button Content="Preview" Click="OnPreviewClick" ToolTip.Tip="Show what the selected node produces (Ctrl+P)" />
         <Button Name="RunButton" Classes="primary" MinWidth="72" Content="▶  Run" Command="{Binding Execution.RunCommand}" />
         <Button Classes="danger" Content="Cancel" Command="{Binding Execution.CancelCommand}" />
         <Button Name="KeysButton" Classes="flat" Content="Keys" Click="OnShortcuts" ToolTip.Tip="Keyboard and mouse shortcuts (F1)" />
@@ -223,13 +221,13 @@
           </DockPanel>
           <ScrollViewer Grid.Column="1">
             <StackPanel Margin="10,4,4,4" Spacing="6">
-              <Button Classes="primary" Content="Preview selected node" Command="{Binding PreviewSelectedCommand}" HorizontalAlignment="Stretch"
-                      ToolTip.Tip="Renders what the selected node produces (or what flows into an output node) and plays it. Uses the same steps as the final export." />
-              <Button Classes="danger" Content="Stop rendering" Command="{Binding CancelRenderCommand}" IsVisible="{Binding IsRendering}" HorizontalAlignment="Stretch" />
+              <TextBlock Text="{Binding Title}" FontWeight="SemiBold" IsVisible="{Binding HasMedia}" TextTrimming="CharacterEllipsis" />
+              <Button Classes="danger" Content="Stop viewing" Command="{Binding StopCommand}" IsVisible="{Binding HasMedia}" HorizontalAlignment="Stretch"
+                      ToolTip.Tip="Stops playback and everything FFmpeg is doing for it. Deleting the Viewer node does the same." />
               <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Opacity="0.8" />
               <TextBlock Text="Quality" FontWeight="SemiBold" />
               <ComboBox ItemsSource="{Binding Qualities}" SelectedItem="{Binding Quality, Mode=TwoWay}" HorizontalAlignment="Stretch"
-                        ToolTip.Tip="Full: exact size. Half and Quarter: smaller and faster. Proxy: small and light (360p, 15 fps). Cached: play an existing preview of this exact graph without rendering." />
+                        ToolTip.Tip="Full: exact size (at most 1280 wide). Half and Quarter: smaller and faster. Proxy: small and light (360p, 15 fps)." />
               <Grid ColumnDefinitions="*,*">
                 <StackPanel Grid.Column="0" Margin="0,0,3,0"><TextBlock Text="From (s)" Opacity="0.7" /><TextBox Text="{Binding RangeStart, Mode=TwoWay}" Watermark="start" /></StackPanel>
                 <StackPanel Grid.Column="1" Margin="3,0,0,0"><TextBlock Text="Length (s)" Opacity="0.7" /><TextBox Text="{Binding RangeLength, Mode=TwoWay}" Watermark="all" /></StackPanel>
@@ -240,12 +238,11 @@
               <TextBlock Text="{Binding AudioNote}" TextWrapping="Wrap" Foreground="#F5A524" />
               <Border Height="1" Background="#33FFFFFF" Margin="0,4" />
               <TextBlock Text="Compare before / after" FontWeight="SemiBold" />
-              <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding CompareA, Mode=TwoWay}" HorizontalAlignment="Stretch" PlaceholderText="A (before)…" />
-              <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding CompareB, Mode=TwoWay}" HorizontalAlignment="Stretch" PlaceholderText="B (after)…" />
+              <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding CompareA, Mode=TwoWay}" HorizontalAlignment="Stretch" PlaceholderText="Viewer A (before)…" />
+              <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding CompareB, Mode=TwoWay}" HorizontalAlignment="Stretch" PlaceholderText="Viewer B (after)…" />
               <ComboBox ItemsSource="{Binding CompareModes}" SelectedItem="{Binding CompareMode, Mode=TwoWay}" HorizontalAlignment="Stretch" />
               <Button Content="Compare A and B" Command="{Binding CompareCommand}" HorizontalAlignment="Stretch"
-                      ToolTip.Tip="Renders both nodes and plays them in step. Drag the line in the picture to move the split." />
-              <Button Content="Clear preview cache" Command="{Binding ClearCacheCommand}" HorizontalAlignment="Stretch" />
+                      ToolTip.Tip="Plays both Viewers live and in step. Drag the line in the picture to move the split." />
             </StackPanel>
           </ScrollViewer>
         </Grid>

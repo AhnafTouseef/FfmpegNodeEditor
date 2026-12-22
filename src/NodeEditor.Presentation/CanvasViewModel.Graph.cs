@@ -41,7 +41,6 @@ public sealed partial class CanvasViewModel
 
     /// <summary>Asks the shell to open the quick-add popup at a canvas point, optionally for a socket that was dragged onto empty space.</summary>
     public event Action<double, double, PortViewModel?>? SearchRequested;
-    public event Action<Guid>? PreviewRequested;
     public event Action<NodeViewModel>? RenameNodeRequested;
     public event Action<FrameViewModel>? RenameFrameRequested;
     public event Action<IReadOnlyList<Guid>>? SaveTemplateRequested;
@@ -50,7 +49,6 @@ public sealed partial class CanvasViewModel
 
     public void RequestSearch(double x, double y) => SearchRequested?.Invoke(x, y, null);
     public void RequestFit(bool selectionOnly) => FitRequested?.Invoke(selectionOnly);
-    public void RequestPreview(Guid node) => PreviewRequested?.Invoke(node);
     public void RequestRename(FrameViewModel frame) => RenameFrameRequested?.Invoke(frame);
 
     // ------------------------------------------------------------------ frames
@@ -416,7 +414,6 @@ public sealed partial class CanvasViewModel
         {
             new(node.Collapsed && !many ? "Expand  (H)" : many && SelectedNodes.All(n => n.Collapsed) ? "Expand  (H)" : "Collapse  (H)", ToggleCollapseSelection),
             new(SelectedNodes.All(n => n.IsMuted) ? "Unmute  (M)" : "Mute  (M)", ToggleMuteSelection),
-            new("Preview this node", () => PreviewRequested?.Invoke(node.Id), !node.IsUnknown && !many),
             new("View in a Viewer  (Ctrl+Shift+click)", () => ViewNode(node), !node.IsUnknown && !many),
             new("Rename…", () => RenameNodeRequested?.Invoke(node), !many),
             MenuEntry.Separator,

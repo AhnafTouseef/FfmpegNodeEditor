@@ -45,6 +45,15 @@ public static class NodeLayout
     public const double BottomPadding = 8;
     /// <summary>Drawn size of a socket (the circle's radius; a diamond's half-diagonal is a little larger).</summary>
     public const double PortRadius = 6.5;
+    /// <summary>A socket that takes several noodles (Viewer, Mux) is a vertical pill this wide and tall instead of a circle.</summary>
+    public const double PillWidth = 13, PillHeight = 22;
+    /// <summary>Where along a pill the <paramref name="index"/>th of <paramref name="count"/> noodles ends, as an offset from the socket's centre.</summary>
+    public static double PillOffset(int index, int count)
+    {
+        if (count <= 1) return 0;
+        var span = Math.Min(PillHeight - 10, 4.0 * (count - 1));
+        return -span / 2 + span * index / (count - 1);
+    }
     /// <summary>How far from a socket's centre a press still grabs it.</summary>
     public const double PortHitRadius = 13;
     /// <summary>The height of one setting inside a node, and of the "Advanced" heading.</summary>

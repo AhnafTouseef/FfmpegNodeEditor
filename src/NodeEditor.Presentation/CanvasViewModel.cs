@@ -161,11 +161,19 @@ public sealed partial class CanvasViewModel : ObservableObject
         foreach (var n in nodes) n.RefreshGeometry();
         RefitFrames();
 
+        // Several noodles into one pill socket fan out along it, in the order they were connected.
+        var fan = lines.Where(l => l.To is { AllowsMultiple: true }).GroupBy(l => l.To!).ToDictionary(g => g.Key, g => g.ToList());
         foreach (var vm in lines)
         {
             var a = vm.From ?? vm.To;
             var b = vm.To ?? vm.From;
-            if (a is not null && b is not null) vm.SetEndpoints(a.X, a.Y, b.X, b.Y);
+            if (a is not null && b is not null)
+            {
+                var endY = b.Y;
+                if (vm.To is { AllowsMultiple: true } pill && vm.From is not null && fan.TryGetValue(pill, out var group))
+                    endY += NodeLayout.PillOffset(group.IndexOf(vm), group.Count);
+                vm.SetEndpoints(a.X, a.Y, b.X, endY);
+            }
             desired.Add(vm);
         }
         Sync(Connections, desired);
@@ -276,7 +284,9 @@ public sealed partial class CanvasViewModel : ObservableObject
             foreach (var p in n.Inputs.Concat(n.Outputs))
             {
                 if (!p.IsShown) continue;
-                var d = Math.Sqrt((p.X - x) * (p.X - x) + (p.Y - y) * (p.Y - y));
+                // a pill socket is a short vertical bar: distance is measured to the bar, not to its middle
+                var along = p.IsInput && p.AllowsMultiple ? Math.Max(0, Math.Abs(p.Y - y) - (NodeLayout.PillHeight / 2 - NodeLayout.PortRadius)) : Math.Abs(p.Y - y);
+                var d = Math.Sqrt((p.X - x) * (p.X - x) + along * along);
                 if (d <= radius && d < bestDistance) { best = p; bestDistance = d; }
             }
         return best;

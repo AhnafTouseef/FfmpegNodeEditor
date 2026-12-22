@@ -11,19 +11,17 @@ using NodeEditor.Media.Probing;
 
 namespace NodeEditor.Ffmpeg;
 
-/// <summary>How much work a preview does. Lower quality renders faster and plays smoother on slow machines.</summary>
+/// <summary>How much work a preview does. Lower quality decodes faster and plays smoother on slow machines.</summary>
 public enum PreviewQuality
 {
-    /// <summary>Full resolution and frame rate.</summary>
+    /// <summary>Full resolution and frame rate (pictures wider than 1280 pixels are shrunk to that).</summary>
     Full,
     /// <summary>Half the width and height.</summary>
     Half,
     /// <summary>A quarter of the width and height.</summary>
     Quarter,
-    /// <summary>A small, light-weight copy (360 pixels high, at most 15 frames per second).</summary>
+    /// <summary>A small, light-weight picture (360 pixels high, at most 15 frames per second).</summary>
     Proxy,
-    /// <summary>Play an already rendered preview of this exact graph if there is one; otherwise render at half size.</summary>
-    Cached,
 }
 
 public sealed class PreviewRequest
@@ -32,29 +30,87 @@ public sealed class PreviewRequest
     /// <summary>Which output of the node to show. Null picks the first clip, frames or stream output.</summary>
     public string? PortId { get; init; }
     public PreviewQuality Quality { get; init; } = PreviewQuality.Half;
-    /// <summary>Preview only a part: where it starts and how long it runs, in seconds.</summary>
+    /// <summary>Play only a part: where it starts and how long it runs, in seconds.</summary>
     public double? Start { get; init; }
     public double? Duration { get; init; }
-    public required string CacheDirectory { get; init; }
     public IMediaInfoProvider? Media { get; init; }
     public FfmpegCapabilities? Capabilities { get; init; }
 }
 
+/// <summary>
+/// What the live player needs to start one FFmpeg process for a Viewer: the inputs and filters of the graph, and which picture and sound to
+/// take from it. Nothing is written to disk; the picture goes out through a pipe as raw pixels and the sound to a local socket as raw samples.
+/// </summary>
+public sealed class LiveGraph
+{
+    public required IReadOnlyList<string> InputArguments { get; init; }
+    public required IReadOnlyList<string> Filters { get; init; }
+    public MediaRef? Video { get; init; }
+    public MediaRef? Audio { get; init; }
+    /// <summary>Where the part being played starts, in seconds (the "From" box).</summary>
+    public double RangeStart { get; init; }
+    /// <summary>How long the part is, or null for everything from <see cref="RangeStart"/> on.</summary>
+    public double? RangeLength { get; init; }
+
+    public const int SampleRate = 48000;
+    public const int Channels = 2;
+    /// <summary>Bytes of one second of the sound the player receives (16-bit samples).</summary>
+    public const int AudioBytesPerSecond = SampleRate * Channels * 2;
+
+    /// <summary>
+    /// The FFmpeg arguments that play from <paramref name="position"/> seconds into the part (the picture goes to standard output as BGRA pixels).
+    /// Sound is sent to <paramref name="audioUrl"/> (such as tcp://127.0.0.1:5000) as 16-bit samples when given; leave it null for no sound.
+    /// </summary>
+    public IReadOnlyList<string> Arguments(double position, string? audioUrl)
+    {
+        var withAudio = Audio is not null && audioUrl is not null;
+        var maps = new List<string>();
+        if (Video is not null) maps.Add(Video.AsMapArgument);
+        if (withAudio) maps.Add(Audio!.AsMapArgument);
+        var filters = FilterGraphPruner.Prune(Filters.ToList(), maps);
+
+        var args = new List<string> { "-hide_banner", "-nostdin", "-nostats", "-loglevel", "info" };
+        args.AddRange(InputArguments);
+        if (filters.Count > 0) { args.Add("-filter_complex"); args.Add(string.Join(';', filters)); }
+
+        var from = RangeStart + Math.Max(0, position);
+        var left = RangeLength is { } len ? Math.Max(0.01, len - Math.Max(0, position)) : (double?)null;
+        void Window()
+        {
+            if (from > 0) { args.Add("-ss"); args.Add(from.ToString("0.###", CultureInfo.InvariantCulture)); }
+            if (left is { } l) { args.Add("-t"); args.Add(l.ToString("0.###", CultureInfo.InvariantCulture)); }
+        }
+        if (Video is not null)
+        {
+            args.AddRange(new[] { "-map", Video.AsMapArgument, "-an", "-sn", "-c:v", "rawvideo", "-pix_fmt", "bgra" });
+            Window();
+            args.AddRange(new[] { "-f", "rawvideo", "pipe:1" });
+        }
+        if (withAudio)
+        {
+            args.AddRange(new[] { "-map", Audio!.AsMapArgument, "-vn", "-sn", "-c:a", "pcm_s16le", "-ar", SampleRate.ToString(CultureInfo.InvariantCulture), "-ac", Channels.ToString(CultureInfo.InvariantCulture) });
+            Window();
+            args.AddRange(new[] { "-f", "s16le", audioUrl! });
+        }
+        return args;
+    }
+}
+
 public sealed class PreviewPlan
 {
-    public FfmpegJob? Job { get; init; }
-    /// <summary>Where the finished preview lives. Exists already when <see cref="IsCached"/>.</summary>
-    public string? FinalPath { get; init; }
-    public bool IsCached { get; init; }
+    /// <summary>How to play it live. Null when no preview can be made (see <see cref="Problem"/>).</summary>
+    public LiveGraph? Live { get; init; }
     public bool HasVideo { get; init; }
     public bool HasAudio { get; init; }
+    /// <summary>How long the part to play is, when that is known.</summary>
     public double? Duration { get; init; }
     public PreviewQuality EffectiveQuality { get; init; }
+    /// <summary>Identifies what this plan shows: the same text means the same picture and sound.</summary>
     public string? Signature { get; init; }
     public ValidationReport Report { get; init; } = new();
     /// <summary>Set when no preview can be made; says why, in words for the person.</summary>
     public string? Problem { get; init; }
-    public bool CanPlay => Problem is null && (IsCached || Job is not null);
+    public bool CanPlay => Problem is null && Live is not null;
 }
 
 /// <summary>
@@ -136,30 +192,15 @@ public static class PreviewCompiler
         var signature = Signature(session, video, audio, request);
         var wanted = request.Quality;
 
-        if (wanted == PreviewQuality.Cached)
-        {
-            foreach (var q in new[] { PreviewQuality.Full, PreviewQuality.Half, PreviewQuality.Quarter, PreviewQuality.Proxy })
-            {
-                var existing = PathFor(request.CacheDirectory, signature, q);
-                if (File.Exists(existing))
-                    return new PreviewPlan { FinalPath = existing, IsCached = true, HasVideo = video is not null, HasAudio = audio is not null, EffectiveQuality = q, Signature = signature, Report = report, Duration = Length(format, request) };
-            }
-            wanted = PreviewQuality.Half;
-        }
-
-        var finalPath = PathFor(request.CacheDirectory, signature, wanted);
-        if (File.Exists(finalPath))
-            return new PreviewPlan { FinalPath = finalPath, IsCached = true, HasVideo = video is not null, HasAudio = audio is not null, EffectiveQuality = wanted, Signature = signature, Report = report, Duration = Length(format, request) };
-
-        // --- the job ---
+        // --- the live graph: the same inputs and filters the export uses, then the size the picture is shown at ---
         var scaleFilter = wanted switch
         {
-            PreviewQuality.Half => "scale=trunc(iw/4)*2:trunc(ih/4)*2",
-            PreviewQuality.Quarter => "scale=trunc(iw/8)*2:trunc(ih/8)*2",
-            PreviewQuality.Proxy => "scale=trunc(oh*a/2)*2:360:flags=fast_bilinear,fps=15",
-            _ => null,
+            PreviewQuality.Half => "scale=trunc(iw/4)*2:trunc(ih/4)*2:flags=fast_bilinear,setsar=1",
+            PreviewQuality.Quarter => "scale=trunc(iw/8)*2:trunc(ih/8)*2:flags=fast_bilinear,setsar=1",
+            PreviewQuality.Proxy => "scale=trunc(oh*a/2)*2:360:flags=fast_bilinear,setsar=1,fps=15",
+            _ => "scale=min(1280\\,trunc(iw/2)*2):-2:flags=fast_bilinear,setsar=1",
         };
-        var args = new List<string> { "-y" };
+        var args = new List<string>();
         for (var i = 0; i < session.InputPaths.Count; i++)
         {
             args.AddRange(session.InputOptions[i]);
@@ -167,54 +208,20 @@ public static class PreviewCompiler
         }
         var filters = session.Filters.ToList();
         var videoOut = video;
-        if (video is not null && scaleFilter is not null)
+        if (video is not null)
         {
             var label = session.NewLabel("v");
             filters.Add($"{video.AsFilterInput}{scaleFilter}[{label}]");
             videoOut = video.Derive(label);
         }
-        else if (video is not null && wanted == PreviewQuality.Full)
+        var live = new LiveGraph
         {
-            // make sure odd sizes (from crops or rotations) still encode
-            var label = session.NewLabel("v");
-            filters.Add($"{video.AsFilterInput}scale=trunc(iw/2)*2:trunc(ih/2)*2[{label}]");
-            videoOut = video.Derive(label);
-        }
-        {
-            var maps = new List<string>();
-            if (videoOut is not null) maps.Add(videoOut.AsMapArgument);
-            if (audio is not null) maps.Add(audio.AsMapArgument);
-            filters = FilterGraphPruner.Prune(filters, maps);
-        }
-        if (filters.Count > 0) { args.Add("-filter_complex"); args.Add(string.Join(';', filters)); }
-
-        if (videoOut is not null) { args.Add("-map"); args.Add(videoOut.AsMapArgument); }
-        if (audio is not null) { args.Add("-map"); args.Add(audio.AsMapArgument); }
-        if (videoOut is not null)
-        {
-            var crf = wanted switch { PreviewQuality.Full => "20", PreviewQuality.Half => "24", PreviewQuality.Quarter => "27", _ => "28" };
-            args.AddRange(new[] { "-c:v", "libx264", "-preset", "ultrafast", "-crf", crf, "-pix_fmt", "yuv420p", "-g", "12" });
-        }
-        else args.Add("-vn");
-        if (audio is not null) args.AddRange(new[] { "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2" });
-        else args.Add("-an");
-        if (request.Start is { } start && start > 0) { args.Add("-ss"); args.Add(start.ToString("0.###", CultureInfo.InvariantCulture)); }
-        if (request.Duration is { } dur && dur > 0) { args.Add("-t"); args.Add(dur.ToString("0.###", CultureInfo.InvariantCulture)); }
-        var partial = finalPath + ".part";
-        args.AddRange(new[] { "-movflags", "+faststart", "-f", "mp4", partial });
-
-        var job = new FfmpegJob
-        {
-            SinkNodeId = node.Id,
-            Name = "Preview " + def.DisplayName,
-            OutputPath = partial,
-            InputPaths = session.InputPaths.ToList(),
-            FilterGraph = filters.Count > 0 ? string.Join(';', filters) : null,
-            Arguments = args,
+            InputArguments = args, Filters = filters, Video = videoOut, Audio = audio,
+            RangeStart = Math.Max(0, request.Start ?? 0), RangeLength = request.Duration is { } dur && dur > 0 ? dur : null,
         };
         return new PreviewPlan
         {
-            Job = job, FinalPath = finalPath, HasVideo = video is not null, HasAudio = audio is not null,
+            Live = live, HasVideo = video is not null, HasAudio = audio is not null,
             EffectiveQuality = wanted, Signature = signature, Report = report, Duration = Length(format, request),
         };
     }
@@ -229,9 +236,6 @@ public static class PreviewCompiler
     }
 
     private static PreviewPlan Fail(string problem) => new() { Problem = problem };
-
-    public static string PathFor(string cacheDirectory, string signature, PreviewQuality q) =>
-        Path.Combine(cacheDirectory, $"{signature}.{q.ToString().ToLowerInvariant()}.mp4");
 
     private static string Signature(CompileSession session, MediaRef? video, MediaRef? audio, PreviewRequest request)
     {
@@ -248,25 +252,4 @@ public static class PreviewCompiler
         sb.Append(request.Start).Append('|').Append(request.Duration);
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString())))[..20].ToLowerInvariant();
     }
-}
-
-/// <summary>Renders a preview plan to its cache file, writing to a temporary name first so a cancelled or failed render never leaves a broken preview behind.</summary>
-public static class PreviewRenderer
-{
-    public static async Task<(bool Success, string? Path, string? Error)> RenderAsync(
-        PreviewPlan plan, string ffmpegPath, IProgress<JobProgress>? progress = null, CancellationToken ct = default)
-    {
-        if (!plan.CanPlay) return (false, null, plan.Problem);
-        if (plan.IsCached) return (true, plan.FinalPath, null);
-
-        Directory.CreateDirectory(Path.GetDirectoryName(plan.FinalPath!)!);
-        var run = await JobRunner.RunAsync(plan.Job!, ffmpegPath, progress, ct).ConfigureAwait(false);
-        var partial = plan.Job!.OutputPath!;
-        if (run.Cancelled) { TryDelete(partial); return (false, null, "Cancelled."); }
-        if (!run.Success) { TryDelete(partial); return (false, null, run.ErrorOutput); }
-        File.Move(partial, plan.FinalPath!, overwrite: true);
-        return (true, plan.FinalPath, null);
-    }
-
-    private static void TryDelete(string path) { try { File.Delete(path); } catch { /* best effort */ } }
 }

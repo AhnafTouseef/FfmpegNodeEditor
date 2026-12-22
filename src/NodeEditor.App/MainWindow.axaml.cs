@@ -31,6 +31,8 @@ public sealed partial class MainWindow : Window
             if (await ConfirmDiscardAsync("close")) { _closeConfirmed = true; Close(); }
         };
         Opened += async (_, _) => await _vm.DetectFfmpegAsync();
+        // Closing the window ends every program started for viewing or rendering, so nothing keeps playing or working in the background.
+        Closed += (_, _) => { _vm.Preview.Dispose(); NodeEditor.Media.Probing.ChildProcesses.KillAll(); };
         AttachPreview();
         WireOverlays();
         AttachNodeControls();
@@ -90,8 +92,6 @@ public sealed partial class MainWindow : Window
         {
             if (e.PropertyName == nameof(PreviewViewModel.PositionFraction) && !_seekDragging)
                 Dispatcher.UIThread.Post(() => seek.Value = preview.PositionFraction);
-            if (e.PropertyName == nameof(PreviewViewModel.IsRendering) && preview.IsRendering)
-                Dispatcher.UIThread.Post(ShowPreviewTab);
         };
         if (_seekWired) return;
         _seekWired = true;
@@ -108,12 +108,6 @@ public sealed partial class MainWindow : Window
     private void ShowPreviewTab()
     {
         if (this.FindControl<TabControl>("BottomTabs") is { } tabs) tabs.SelectedIndex = 0;
-    }
-
-    private async void OnPreviewClick(object? sender, RoutedEventArgs e)
-    {
-        ShowPreviewTab();
-        await _vm.Preview.PreviewSelectedAsync();
     }
 
     private void OpenFullScreenPreview()

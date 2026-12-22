@@ -93,7 +93,7 @@ public sealed class VideoView : Control
         var a = _bitmaps[0]; var b = _bitmaps[1];
         if (a is null)
         {
-            DrawLabel(context, "No preview yet. Select a node and press Preview.", bounds.Center, 0.6);
+            DrawLabel(context, "Nothing playing. Plug a socket into a Viewer node (Ctrl+Shift+click a node does it).", bounds.Center, 0.6);
             return;
         }
 

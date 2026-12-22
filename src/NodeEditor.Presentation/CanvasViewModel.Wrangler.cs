@@ -130,10 +130,6 @@ public sealed partial class CanvasViewModel
         return candidates[0];
     }
 
-    /// <summary>
-    /// Ctrl+Shift+click (Node Wrangler's Preview Node): plugs the node (or the socket that was clicked) into a Viewer, making one beside
-    /// the node if there is none, and shows it in the Preview tab. Returns the Viewer, or null when the node has nothing to look at.
-    /// </summary>
     /// <summary>A spot to the right of a node where a box of this size overlaps nothing, searching downward then upward.</summary>
     private (double X, double Y) FreeSpaceBeside(NodeViewModel node, double width, double height)
     {
@@ -149,6 +145,10 @@ public sealed partial class CanvasViewModel
         return (x, node.Y);
     }
 
+    /// <summary>
+    /// Ctrl+Shift+click (Node Wrangler's Preview Node): plugs the node (or the socket that was clicked) into a Viewer, making one beside
+    /// the node if there is none, and shows it in the Preview tab. Returns the Viewer, or null when the node has nothing to look at.
+    /// </summary>
     public NodeViewModel? ViewNode(NodeViewModel node, PortViewModel? port = null)
     {
         if (node.Definition is null) return null;

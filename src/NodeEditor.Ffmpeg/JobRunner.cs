@@ -38,6 +38,7 @@ public static class JobRunner
 
         using var process = new Process { StartInfo = psi };
         process.Start();
+        NodeEditor.Media.Probing.ChildProcesses.Track(process);
         process.StandardInput.Close();
 
         var cancelled = false;

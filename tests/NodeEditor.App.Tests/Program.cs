@@ -19,14 +19,16 @@ internal static class Program
 
         Environment.SetEnvironmentVariable("FFMPEG_NODE_EDITOR_DATA", Path.Combine(Path.GetTempPath(), "ffne-test-" + Guid.NewGuid().ToString("N")));
         var failures = 0;
-        Dispatcher.UIThread.Invoke(() => failures = WindowTests.RunAll(shots));
-        Dispatcher.UIThread.Invoke(() => failures += PreviewWindowTests.RunAll(shots));
-        Dispatcher.UIThread.Invoke(() => failures += GraphUxWindowTests.RunAll(shots));
-        Dispatcher.UIThread.Invoke(() => failures += RunWindowTests.RunAll(shots));
-        Dispatcher.UIThread.Invoke(() => failures += NodeBodyWindowTests.RunAll(shots));
-        Dispatcher.UIThread.Invoke(() => failures += Phase3WindowTests.RunAll(shots));
-        Dispatcher.UIThread.Invoke(() => failures += WranglerWindowTests.RunAll(shots));
-        Dispatcher.UIThread.Invoke(() => failures += PlacementWindowTests.RunAll(shots));
+        var only = args.FirstOrDefault(a => a.StartsWith("--only="))?["--only=".Length..];
+        bool Wanted(string name) => only is null || name.Contains(only, StringComparison.OrdinalIgnoreCase);
+        if (Wanted("window")) Dispatcher.UIThread.Invoke(() => failures = WindowTests.RunAll(shots));
+        if (Wanted("PreviewWindowTests")) Dispatcher.UIThread.Invoke(() => failures += PreviewWindowTests.RunAll(shots));
+        if (Wanted("GraphUxWindowTests")) Dispatcher.UIThread.Invoke(() => failures += GraphUxWindowTests.RunAll(shots));
+        if (Wanted("RunWindowTests")) Dispatcher.UIThread.Invoke(() => failures += RunWindowTests.RunAll(shots));
+        if (Wanted("NodeBodyWindowTests")) Dispatcher.UIThread.Invoke(() => failures += NodeBodyWindowTests.RunAll(shots));
+        if (Wanted("Phase3WindowTests")) Dispatcher.UIThread.Invoke(() => failures += Phase3WindowTests.RunAll(shots));
+        if (Wanted("WranglerWindowTests")) Dispatcher.UIThread.Invoke(() => failures += WranglerWindowTests.RunAll(shots));
+        if (Wanted("PlacementWindowTests")) Dispatcher.UIThread.Invoke(() => failures += PlacementWindowTests.RunAll(shots));
         return failures == 0 ? 0 : 1;
     }
 }

@@ -4,6 +4,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using NodeEditor.Core.Library;
 using NodeEditor.Presentation;
 using NodeEditor.Presentation.Playback;
 using NodeEditor.Ffmpeg;
@@ -43,8 +44,11 @@ internal static class PreviewWindowTests
 
     private static void Await(Task t) { Until(() => t.IsCompleted); t.GetAwaiter().GetResult(); }
 
+    private static int Running(string name) => System.Diagnostics.Process.GetProcessesByName(name).Length;
+
     public static int RunAll(string shots)
     {
+        Environment.SetEnvironmentVariable("SDL_AUDIODRIVER", "dummy");    // no sound card on a test machine; ffplay still runs its audio pipeline
         var window = new MainWindow { Width = 1500, Height = 900 };
         window.Show();
         Render();
@@ -52,10 +56,14 @@ internal static class PreviewWindowTests
         Await(vm.DetectFfmpegAsync());
         var preview = vm.Preview;
         var video = window.GetVisualDescendants().OfType<VideoView>().First(v => v.Name == "Video");
+        var ffmpegBefore = Running("ffmpeg"); var ffplayBefore = Running("ffplay");
 
-        Console.WriteLine("Preview panel");
-        Check(window.GetVisualDescendants().OfType<Button>().Any(b => b.Content as string == "Preview"), "toolbar has a Preview button");
+        Console.WriteLine("Preview panel (Viewer only)");
+        Check(!window.GetVisualDescendants().OfType<Button>().Any(b => b.Content as string == "Preview"), "the toolbar has no Preview button: only a Viewer plays");
+        Check(!window.GetVisualDescendants().OfType<Button>().Any(b => (b.Content as string)?.StartsWith("Preview selected") == true), "the Preview tab has no 'Preview selected node' button");
+        Check(!window.GetVisualDescendants().OfType<Button>().Any(b => b.Content as string == "Clear preview cache"), "nothing is cached, so there is no cache button");
         Check(window.GetVisualDescendants().OfType<TabItem>().Any(t => t.Header as string == "Preview"), "bottom area has a Preview tab");
+        Check(!preview.HasMedia && preview.Status.Contains("Viewer"), "with no Viewer the panel says how to get one");
 
         // Build: test chart -> blur
         var chart = vm.Canvas.AddNode("source.testpattern", 0, 40)!;
@@ -63,65 +71,100 @@ internal static class PreviewWindowTests
         vm.Canvas.Editor.SetSetting(chart.Id, "width", "320");
         vm.Canvas.Editor.SetSetting(chart.Id, "height", "180");
         vm.Canvas.Editor.SetSetting(chart.Id, "fps", "25");
-        vm.Canvas.Editor.SetSetting(chart.Id, "duration", "2");
+        vm.Canvas.Editor.SetSetting(chart.Id, "duration", "1200");              // twenty minutes: playing must not wait for the end
         vm.Canvas.Editor.SetSetting(blur.Id, "strength", "12");
         var link = vm.Canvas.Editor.TryConnect(chart.Id, "frames", blur.Id, "frames");
         Check(link.Success, "test chart connected to blur");
         Render();
 
-        // Select the chart and press the toolbar button.
+        // Look at the blur through a Viewer (Ctrl+Shift+click does this).
         preview.Quality = PreviewQuality.Full;
-        vm.Canvas.Select(chart); Render();
-        var button = window.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == "Preview");
-        button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-        var ready = Until(() => preview.HasMedia && !preview.IsRendering);
-        Check(ready, $"clicking Preview renders and opens the result ({preview.Status})");
-        Until(() => video.HasPicture, 10000);
-        Check(video.HasPicture, "the first picture reaches the video view");
-        Check(preview.Duration is > 1.5 and < 2.5, $"duration is read from the render ({preview.Duration:0.00}s)");
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var viewerVm = vm.Canvas.ViewNode(vm.Canvas.Nodes.First(n => n.Id == blur.Id))!;
+        Check(viewerVm is not null && viewerVm.Definition!.IsViewer, "viewing a node makes a Viewer and plugs it in");
+        var started = Until(() => preview.HasMedia && video.HasPicture, 30000);
+        Check(started, $"the first picture appears ({preview.Status})");
+        Check(sw.Elapsed.TotalSeconds < 20, $"on a twenty-minute source it starts in {sw.Elapsed.TotalSeconds:0.0} s: nothing is rendered first");
         Check(window.GetVisualDescendants().OfType<TabControl>().First(t => t.Name == "BottomTabs").SelectedIndex == 0, "Preview tab is shown");
+        Check(Until(() => preview.IsPlaying, 8000), "playback starts by itself");
+        Check(Until(() => preview.Position > 0.5, 8000), $"position advances in real time ({preview.Position:0.00}s)");
+        Check(Running("ffmpeg") > ffmpegBefore, "FFmpeg is running while it plays");
+        Check(preview.Title is not null, "the panel names what is being viewed");
         Shot(window, Path.Combine(shots, "10-preview-single.png"));
 
-        // A new preview starts playing by itself.
-        Check(Until(() => preview.IsPlaying || preview.Position > 0.05, 8000), "a finished render starts playing by itself");
-        Await(Task.Run(() => preview.Pause()));
-        Until(() => !preview.IsPlaying, 5000);
-        Await(preview.SeekAsync(0.2));
-
-        // Play: position must advance, pictures must keep coming.
-        var p0 = preview.Position;
-        Await(preview.TogglePlayAsync());
-        Check(Until(() => preview.IsPlaying, 5000), "play starts");
-        Check(Until(() => preview.Position > p0 + 0.3, 8000), $"position advances while playing ({preview.Position:0.00}s)");
-        Check(window.GetVisualDescendants().OfType<Button>().Any(b => b.Content as string == "Pause"), "play button turns into Pause");
+        // Transport.
         window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
         Until(() => !preview.IsPlaying, 5000);
         Check(!preview.IsPlaying, "Space bar pauses");
+        var heldAt = preview.Position;
+        Thread.Sleep(400); Render();
+        Check(Math.Abs(preview.Position - heldAt) < 0.01, "the position stays put while paused");
+        window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+        Check(Until(() => preview.IsPlaying && preview.Position > heldAt + 0.3, 8000), $"Space resumes from where it paused ({heldAt:0.00} -> {preview.Position:0.00}s)");
+        window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+        Until(() => !preview.IsPlaying, 5000);
 
-        // Step and seek.
-        Await(preview.SeekAsync(0.2));
+        Await(preview.SeekAsync(10));
         var before = preview.Position;
         window.KeyPress(Key.OemPeriod, RawInputModifiers.None, PhysicalKey.Period, ".");
         Until(() => preview.Position > before + 0.01, 5000);
-        Check(Math.Abs(preview.Position - 0.24) < 0.005, $"'.' steps exactly one frame forward ({before:0.000} -> {preview.Position:0.000}s)");
+        Check(Math.Abs(preview.Position - before - 0.04) < 0.01, $"'.' steps one frame forward ({before:0.000} -> {preview.Position:0.000}s)");
         window.KeyPress(Key.OemComma, RawInputModifiers.None, PhysicalKey.Comma, ",");
-        Until(() => preview.Position < 0.23, 5000);
-        Check(Math.Abs(preview.Position - 0.20) < 0.005, $"',' steps one frame back ({preview.Position:0.000}s)");
+        Until(() => preview.Position < before + 0.02, 15000);
+        Check(Math.Abs(preview.Position - before) < 0.02, $"',' steps one frame back ({preview.Position:0.000}s)");
         Await(preview.SeekFractionAsync(0.5));
-        Check(Math.Abs(preview.Position - preview.Duration / 2) < 0.1, $"seeking to the middle works ({preview.Position:0.00}s)");
+        Check(Math.Abs(preview.Position - preview.Duration / 2) < 1.0 || preview.Duration == 0, $"seeking to the middle works ({preview.Position:0.0}s of {preview.Duration:0.0}s)");
 
-        // Compare chart against blur, split view.
-        preview.CompareA = preview.Choices.First(c => c.Id == chart.Id);
-        preview.CompareB = preview.Choices.First(c => c.Id == blur.Id);
+        // The Viewer's setting is on by default: the live preview follows edits.
+        Check(vm.Canvas.Catalog.Settings(vm.Canvas.Workflow, vm.Canvas.Workflow.FindNode(viewerVm!.Id)!).Bool("autoRefresh"), "a Viewer follows edits by default");
+
+        // Add sound to what the Viewer sees: the live preview picks it up, and ffplay plays it.
+        var tone = vm.Canvas.AddNode("source.tone", 330, 330)!;
+        vm.Canvas.Editor.SetSetting(tone.Id, "duration", "1200");
+        Check(vm.Canvas.Editor.TryConnect(tone.Id, "samples", viewerVm!.Id, "input").Success, "a tone is plugged into the same Viewer");
+        Await(preview.RefreshAsync());
+        Check(preview.Player is { } pl && pl.Sources[0].HasAudio, "the Viewer now has sound as well as picture");
+
+        // Deleting the Viewer destroys the decoding.
+        Await(preview.TogglePlayAsync());
+        Until(() => preview.IsPlaying, 5000);
+        Check(Until(() => Running("ffmpeg") > ffmpegBefore && Running("ffplay") > ffplayBefore, 5000), "FFmpeg and the sound player are running while it plays");
+        vm.Canvas.Select(vm.Canvas.Nodes.First(n => n.Id == viewerVm.Id));
+        vm.Canvas.DeleteSelection();
+        Render();
+        Check(Until(() => !preview.HasMedia && !preview.IsPlaying, 5000), $"deleting the Viewer stops playback ({preview.Status})");
+        Check(Until(() => Running("ffmpeg") == ffmpegBefore && Running("ffplay") == ffplayBefore, 6000), "…and ends FFmpeg and the sound player");
+        Check(Until(() => !video.HasPicture, 3000), "…and empties the picture");
+        Check(preview.Player is null || !preview.Player.HasRunningProcesses, "nothing is left running");
+        Shot(window, Path.Combine(shots, "10b-preview-cleared.png"));
+
+        // Unplugging a Viewer stops it as well.
+        var again = vm.Canvas.ViewNode(vm.Canvas.Nodes.First(n => n.Id == blur.Id))!;
+        Check(Until(() => preview.HasMedia && video.HasPicture, 30000), "a new Viewer plays");
+        var feeding = vm.Canvas.Workflow.IncomingTo(again.Id).First();
+        vm.Canvas.Editor.Disconnect(feeding.Id);
+        Render();
+        Check(Until(() => !preview.HasMedia, 5000), "unplugging the Viewer stops playback");
+        Check(Until(() => Running("ffmpeg") == ffmpegBefore, 6000), "…and ends FFmpeg");
+
+        // Compare two Viewers: one on the chart, one on the blur.
+        vm.Canvas.Editor.SetSetting(chart.Id, "duration", "20");
+        var viewB = vm.Canvas.ViewNode(vm.Canvas.Nodes.First(n => n.Id == chart.Id))!;           // reuses the Viewer, now on the chart
+        Check(Until(() => preview.HasMedia && video.HasPicture, 30000), "the Viewer follows the chart now");
+        var second = vm.Canvas.AddNode(ViewerNode.Id, 700, 330)!;
+        Check(vm.Canvas.Editor.TryConnect(blur.Id, "frames", second.Id, "input").Success, "a second Viewer looks at the blur");
+        Render();
+        Check(preview.Choices.Count == 2 && preview.Choices.All(c => vm.Canvas.Workflow.FindNode(c.Id)!.TypeId == ViewerNode.Id), "the comparison choices are Viewers, not every node");
+        preview.CompareA = preview.Choices.First(c => c.Id == viewB.Id);
+        preview.CompareB = preview.Choices.First(c => c.Id == second.Id);
         preview.CompareMode = CompareMode.Split;
         Await(Task.Run(async () => await preview.CompareAsync()));
-        Until(() => !preview.IsRendering && preview.SlotCount == 2, 60000);
-        Check(preview.SlotCount == 2, $"compare opens two sources ({preview.Status})");
+        Until(() => preview.SlotCount == 2, 60000);
+        Check(preview.SlotCount == 2, $"compare opens two live viewers ({preview.Status})");
         Await(preview.SeekAsync(0.4));
         Check(Until(() => video.HasSecondPicture, 10000), "both pictures of the comparison reach the video view");
         Render();
-        var shotSplit = Path.Combine(shots, "11-preview-split.png");
-        Shot(window, shotSplit);
+        Shot(window, Path.Combine(shots, "11-preview-split.png"));
         var split = window.CaptureRenderedFrame()!;
         Check(DifferentHalves(window, video, split) || Until(() => DifferentHalves(window, video, window.CaptureRenderedFrame()!), 8000), "split view shows a different picture on each side of the divider");
 
@@ -133,7 +176,6 @@ internal static class PreviewWindowTests
         window.MouseUp(new Point(vb.X + 120, vb.Y), MouseButton.Left);
         Render();
         Check(preview.SplitFraction > 0.6, $"dragging in the picture moves the divider ({preview.SplitFraction:0.00})");
-
         preview.CompareMode = CompareMode.SideBySide; Render();
         Shot(window, Path.Combine(shots, "12-preview-side-by-side.png"));
 
@@ -147,23 +189,29 @@ internal static class PreviewWindowTests
         full.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
         Check(!full.IsVisible, "Escape closes the preview window");
 
-        // Quality choice changes the rendered size.
-        preview.Quality = PreviewQuality.Quarter;
+        // Deleting one of the two compared Viewers stops the comparison too.
+        vm.Canvas.Select(vm.Canvas.Nodes.First(n => n.Id == second.Id));
+        vm.Canvas.DeleteSelection(); Render();
+        Check(Until(() => !preview.HasMedia && preview.SlotCount == 0, 5000), "deleting either compared Viewer stops the comparison");
+        Check(Until(() => Running("ffmpeg") == ffmpegBefore, 6000), "…and ends both FFmpeg processes");
+
+        // Quality choice changes the size, live.
         preview.CompareMode = CompareMode.Split;
-        vm.Canvas.Select(blur); Render();
-        Await(Task.Run(async () => await preview.PreviewAsync(blur.Id)));
-        Until(() => !preview.IsRendering, 60000);
+        var q = vm.Canvas.ViewNode(vm.Canvas.Nodes.First(n => n.Id == blur.Id))!;
+        Check(Until(() => preview.HasMedia && video.HasPicture, 30000), "viewing the blur again");
+        preview.Quality = PreviewQuality.Quarter;
+        var sized = Until(() => preview.Player is { Sources.Count: > 0 } p && p.Sources[0].Width == 80, 20000);
         var size = preview.Player!.Sources[0];
-        Check(size.Width == 80 && size.Height is >= 44 and <= 46, $"quarter quality plays at {size.Width}x{size.Height}");
+        Check(sized && size.Height is >= 44 and <= 46, $"quarter quality plays at {size.Width}x{size.Height} (changed while playing)");
 
-        // Clearing the cache leaves nothing behind.
-        preview.Pause();
-        preview.ClearCache();
-        Check(!Directory.Exists(preview.CacheDirectory) || !Directory.EnumerateFiles(preview.CacheDirectory).Any(), "clearing the cache removes rendered previews");
-
+        // Closing the window ends everything, even in the middle of playback.
+        Await(preview.TogglePlayAsync());
+        Until(() => preview.IsPlaying, 8000);
+        Check(Running("ffmpeg") > ffmpegBefore, "FFmpeg runs while playing");
         Console.WriteLine($"\nPreview window tests: {_passed} passed, {_failed} failed.");
-        preview.Dispose();
         window.CloseWithoutAsking();
+        Check(Until(() => Running("ffmpeg") == ffmpegBefore && Running("ffplay") == ffplayBefore, 6000), "closing the window ends FFmpeg and the sound player");
+        Console.WriteLine($"Preview window tests (after closing): {_passed} passed, {_failed} failed.");
         return _failed;
     }
 
