@@ -67,6 +67,30 @@ public sealed class MainViewModel : ObservableObject
     public AskViewModel Ask { get => _ask; private set => Set(ref _ask, value); }
     /// <summary>Raised when the canvas asks for the label box of a node to be focused (the Rename… menu entry).</summary>
     public event Action<NodeViewModel>? RenameNodeRequested;
+
+    /// <summary>Asks the window to bring the Preview tab forward (a Viewer was just shown).</summary>
+    public event Action? ShowPreviewRequested;
+
+    private Guid? _autoViewer;
+    private CancellationTokenSource? _viewerRefresh;
+
+    /// <summary>
+    /// A Viewer set to "Update when the graph changes" renders again a moment after the last edit, so you can tweak a value and watch the
+    /// result. Debounced; skipped while a render is already running and outside Studio mode.
+    /// </summary>
+    private void ScheduleViewerRefresh(CanvasViewModel canvas)
+    {
+        _viewerRefresh?.Cancel();
+        if (_autoViewer is not { } id || canvas.Mode != Core.Graph.WorkflowMode.Local) return;
+        var viewer = canvas.Workflow.FindNode(id);
+        if (viewer is null || !canvas.Catalog.Settings(canvas.Workflow, viewer).Bool("autoRefresh")) return;
+        var cts = _viewerRefresh = new CancellationTokenSource();
+        _ = Task.Delay(1200, cts.Token).ContinueWith(t =>
+        {
+            if (t.IsCanceled) return;
+            UiInvoke(() => { if (!cts.IsCancellationRequested && !Preview.IsRendering) _ = Preview.PreviewAsync(id); });
+        });
+    }
     public BackgroundMediaInfo Media => _media;
 
     public CanvasViewModel Canvas { get => _canvas; private set => Set(ref _canvas, value); }
@@ -203,6 +227,7 @@ public sealed class MainViewModel : ObservableObject
         AddMenu = new AddMenuViewModel(canvas, Palette);
         Ask = new AskViewModel(canvas, () => Execution.FfmpegPath);
         canvas.PreviewRequested += id => { _ = Preview.PreviewAsync(id); };
+        canvas.ViewerShown += id => { _autoViewer = id; ShowPreviewRequested?.Invoke(); _ = Preview.PreviewAsync(id); };
         canvas.RenameNodeRequested += n => RenameNodeRequested?.Invoke(n);
         canvas.RenameFrameRequested += f => Prompt.Open("Group name", f.Title, text => canvas.SetFrameTitle(f, text));
         canvas.SaveTemplateRequested += ids =>
@@ -211,6 +236,7 @@ public sealed class MainViewModel : ObservableObject
 
         canvas.Editor.Changed += () =>
         {
+            ScheduleViewerRefresh(canvas);
             UndoCommand.RaiseCanExecuteChanged(); RedoCommand.RaiseCanExecuteChanged();
             Raise(nameof(IsDirty)); Raise(nameof(WindowTitle));
         };

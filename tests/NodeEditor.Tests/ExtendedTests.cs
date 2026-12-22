@@ -188,13 +188,14 @@ public class SourceAndBridgeTests
         var export = e.Add(ClipExport, ("path", "/x/out.mp4"));
         e.Link(a, "clip", t, "first"); e.Link(b, "clip", t, "second"); e.Link(t, "clip", export, "clip");
         var r = e.Compile();
-        Assert.False(r.Success);
-        Assert.Contains(r.Report.Items, d => d.Message.Contains("length is not known"));
+        Assert.True(r.Success);                                                               // Developer mode always produces the code
+        Assert.Contains(r.Report.Items, d => d.Code == "TRANSITION_OFFSET_PLACEHOLDER");
 
         e.SetSetting(t.Id, "offset", "4");
         r = e.Compile();
-        Assert.False(r.Success);
-        Assert.Contains(r.Report.Items, d => d.Message.Contains("size or frame rate"));      // nothing is guessed about a file that was not inspected
+        Assert.True(r.Success);
+        Assert.Contains(r.Report.Items, d => d.Code == "TRANSITION_TARGET_PLACEHOLDER");     // nothing is guessed about a file that was not inspected
+        Assert.Contains("scale=<WIDTH>:<HEIGHT>", r.OnlyJob().Joined());
 
         e.SetSetting(t.Id, "width", 1280); e.SetSetting(t.Id, "height", 720); e.SetSetting(t.Id, "fps", 30);
         Assert.True(e.Compile().Success, string.Join("\n", e.Compile().Report.Items));

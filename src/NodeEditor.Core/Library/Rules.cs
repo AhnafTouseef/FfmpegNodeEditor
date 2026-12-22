@@ -7,6 +7,11 @@ public static class StandardNodeIds
 {
     public const string MediaInput = "media.input";
     public const string SelectVideo = "stream.select_video";
+    public const string SeparateVideo = "stream.separate_video";
+    public const string SeparateAudio = "stream.separate_audio";
+    public const string SeparateSubtitle = "stream.separate_subtitle";
+    public const string SeparateData = "stream.separate_data";
+    public const string SeparateAttachments = "stream.separate_attachments";
     public const string SelectAudio = "stream.select_audio";
     public const string SelectSubtitle = "stream.select_subtitle";
     public const string DecodeVideo = "stream.decode_video";
@@ -131,7 +136,7 @@ public static class ContainerRules
         new ContainerInfo("avi", "avi", "AVI"),
         new ContainerInfo("ts", "mpegts", "MPEG transport stream"),
         new ContainerInfo("mp3", "mp3", "MP3", AudioOnly: true, AudioCodecs: new HashSet<string> { "mp3" }),
-        new ContainerInfo("m4a", "ipod", "M4A audio", AudioOnly: true),
+        new ContainerInfo("m4a", "ipod", "M4A audio", AudioOnly: true, AudioCodecs: new HashSet<string> { "aac", "alac", "ac3", "eac3" }),
         new ContainerInfo("flac", "flac", "FLAC", AudioOnly: true, AudioCodecs: new HashSet<string> { "flac" }),
         new ContainerInfo("wav", "wav", "WAV", AudioOnly: true, AudioCodecs: new HashSet<string> { "pcm" }),
         new ContainerInfo("opus", "opus", "Ogg Opus", AudioOnly: true, AudioCodecs: new HashSet<string> { "opus" }),
@@ -176,6 +181,35 @@ public static class ContainerRules
         if (c.AudioCodecs is { } allowed && CodecFamily(encoder) is { } fam && !allowed.Contains(fam))
             yield return $"{c.DisplayName} only accepts {string.Join("/", allowed.Select(Pretty))} audio, but '{encoder}' produces {Pretty(fam)}.";
     }
+
+    /// <summary>
+    /// Subtitle formats differ a lot between containers: MP4/MOV take only mov_text, MKV takes everything except mov_text,
+    /// WebM takes only WebVTT, and audio-only files take none. Returns the reason a codec cannot go in the container, or null.
+    /// </summary>
+    public static string? SubtitleProblem(ContainerInfo c, string? codec)
+    {
+        if (c.AudioOnly) return $"{c.DisplayName} files hold audio only, so they cannot contain subtitles.";
+        if (string.IsNullOrWhiteSpace(codec) || codec == "copy") return null;
+        var fam = codec.ToLowerInvariant() switch { "srt" => "subrip", "tx3g" => "mov_text", var x => x };
+        switch (c.Extension)
+        {
+            case "mp4" or "mov":
+                return fam == "mov_text" ? null : $"{c.DisplayName} only accepts MP4 text (mov_text) subtitles, but this one is {Subtitle(fam)}.";
+            case "mkv":
+                return fam == "mov_text" ? "Matroska (MKV) cannot hold MP4 text (mov_text) subtitles." : null;
+            case "webm":
+                return fam == "webvtt" ? null : $"WebM only accepts WebVTT subtitles, but this one is {Subtitle(fam)}.";
+            case "avi" or "ts":
+                return fam is "subrip" or "ass" or "ssa" or "mov_text" or "webvtt" ? $"{c.DisplayName} cannot hold text subtitles such as {Subtitle(fam)}." : null;
+            default: return null;
+        }
+    }
+
+    private static string Subtitle(string family) => family switch
+    {
+        "subrip" => "SubRip (srt)", "ass" or "ssa" => "ASS", "webvtt" => "WebVTT", "mov_text" => "mov_text",
+        "hdmv_pgs_subtitle" => "PGS (picture based)", "dvd_subtitle" => "DVD (picture based)", _ => family,
+    };
 
     private static string Pretty(string family) => family switch
     {

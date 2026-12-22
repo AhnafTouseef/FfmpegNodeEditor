@@ -299,7 +299,7 @@ public class EditorTests
         var e = Fx.NewEditor();
         var input = e.Add(StandardNodeIds.MediaInput, ("path", "x.mp4"));
         var concat = e.Add(StandardNodeIds.ClipConcat, ("inputCount", 3));
-        Assert.Equal(3, Fx.Catalog.Get(StandardNodeIds.ClipConcat).GetInputs(Fx.Catalog.Settings(concat)).Count);
+        Assert.Equal(3, Fx.Catalog.Get(StandardNodeIds.ClipConcat).GetInputs(Fx.Catalog.Settings(concat)).Count(p => !p.IsValue));
 
         e.Link(input, "clip", concat, "clip3");
         e.SetSetting(concat.Id, "inputCount", 2);

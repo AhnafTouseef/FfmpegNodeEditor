@@ -55,8 +55,8 @@ internal static class NodeBodyWindowTests
         Render();
         var from = input.Outputs.First(p => p.Id == "clip"); c.BeginConnection(from, from.X, from.Y); c.CompleteConnection(trim.Inputs.First(p => p.Id == "clip"));
         c.Mode = NodeEditor.Core.Graph.WorkflowMode.Export;           // Developer mode: the Media Input lists the streams it declares, one socket each
-        c.Editor.AddSocket(input.Id, "subtitle");
         var selectVideo = c.AddNode("stream.select_video", 420, 400)!;      // its input is the combined (collection) socket
+        var sepVideo = c.AddNode("stream.separate_video", 420, 600)!;        // splits the combined Video socket into single streams
         Render();
         canvas.ZoomToFit(); Render();
         c.SelectNodes(Array.Empty<Guid>()); Render();
@@ -66,16 +66,18 @@ internal static class NodeBodyWindowTests
         using (var frame = window.CaptureRenderedFrame()!)
         {
             Color(frame, window, Screen(input.Outputs[0].X, input.Outputs[0].Y), "#A875C8", "Media Clip socket is circle-filled #A875C8", out _);
-            var vid = input.Outputs.First(p => p.Id == "video1");
-            Color(frame, window, Screen(vid.X, vid.Y), "#2878D0", "a single Video stream socket has the same blue as a combined one (#2878D0); only the shape differs", out _);
-            var aud = input.Outputs.First(p => p.Id == "audio1");
-            Color(frame, window, Screen(aud.X, aud.Y), "#24A653", "a single Audio stream socket has the same green as a combined one (#24A653)", out _);
-            var sub = input.Outputs.First(p => p.Id == "subtitle1");
-            Color(frame, window, Screen(sub.X, sub.Y), "#E8C33B", "a single Subtitle stream socket is #E8C33B", out _);
+            var vid = input.Outputs.First(p => p.Id == "video");
+            Color(frame, window, Screen(vid.X, vid.Y), "#2878D0", "the Media Input's combined Video socket is blue (#2878D0)", out _);
+            var aud = input.Outputs.First(p => p.Id == "audio");
+            Color(frame, window, Screen(aud.X, aud.Y), "#24A653", "its combined Audio socket is green (#24A653)", out _);
+            var sub = input.Outputs.First(p => p.Id == "subtitle");
+            Color(frame, window, Screen(sub.X, sub.Y), "#E8C33B", "its combined Subtitle socket is #E8C33B", out _);
+            var one = sepVideo.Outputs.First(p => p.Id == "stream1");
+            Color(frame, window, Screen(one.X, one.Y), "#2878D0", "a single Video stream socket on a Separate node has the same blue; only the shape differs", out _);
             // A diamond reaches further along the axes than a circle of the same size, and falls short on the diagonals.
             var coll = selectVideo.Inputs.First(p => p.Id == "collection");
             var r = NodeLayout.PortRadius * canvas.Scale;
-            var p0 = Screen(coll.X, coll.Y); var cp0 = Screen(vid.X, vid.Y);
+            var p0 = Screen(coll.X, coll.Y); var cp0 = Screen(one.X, one.Y);
             Color(frame, window, p0, "#2878D0", "the combined Video Streams socket is #2878D0", out _);
             Check(Distance(Pixel(frame, window, new Point(p0.X + r * 1.0, p0.Y)), "#2878D0") < 14, "a diamond socket reaches its corner on the axis");
             Check(Distance(Pixel(frame, window, new Point(p0.X + r * 0.8, p0.Y + r * 0.8)), "#2878D0") > 40, "…and is empty on the diagonal (it is a diamond)");
@@ -87,10 +89,10 @@ internal static class NodeBodyWindowTests
         window.MouseMove(Screen(vp.X, vp.Y)); Render(); Thread.Sleep(50); window.MouseMove(Screen(vp.X + 1, vp.Y)); Render();
         var tip = ToolTip.GetTip(canvas) as string ?? "";
         Check(canvas.HoverPort == vp && tip.Contains("Combined Video Streams") && tip.Contains("collection"), $"hovering a video-streams socket explains it ({tip.Split('\n').LastOrDefault()})");
-        var vs = input.Outputs.First(p => p.Id == "video1");
+        var vs = sepVideo.Outputs.First(p => p.Id == "stream1");
         window.MouseMove(Screen(vs.X, vs.Y)); Render(); Thread.Sleep(50); window.MouseMove(Screen(vs.X + 1, vs.Y)); Render();
         var tip1 = ToolTip.GetTip(canvas) as string ?? "";
-        Check(canvas.HoverPort == vs && tip1.Contains("Video") && !tip1.Contains("collection"), $"a single video socket explains itself as one stream ({tip1.Split('\n').LastOrDefault()})");
+        Check(canvas.HoverPort == vs && tip1.Contains("Video") && !tip1.Contains("collection"), $"a single video stream socket explains itself as one stream ({tip1.Split('\n').LastOrDefault()})");
         window.MouseMove(new Point(1100, 560)); Render();
 
         // ---- settings inside the nodes
@@ -187,22 +189,25 @@ internal static class NodeBodyWindowTests
         // ---- the "+" row: Developer mode lists the streams it declares and lets the author add more; Studio mode follows the file
         void SetMode(bool dev) { window.FindControl<ComboBox>("ModeBox")!.SelectedItem = dev ? "Developer mode" : "Studio mode"; Render(); }
         c.SelectNodes(Array.Empty<Guid>()); Render(); canvas.ZoomToFit(); Render();
-        Check(input.CanAddSocket && input.ShowsAddSocket, "in Developer mode the Media Input shows the add-socket row");
-        var (ax, ay) = NodeLayout.PortAnchor(input.X, input.Y, input.Outputs.Count, false, input.Width);
-        Check(c.AddSocketAt(ax - 40, ay) == input && c.AddSocketAt(ax - 40, ay + 80) == null, "the row is found by position, and only there");
+        Check(!input.CanAddSocket, "the Media Input outputs combined sockets, so it has no add-socket row");
+        var sepAudio = c.AddNode("stream.separate_audio", 1100, 700)!; Render(); canvas.ZoomToFit(); Render();
+        Check(sepAudio.CanAddSocket && sepAudio.ShowsAddSocket, "in Developer mode a Separate Audio Streams node shows the add-socket row");
+        var (ax, ay) = NodeLayout.PortAnchor(sepAudio.X, sepAudio.Y, sepAudio.Outputs.Count, false, sepAudio.Width);
+        Check(c.AddSocketAt(ax - 40, ay) == sepAudio && c.AddSocketAt(ax - 40, ay + 80) == null, "the row is found by position, and only there");
         Shot(window, Path.Combine(shots, "44-add-socket.png"));
-        var audios = input.Outputs.Count(o => System.Text.RegularExpressions.Regex.IsMatch(o.Id, "^audio[0-9]+$"));
+        var audios = sepAudio.Outputs.Count(o => System.Text.RegularExpressions.Regex.IsMatch(o.Id, "^stream[0-9]+$"));
         Click(Screen(5, 5));                       // an earlier step may have left a drop-down open; the first click only closes it
         Click(Screen(ax - 40, ay));
-        Check(canvas.LastMenu.Any(m => m.Header == "Add audio socket"), "clicking the row opens a menu with 'Add audio socket'");
-        canvas.LastMenu.First(m => m.Header == "Add audio socket").Invoke?.Invoke(); Render();
-        Check(input.Outputs.Any(o => o.Id == "audio2") && input.Outputs.Count(o => System.Text.RegularExpressions.Regex.IsMatch(o.Id, "^audio[0-9]+$")) == audios + 1, "choosing it adds the next numbered audio socket");
+        Check(canvas.LastMenu.Any(m => m.Header.StartsWith("Add ") && m.Header.EndsWith(" socket")), "clicking the row opens a menu with 'Add … socket'");
+        canvas.LastMenu.First(m => m.Header.StartsWith("Add ") && m.Header.EndsWith(" socket")).Invoke?.Invoke(); Render();
+        Check(sepAudio.Outputs.Count(o => System.Text.RegularExpressions.Regex.IsMatch(o.Id, "^stream[0-9]+$")) == audios + 1, "choosing it adds the next numbered stream socket");
+        Shot(window, Path.Combine(shots, "44b-separate-streams.png"));
         c.Undo(); Render();
-        Check(!input.Outputs.Any(o => o.Id == "audio2"), "and one undo takes it away");
+        Check(sepAudio.Outputs.Count(o => System.Text.RegularExpressions.Regex.IsMatch(o.Id, "^stream[0-9]+$")) == audios, "and one undo takes it away");
 
         SetMode(false);
-        Check(!input.CanAddSocket && c.AddSocketAt(ax - 40, ay) == null, "in Studio mode there is no add-socket row");
-        Check(input.Outputs.Any(o => o.Id == "clip") && !input.Outputs.Any(o => o.Id.StartsWith("audio")), "…and a file that has not been inspected shows only its Media Clip socket");
+        Check(!sepAudio.CanAddSocket && c.AddSocketAt(ax - 40, ay) == null, "in Studio mode there is no add-socket row");
+        Check(input.Outputs.Any(o => o.Id == "clip") && !input.Outputs.Any(o => o.Id is "audio" or "video"), "…and a file that has not been inspected shows only its Media Clip socket");
         c.Editor.SetSetting(input.Id, "path", "/tmp/window-film.mkv"); Render();
         var film = new NodeEditor.Media.MediaInfo
         {
@@ -216,8 +221,12 @@ internal static class NodeBodyWindowTests
             Chapters = new List<NodeEditor.Media.ChapterInfo>(), Tags = new Dictionary<string, string>(),
         };
         vm.Media.Add(film); Render();
-        Check(input.Outputs.Count(o => o.IsShown) == 4, "in Studio mode the node grows exactly the sockets the inspected file has");
-        Check(input.Outputs.Select(o => o.Id).SequenceEqual(new[] { "clip", "video1", "audio1", "audio2" }), "…one Video and two Audio, numbered");
+        Check(input.Outputs.Count(o => o.IsShown) == 3, "in Studio mode the node shows exactly the kinds of stream the inspected file has");
+        Check(input.Outputs.Where(o => o.IsShown).Select(o => o.Id).SequenceEqual(new[] { "clip", "video", "audio" }), "…one combined Video and one combined Audio socket, however many tracks");
+        // A Separate Audio node wired to it shows exactly the file's two audio tracks.
+        var audioOut = input.Outputs.First(o => o.Id == "audio"); c.BeginConnection(audioOut, audioOut.X, audioOut.Y);
+        var wire = c.CompleteConnection(sepAudio.Inputs.First(p => p.Id == "streams"))!; Render();
+        Check(wire.Success && sepAudio.Outputs.Count(o => o.IsShown) == 2, "…and a Separate Audio Streams node wired to it grows exactly two sockets");
         Shot(window, Path.Combine(shots, "45-studio-sockets.png"));
         SetMode(true);
         c.SelectNodes(Array.Empty<Guid>()); Render();
@@ -236,7 +245,13 @@ internal static class NodeBodyWindowTests
         c.BeginConnection(value.Outputs[0], value.Outputs[0].X, value.Outputs[0].Y);
         Check(c.CompleteConnection(export.Inputs.First(p => p.Id == "name"))?.Success == true, "a Text node connects to the File name socket");
         Render();
-        Check(!export.Settings.Any(s => s.Id == "name") && export.Inputs.First(p => p.Id == "name").IsConnected, "…and the File name field is hidden while it is connected");
+        Check(export.Settings.Any(s => s.Id == "name" && s.IsDriven) && export.Inputs.First(p => p.Id == "name").IsConnected, "…and the File name field stays in its row, now showing what arrives");
+        Check(window.GetVisualDescendants().OfType<Border>().Any(b => b.Name == "DrivenField"), "…as a read-only box in place of the text box");
+        var before46 = (canvas.Scale, canvas.Offset);
+        var centre = canvas.TranslatePoint(new Point(export.X * canvas.Scale + canvas.Offset.X + 60, export.Y * canvas.Scale + canvas.Offset.Y + 40), window)!.Value;
+        for (var z = 0; z < 6; z++) { canvas.ZoomAt(new Point(export.X * canvas.Scale + canvas.Offset.X + 60, export.Y * canvas.Scale + canvas.Offset.Y + 40), 1); Render(); }
+        Shot(window, Path.Combine(shots, "46b-field-sockets.png"));
+        canvas.ZoomToFit(); Render();
         Check(c.Editor.Workflow.Connections.Any(k => k.ToPort == "name"), "…the connection is in the graph");
         c.SelectNodes(Array.Empty<Guid>()); Render();
         Shot(window, Path.Combine(shots, "46-value-nodes.png"));

@@ -96,7 +96,9 @@ public sealed class NodeSearchViewModel : ObservableObject
         }
 
         // A node that feeds an input goes to the left of the drop point, one that takes an output to the right.
-        var node = _canvas.AddNode(pick.Key, from is { IsInput: true } ? x - NodeLayout.Width - 30 : x, y);
+        var node = from is null
+            ? _canvas.AddNodeForPlacement(pick.Key, x, y)
+            : _canvas.AddNode(pick.Key, from.IsInput ? x - NodeLayout.Width - 30 : x, y);
         if (node is null || from is null) return node;
 
         // Connect to the first socket that fits; a node dropped on the input side is placed left of the point.

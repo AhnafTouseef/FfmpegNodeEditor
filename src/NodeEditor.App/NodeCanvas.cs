@@ -19,7 +19,7 @@ namespace NodeEditor.App;
 /// </summary>
 public sealed class NodeCanvas : Control
 {
-    private enum Gesture { None, Pan, Move, Connect, Band, Frame, FrameResize, Waypoint, Minimap, ResizeNode, Cut }
+    private enum Gesture { None, Pan, Move, Connect, Band, Frame, FrameResize, Waypoint, Minimap, ResizeNode, Cut, Grab, Lazy, Reroute }
 
     private CanvasViewModel? _vm;
     private double _scaleValue = 1;
@@ -51,6 +51,90 @@ public sealed class NodeCanvas : Control
 
     /// <summary>Shift+A: the window shows its Add menu here (the pointer's place in this control, and the same place on the canvas).</summary>
     public event Action<Point, Point>? AddMenuRequested;
+    /// <summary>F1: the shell opens its shortcut list.</summary>
+    public event Action? ShortcutsRequested;
+
+    /// <summary>True while selected nodes are being carried with the mouse (G, or right after Shift+D).</summary>
+    public bool IsGrabbing => _gesture == Gesture.Grab;
+
+    /// <summary>Starts carrying the selected nodes with the pointer, as Blender's G does. A click puts them down; Esc or a right-click puts them back.</summary>
+    // The pointer's place in the window, tracked even while a menu covers the canvas, so a node chosen from a menu can appear under it.
+    private Point? _windowPointer;
+    private TopLevel? _trackedTop;
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _trackedTop = TopLevel.GetTopLevel(this);
+        _trackedTop?.AddHandler(PointerMovedEvent, TrackWindowPointer, RoutingStrategies.Tunnel, handledEventsToo: true);
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        _trackedTop?.RemoveHandler(PointerMovedEvent, TrackWindowPointer);
+        _trackedTop = null;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void TrackWindowPointer(object? sender, PointerEventArgs e) { if (_trackedTop is not null) _windowPointer = e.GetPosition(_trackedTop); }
+
+    /// <summary>A node was just chosen from a menu: it is centred under the pointer and carried with it until a click puts it down (Esc or right-click removes it).</summary>
+    private void BeginPlacement(NodeViewModel node, int undoMark)
+    {
+        if (_vm is null) return;
+        if (_gesture != Gesture.None) { _vm.EndMove(); return; }
+        Point at = _pointerCanvas;
+        if (_windowPointer is { } w && _trackedTop is not null && _trackedTop.TranslatePoint(w, this) is { } local && new Rect(Bounds.Size).Contains(local)) at = ToCanvas(local);
+        double dx = at.X - node.Width / 2 - node.X, dy = at.Y - NodeLayout.HeaderHeight / 2 - node.Y;
+        _grabUndoMark = undoMark; _grabSelection = new();
+        _gesture = Gesture.Grab; _moved = true; _pointerCanvas = at;
+        _moveStart = new Point(at.X - dx, at.Y - dy);
+        _vm.MoveTotal(dx, dy, 0);
+        Focus(); Redraw();
+    }
+
+    // Houdini-style connecting: a click on a socket (press and release without moving) leaves the line on the cursor until the next click.
+    private bool _connectSticky, _connectMoved;
+    private Point _connectDown;
+
+    private void EndConnectGesture()
+    {
+        _gesture = Gesture.None; _connectSticky = false;
+        _connectPointer?.Capture(null); _connectPointer = null;
+        Redraw();
+    }
+
+    private IPointer? _connectPointer;
+
+    private int _grabUndoMark;
+    private List<Guid> _grabSelection = new();
+
+    /// <summary>G: carries the selected nodes with the mouse. A click puts them down; Esc or a right-click puts them back as if nothing happened.</summary>
+    public void StartGrab(bool duplicateFirst = false)
+    {
+        if (_vm is null || _vm.SelectedNodes.Count == 0 || _gesture != Gesture.None) return;
+        _grabUndoMark = _vm.Editor.UndoCount;
+        _grabSelection = _vm.SelectedNodes.Select(n => n.Id).ToList();
+        if (duplicateFirst) _vm.BeginDuplicateMove();           // the copies start exactly on the originals, as in Blender
+        else _vm.BeginMove();
+        _gesture = Gesture.Grab; _moveStart = _pointerCanvas; _moved = true;
+        Redraw();
+    }
+
+    private void EndGrab(bool keep)
+    {
+        if (_vm is null || _gesture != Gesture.Grab) return;
+        if (!keep) _vm.CancelInsertTarget();
+        _vm.EndMove();
+        _gesture = Gesture.None;
+        if (!keep)
+        {
+            // Cancelled: undo back to where it started, so no step is left behind and a Shift+D copy disappears too.
+            while (_vm.Editor.UndoCount > _grabUndoMark) _vm.Editor.Undo();
+            _vm.SelectNodes(_grabSelection);
+        }
+        Redraw();
+    }
 
     /// <summary>The pointer's last place in this control, for opening menus where the person is looking.</summary>
     public Point PointerScreen => _pointerScreen;
@@ -131,9 +215,9 @@ public sealed class NodeCanvas : Control
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        if (_vm is not null) { _vm.Invalidated -= Redraw; _vm.FitRequested -= ZoomToFit; }
+        if (_vm is not null) { _vm.Invalidated -= Redraw; _vm.FitRequested -= ZoomToFit; _vm.PlacementRequested -= BeginPlacement; }
         _vm = DataContext as CanvasViewModel;
-        if (_vm is not null) { _vm.Invalidated += Redraw; _vm.FitRequested += ZoomToFit; }
+        if (_vm is not null) { _vm.Invalidated += Redraw; _vm.FitRequested += ZoomToFit; _vm.PlacementRequested += BeginPlacement; }
         Redraw();
     }
 
@@ -143,7 +227,19 @@ public sealed class NodeCanvas : Control
     private Point ToCanvas(Point screen) => new((screen.X - _offset.X) / _scale, (screen.Y - _offset.Y) / _scale);
 
     /// <summary>Redraws the canvas and the overlay above it.</summary>
-    public void Redraw() { InvalidateVisual(); Overlay?.InvalidateVisual(); }
+    public void Redraw()
+    {
+        InvalidateVisual(); Overlay?.InvalidateVisual();
+        var carrying = IsCarrying;
+        if (carrying != _wasCarrying) { _wasCarrying = carrying; CarryingChanged?.Invoke(carrying); }
+    }
+
+    /// <summary>Something is being carried with the pointer (nodes after G / Shift+D / Add, or a line after a click on a socket).</summary>
+    public bool IsCarrying => _gesture == Gesture.Grab || (_gesture == Gesture.Connect && _connectSticky);
+    private bool _wasCarrying;
+
+    /// <summary>Raised when carrying starts or stops, so the node controls can let the pointer through to the canvas meanwhile.</summary>
+    public event Action<bool>? CarryingChanged;
 
     // ------------------------------------------------------------------ colours
 
@@ -193,6 +289,16 @@ public sealed class NodeCanvas : Control
             DrawDraft(context);
             if (_gesture == Gesture.Cut)
                 context.DrawLine(new Pen(new SolidColorBrush(Color.Parse("#FF6B6B")), 2 / _scale, DashStyle.Dash, PenLineCap.Round), _cutStart, _cutEnd);
+            else if (_gesture == Gesture.Reroute)
+                context.DrawLine(new Pen(new SolidColorBrush(Color.Parse("#5AA9FF")), 2 / _scale, DashStyle.Dash, PenLineCap.Round), _cutStart, _cutEnd);
+            else if (_gesture == Gesture.Lazy)
+            {
+                var from = _vm.NodeAt(_cutStart.X, _cutStart.Y); var over = _vm.NodeAt(_cutEnd.X, _cutEnd.Y);
+                var ok = from is not null && over is not null && !ReferenceEquals(from, over);
+                context.DrawLine(new Pen(new SolidColorBrush(ok ? Good : Color.Parse("#9DA0AC")), 2.5 / _scale, DashStyle.Dash, PenLineCap.Round), _cutStart, _cutEnd);
+                if (over is not null && from is not null && !ReferenceEquals(from, over))
+                    context.DrawRectangle(null, new Pen(new SolidColorBrush(Good), 2 / _scale), new Rect(over.X - 3, over.Y - 3, over.Width + 6, over.Height + 6), 9, 9);
+            }
             if (_gesture == Gesture.Band)
                 context.DrawRectangle(new SolidColorBrush(Color.FromArgb(30, 90, 169, 255)), new Pen(new SolidColorBrush(Color.Parse("#5AA9FF")), 1 / _scale),
                     new Rect(_bandStart, _bandEnd));
@@ -378,6 +484,13 @@ public sealed class NodeCanvas : Control
         if (active)
             foreach (var seg in c.Segments)
                 DrawCurve(context, new Pen(new SolidColorBrush(Color.FromRgb(20, 21, 25)), width + 3, null, PenLineCap.Round), seg.X1, seg.Y1, seg.C1X, seg.C1Y, seg.C2X, seg.C2Y, seg.X2, seg.Y2);
+        if (_vm.InsertTarget is { } target && target.Id == c.Id)
+        {
+            // a node is being carried over this line: dropping it here will put the node into the line
+            var glow = new Pen(new SolidColorBrush(Color.FromArgb(150, 255, 255, 255)), width + 6, null, PenLineCap.Round);
+            foreach (var seg in c.Segments) DrawCurve(context, glow, seg.X1, seg.Y1, seg.C1X, seg.C1Y, seg.C2X, seg.C2Y, seg.X2, seg.Y2);
+            width += 1.5;
+        }
         var pen = new Pen(new SolidColorBrush(colour), width, c.IsBroken ? DashStyle.Dash : null, PenLineCap.Round);
         foreach (var seg in c.Segments) DrawCurve(context, pen, seg.X1, seg.Y1, seg.C1X, seg.C1Y, seg.C2X, seg.C2Y, seg.X2, seg.Y2);
     }
@@ -391,9 +504,18 @@ public sealed class NodeCanvas : Control
                    : Color.Parse("#4A4B55");
         var thickness = n.IsSelected ? 2.5 : 1.5;
 
+        var viewer = n.Definition?.IsViewer == true;
         context.DrawRectangle(new SolidColorBrush(n.IsUnknown ? Color.Parse("#3A2E2E") : NodeBackground),
-            new Pen(new SolidColorBrush(border), thickness, n.IsUnknown ? DashStyle.Dash : null), body, 7, 7);
-        context.DrawRectangle(new SolidColorBrush(Color.Parse("#2C2D34")), null, new Rect(n.X + 1, n.Y + 1, n.Width - 2, NodeLayout.HeaderHeight - 2), 6, 6);
+            new Pen(new SolidColorBrush(border), thickness, n.IsUnknown || n.IsMuted ? DashStyle.Dash : null), body, 7, 7);
+        context.DrawRectangle(new SolidColorBrush(Color.Parse(viewer ? "#244049" : "#2C2D34")), null, new Rect(n.X + 1, n.Y + 1, n.Width - 2, NodeLayout.HeaderHeight - 2), 6, 6);
+        if (viewer)
+        {
+            // an eye: the Viewer looks at whatever is plugged into it
+            var eye = new Point(n.Right - (n.Severity is Severity.Error or Severity.Warning ? 42 : 20), n.Y + NodeLayout.HeaderHeight / 2);
+            var pen = new Pen(new SolidColorBrush(Color.Parse("#7FD3E6")), 1.5);
+            context.DrawEllipse(null, pen, eye, 8, 4.5);
+            context.DrawEllipse(new SolidColorBrush(Color.Parse("#7FD3E6")), null, eye, 2.4, 2.4);
+        }
 
         // The collapse arrow: points down when the node is open, right when it is collapsed.
         {
@@ -407,7 +529,7 @@ public sealed class NodeCanvas : Control
             }
             context.DrawGeometry(new SolidColorBrush(Color.Parse("#B8BAC4")), null, tri);
         }
-        var title = Text(n.Title, 13, Brushes.White, bold: true);
+        var title = Text(n.Title + (n.IsMuted ? "  (muted)" : ""), 13, n.IsMuted ? new SolidColorBrush(Color.Parse("#9A9CA8")) : Brushes.White, bold: true);
         title.MaxTextWidth = Math.Max(20, n.Width - 64); title.MaxLineCount = 1; title.Trimming = TextTrimming.CharacterEllipsis;
         context.DrawText(title, new Point(n.X + 24, n.Y + 6));
 
@@ -427,6 +549,7 @@ public sealed class NodeCanvas : Control
 
         foreach (var p in n.Inputs) if (p.IsShown) DrawPort(context, p, n);
         foreach (var p in n.Outputs) if (p.IsShown) DrawPort(context, p, n);
+        if (n.IsMuted) DrawMutedLinks(context, n);
         if (n.ShowsAddSocket) DrawAddSocket(context, n);
 
         // Resize grips: shown on the selected node and on the edge being hovered.
@@ -437,6 +560,19 @@ public sealed class NodeCanvas : Control
             var x = side == CanvasViewModel.EdgeSide.Left ? n.X : n.Right;
             var brush = new SolidColorBrush(hot ? Color.Parse("#8CC4FF") : Color.Parse("#5AA9FF"));
             context.DrawRectangle(brush, null, new Rect(x - 2, n.Bottom - 22, 4, 14), 2, 2);
+        }
+    }
+
+    /// <summary>A muted node passes its input straight through: red lines inside it show which input each output now repeats (as in Blender).</summary>
+    private void DrawMutedLinks(DrawingContext context, NodeViewModel n)
+    {
+        var pen = new Pen(new SolidColorBrush(Color.Parse("#E5484D")), 2, null, PenLineCap.Round);
+        foreach (var o in n.Outputs.Where(o => o.IsShown))
+        {
+            var from = n.Inputs.FirstOrDefault(i => i.IsShown && i.IsConnected && !i.Definition.IsValue && SocketCompatibility.Check(i.Type, o.Type).IsCompatible);
+            if (from is null) continue;
+            var (c1, c2) = NodeLayout.Curve(from.X, from.Y, o.X, o.Y);
+            DrawCurve(context, pen, from.X, from.Y, c1.X, c1.Y, c2.X, c2.Y, o.X, o.Y);
         }
     }
 
@@ -492,6 +628,7 @@ public sealed class NodeCanvas : Control
                                     : (light ? Color.Parse("#6F727E") : Color.Parse("#0F1013"));
         DrawSocketShape(context, centre, radius, a.Shape, new SolidColorBrush(colour), new Pen(new SolidColorBrush(outline), p.IsConnected ? 2 : 1.25));
 
+        if (p.IsFieldSocket && !owner.Collapsed) return;      // its field's own label sits beside it, inside the node
         var both = owner.Collapsed ? owner.Inputs.Any(q => q.IsShown && q.DisplayIndex == p.DisplayIndex) && owner.Outputs.Any(q => q.IsShown && q.DisplayIndex == p.DisplayIndex)
                                    : owner.Inputs.Count > p.Index && owner.Outputs.Count > p.Index;
         var label = Text(p.Name + (p.IsOptional ? " (optional)" : ""), 11.5,
@@ -545,6 +682,41 @@ public sealed class NodeCanvas : Control
         var extend = e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Shift);
         var reach = 8 / _scale;
 
+        if (_gesture == Gesture.Grab)
+        {
+            // While nodes are being carried a click puts them down and a right-click puts them back.
+            if (kind == PointerUpdateKind.LeftButtonPressed) EndGrab(true);
+            else if (kind == PointerUpdateKind.RightButtonPressed) EndGrab(false);
+            e.Handled = true;
+            return;
+        }
+
+        if (_gesture == Gesture.Connect && _connectSticky)
+        {
+            // A line is stuck to the cursor: a click on a socket (or on a node: its first fitting socket) joins it, a click on
+            // empty canvas lets it go, a right-click puts it back, and a socket it cannot join keeps it in hand with the reason shown.
+            e.Handled = true;
+            if (kind == PointerUpdateKind.RightButtonPressed) { _vm.AbortConnection(); EndConnectGesture(); }
+            else if (kind == PointerUpdateKind.LeftButtonPressed)
+            {
+                var source = _vm.Draft?.Source;
+                var target = _vm.PortAt(p.X, p.Y) ?? (source is null ? null : _vm.ConnectTargetOnNode(source, p.X, p.Y));
+                if (target is not null && source is not null && target != source && !_vm.Evaluate(source, target).CanConnect)
+                    _vm.UpdateConnection(p.X, p.Y, target);
+                else { _vm.CompleteConnection(target); EndConnectGesture(); }
+            }
+            return;
+        }
+
+        if (kind == PointerUpdateKind.LeftButtonPressed && e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift))
+        {
+            // Node Wrangler's Preview Node: Ctrl+Shift+click a node (or one of its sockets) to look at it in a Viewer.
+            if (_vm.PortAt(p.X, p.Y) is { IsInput: false } outPort) _vm.ViewNode(outPort.Owner, outPort);
+            else if (_vm.NodeAt(p.X, p.Y) is { } viewed) _vm.ViewNode(viewed);
+            e.Handled = true;
+            return;
+        }
+
         if (kind == PointerUpdateKind.MiddleButtonPressed || (kind == PointerUpdateKind.LeftButtonPressed && e.KeyModifiers.HasFlag(KeyModifiers.Alt)))
         {
             _gesture = Gesture.Pan; _lastScreen = screen;
@@ -576,7 +748,8 @@ public sealed class NodeCanvas : Control
             else if (_vm.PortAt(p.X, p.Y) is { } port && _vm.BeginConnection(port, p.X, p.Y))
             {
                 // Only an output starts a line; a connected input lifts its line off (Blender behaviour).
-                _gesture = Gesture.Connect;
+                // Drag it to a socket, or just click: the line then stays on the cursor until the next click.
+                _gesture = Gesture.Connect; _connectSticky = false; _connectMoved = false; _connectDown = p; _connectPointer = e.Pointer;
             }
             else if (_vm.WaypointAt(p.X, p.Y) is { } wp)
             {
@@ -606,6 +779,16 @@ public sealed class NodeCanvas : Control
                 if (!extend) _vm.ClearSelection();
                 _gesture = Gesture.Band; _bandStart = _bandEnd = p;
             }
+        }
+        else if (kind == PointerUpdateKind.RightButtonPressed && e.KeyModifiers.HasFlag(KeyModifiers.Alt))
+        {
+            // Alt + right-drag from one node to another connects them (Node Wrangler's lazy connect); Alt+Shift rewires a taken input.
+            _gesture = Gesture.Lazy; _cutStart = _cutEnd = p;
+        }
+        else if (kind == PointerUpdateKind.RightButtonPressed && e.KeyModifiers == KeyModifiers.Shift)
+        {
+            // Shift + right-drag puts a reroute point on every line the stroke crosses.
+            _gesture = Gesture.Reroute; _cutStart = _cutEnd = p;
         }
         else if (kind == PointerUpdateKind.RightButtonPressed && e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
@@ -703,6 +886,7 @@ public sealed class NodeCanvas : Control
                 if (_resizeNode is not null) _vm.ResizeTo(_resizeNode, _resizeSide, p.X);
                 break;
             case Gesture.Connect:
+                if (!_connectMoved && (Math.Abs(p.X - _connectDown.X) + Math.Abs(p.Y - _connectDown.Y)) * _scale > 5) _connectMoved = true;
                 _vm.UpdateConnection(p.X, p.Y, _vm.PortAt(p.X, p.Y));
                 break;
             case Gesture.Band:
@@ -710,8 +894,13 @@ public sealed class NodeCanvas : Control
                 Redraw();
                 break;
             case Gesture.Cut:
+            case Gesture.Lazy:
+            case Gesture.Reroute:
                 _cutEnd = p;
                 Redraw();
+                break;
+            case Gesture.Grab:
+                _vm.MoveTotal(p.X - _moveStart.X, p.Y - _moveStart.Y, 7 / _scale);
                 break;
             default:
                 UpdateHoverHelp(p);
@@ -722,9 +911,18 @@ public sealed class NodeCanvas : Control
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
-        if (_vm is null || _gesture == Gesture.None) return;
+        if (_vm is null || _gesture == Gesture.None || _gesture == Gesture.Grab) return;
         var p = ToCanvas(e.GetPosition(this));
         var extend = e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+
+        if (_gesture == Gesture.Connect && (_connectSticky || !_connectMoved))
+        {
+            // Press and release on the same socket is a click: keep the line on the cursor. (The release that follows the
+            // click which finishes a carried line arrives with no gesture and returns above.)
+            _connectSticky = true;
+            _vm.UpdateConnection(p.X, p.Y, null);
+            return;
+        }
 
         switch (_gesture)
         {
@@ -736,6 +934,13 @@ public sealed class NodeCanvas : Control
             case Gesture.Connect: _vm.CompleteConnection(_vm.PortAt(p.X, p.Y)); break;
             case Gesture.Band: _vm.SelectInRect(_bandStart.X, _bandStart.Y, _bandEnd.X, _bandEnd.Y, extend); break;
             case Gesture.Cut: _cutEnd = p; _vm.CutConnections(_cutStart.X, _cutStart.Y, _cutEnd.X, _cutEnd.Y); break;
+            case Gesture.Reroute: _cutEnd = p; _vm.AddReroutesAlong(_cutStart.X, _cutStart.Y, _cutEnd.X, _cutEnd.Y); break;
+            case Gesture.Lazy:
+                _cutEnd = p;
+                if (_vm.NodeAt(_cutStart.X, _cutStart.Y) is { } lazyFrom && _vm.NodeAt(p.X, p.Y) is { } lazyTo)
+                    _vm.LazyConnect(lazyFrom, lazyTo, e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+                break;
+            case Gesture.Grab: return;         // a grab ends on the next click, not on a button release
         }
         _gesture = Gesture.None;
         e.Pointer.Capture(null);
@@ -753,21 +958,32 @@ public sealed class NodeCanvas : Control
         var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
         switch (e.Key)
         {
+            case Key.Escape when _gesture == Gesture.Grab: EndGrab(false); e.Handled = true; break;
+            case Key.Enter when _gesture == Gesture.Grab: EndGrab(true); e.Handled = true; break;
             case Key.Escape when _gesture == Gesture.Connect:
-                _vm.AbortConnection(); _gesture = Gesture.None; Redraw(); e.Handled = true; break;
+                _vm.AbortConnection(); EndConnectGesture(); e.Handled = true; break;
             case Key.A when e.KeyModifiers == KeyModifiers.Shift:
                 AddMenuRequested?.Invoke(_pointerScreen, _pointerCanvas); e.Handled = true; break;
             case Key.A when e.KeyModifiers == KeyModifiers.None: _vm.SelectAll(); e.Handled = true; break;
             case Key.A when e.KeyModifiers == KeyModifiers.Alt: _vm.ClearSelection(); e.Handled = true; break;
             case Key.H when e.KeyModifiers == KeyModifiers.None: _vm.ToggleCollapseSelection(); e.Handled = true; break;
-            case Key.D when e.KeyModifiers == KeyModifiers.Shift: _vm.DuplicateSelection(); e.Handled = true; break;
+            case Key.D when e.KeyModifiers == KeyModifiers.Shift: StartGrab(duplicateFirst: true); e.Handled = true; break;
+            case Key.G when e.KeyModifiers == KeyModifiers.None: StartGrab(); e.Handled = true; break;
+            case Key.M when e.KeyModifiers == KeyModifiers.None: _vm.ToggleMuteSelection(); e.Handled = true; break;
+            case Key.F when e.KeyModifiers == KeyModifiers.None: _vm.LinkSelection(false); e.Handled = true; break;
+            case Key.F when e.KeyModifiers == KeyModifiers.Shift: _vm.LinkSelection(true); e.Handled = true; break;
+            case Key.I when ctrl && e.KeyModifiers == KeyModifiers.Control: _vm.InvertSelection(); e.Handled = true; break;
+            case Key.J when ctrl && e.KeyModifiers == KeyModifiers.Control: { var f = _vm.GroupSelection(); if (f is not null) _vm.RequestRename(f); e.Handled = true; break; }
+            case Key.P when e.KeyModifiers == KeyModifiers.Alt: _vm.RemoveSelectionFromFrames(); e.Handled = true; break;
+            case Key.F1 when e.KeyModifiers == KeyModifiers.None: ShortcutsRequested?.Invoke(); e.Handled = true; break;
+            case Key.Delete when e.KeyModifiers == KeyModifiers.None: _vm.DeleteSelection(); e.Handled = true; break;
             case Key.X when e.KeyModifiers == KeyModifiers.None: _vm.DeleteSelection(); e.Handled = true; break;
             case Key.Space when e.KeyModifiers == KeyModifiers.None:
                 _vm.RequestSearch(_pointerCanvas.X, _pointerCanvas.Y); e.Handled = true; break;
-            case Key.F when !ctrl: ZoomToFit(_vm.SelectedNodes.Count > 0); e.Handled = true; break;
+            case Key.Decimal or Key.OemPeriod when e.KeyModifiers == KeyModifiers.None: ZoomToFit(_vm.SelectedNodes.Count > 0); e.Handled = true; break;
             case Key.Home: ZoomToFit(false); e.Handled = true; break;
             case Key.C when ctrl: _vm.Copy(); e.Handled = true; break;
-            case Key.X when ctrl: _vm.Cut(); e.Handled = true; break;
+            case Key.X when ctrl && e.KeyModifiers == KeyModifiers.Control: _vm.DeleteSelectionReconnecting(); e.Handled = true; break;
             case Key.V when ctrl: _vm.Paste(); e.Handled = true; break;
             case Key.G when ctrl: { var f = _vm.GroupSelection(); if (f is not null) _vm.RequestRename(f); e.Handled = true; break; }
         }

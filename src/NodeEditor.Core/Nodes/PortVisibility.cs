@@ -24,6 +24,7 @@ public static class PortVisibility
 
         int Count(PortFamily f)
         {
+            if (f.OnlyWhenConnected) return Highest(f);        // older projects keep their wires; nothing new is offered
             var wanted = studio ? (info?.OfKind(f.Kind).Count() ?? 0) : f.Count(settings);
             return Math.Max(wanted, Highest(f));
         }

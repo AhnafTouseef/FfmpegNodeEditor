@@ -1,6 +1,7 @@
 using System.Globalization;
 using NodeEditor.Core.Graph;
 using NodeEditor.Core.Nodes;
+using NodeEditor.Core.Sockets;
 
 namespace NodeEditor.Core.Values;
 
@@ -109,7 +110,7 @@ public static class ValueGraph
             var result = new Dictionary<string, object?>(StringComparer.Ordinal);
             foreach (var port in def.GetInputs(SettingsReader.For(node, def)))
             {
-                if (port.SettingId is null) continue;
+                if (port.SettingId is null && !port.IsValue) continue;
                 var c = _wf.IncomingTo(node.Id, port.Id).FirstOrDefault();
                 if (c is null) continue;
                 var from = _wf.FindNode(c.FromNode);
@@ -124,6 +125,14 @@ public static class ValueGraph
                 }
                 if (upstream.Values is null || !upstream.Values.TryGetValue(c.FromPort, out var value) || value is null) continue;
 
+                if (port.SettingId is null)
+                {
+                    // A socket with no field of its own (the strings a Join Strings node joins): the value is handed over under the socket's id.
+                    result[port.Id] = port.Type.Form == DataForm.Number
+                        ? (value is double dn ? dn : double.TryParse(Convert.ToString(value, CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed) ? parsed : 0)
+                        : value is double dt ? NumberText(dt) : Convert.ToString(value, CultureInfo.InvariantCulture) ?? "";
+                    continue;
+                }
                 var setting = def.FindSetting(port.SettingId);
                 if (setting is null) continue;
                 if (TryFit(setting, value, out var fitted, out var why)) result[port.SettingId] = fitted;

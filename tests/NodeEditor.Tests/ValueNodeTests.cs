@@ -369,7 +369,7 @@ public class ValueNodeTests
     [Fact]
     public void Value_nodes_live_under_Utilities_and_are_documented()
     {
-        foreach (var id in new[] { ValueNodes.TextId, ValueNodes.MathId, ValueNodes.TimeId })
+        foreach (var id in ValueNodes.AllIds)
         {
             var def = Fx.Catalog.Get(id);
             Assert.Equal(NodeCategory.Utility, def.Category);
@@ -383,24 +383,62 @@ public class ValueNodeTests
     // ------------------------------------------------------------------ on the canvas
 
     [Fact]
-    public void On_the_canvas_a_field_with_a_connected_socket_is_hidden_until_it_is_disconnected()
+    public void A_field_socket_sits_on_its_own_fields_row_and_the_field_shows_what_arrives_while_connected()
     {
         var c = Ui.NewCanvas(WorkflowMode.Export);
         var export = c.Add(ClipExport, 600, 0);
         var text = c.Add(ValueNodes.TextId, 0, 0, ("value", "movie.mp4"));
-        Assert.Contains(export.Inputs, p => p.Id == "name" && p.Type == SocketType.Text);
+        var name = export.In("name");
+        Assert.True(name.IsFieldSocket);
         Assert.Contains(export.Settings, s => s.Id == "name");
 
-        var result = c.Wire(text.Out("text"), export.In("name"));
+        // The socket is on the left edge, level with the middle of its field's row; it is not one of the socket rows at the top.
+        var row = export.PrimarySettings.ToList().FindIndex(s => s.Id == "name");
+        Assert.True(row >= 0);
+        Assert.Equal(export.X, name.X);
+        Assert.Equal(export.BodyTop + row * NodeLayout.SettingRowHeight + NodeLayout.SettingRowHeight / 2, name.Y, 0.001);
+        Assert.Equal(1, export.PortRows);                                                         // only the Clip input uses a socket row
+        Assert.True(name.Y > export.BodyTop);
+
+        var folder = export.In("folder");
+        Assert.True(folder.Y < name.Y);                                                           // each field has its own, in the same order as the fields
+
+        var result = c.Wire(text.Out("text"), name);
         Assert.True(result.Success);
-        Assert.DoesNotContain(export.Settings, s => s.Id == "name");               // the value now comes from the socket
-        Assert.Contains(export.Settings, s => s.Id == "folder");                    // the other field is untouched
-        Assert.Contains("connect a node here", export.In("name").Tooltip);
-        Assert.True(export.In("name").IsConnected);
+        var field = export.Settings.First(s => s.Id == "name");                                   // the field stays where it is…
+        Assert.True(field.IsDriven);
+        Assert.Equal("movie.mp4", field.DrivenText);                                              // …and shows the value coming in
+        Assert.False(export.Settings.First(s => s.Id == "folder").IsDriven);
+        Assert.Equal(export.BodyTop + row * NodeLayout.SettingRowHeight + NodeLayout.SettingRowHeight / 2, name.Y, 0.001);
+        Assert.Contains("fill in the field next to it", name.Tooltip);
+        Assert.True(name.IsConnected);
 
         c.Undo();
-        Assert.Contains(export.Settings, s => s.Id == "name");
-        Assert.False(export.In("name").IsConnected);
+        Assert.False(export.Settings.First(s => s.Id == "name").IsDriven);
+        Assert.False(name.IsConnected);
+    }
+
+    [Fact]
+    public void A_field_socket_of_a_collapsed_node_is_listed_with_its_label_and_one_in_a_closed_Advanced_section_is_hidden_until_connected()
+    {
+        var c = Ui.NewCanvas(WorkflowMode.Export);
+        var export = c.Add(ClipExport, 600, 0);
+        var text = c.Add(ValueNodes.TextId, 0, 0, ("value", "x"));
+        c.Wire(text.Out("text"), export.In("name"));
+        if (!export.Collapsed) c.ToggleCollapse(export);
+        Assert.Equal(1, export.PortRows);                                                         // the one connected socket
+        Assert.True(export.In("name").IsShown && !export.In("folder").IsShown);
+        Assert.Equal(export.Y + NodeLayout.HeaderHeight + NodeLayout.RowHeight / 2, export.In("name").Y, 0.001);
+        if (export.Collapsed) c.ToggleCollapse(export);
+
+        var advanced = export.AdvancedSettings.FirstOrDefault(s => export.Inputs.Any(p => p.Id == s.Id && p.IsFieldSocket));
+        if (advanced is not null)
+        {
+            Assert.False(export.AdvancedOpen);
+            Assert.False(export.In(advanced.Id).IsShown);                                         // folded away with its field
+            c.ToggleAdvanced(export);
+            Assert.True(export.In(advanced.Id).IsShown);
+        }
     }
 
     [Fact]
@@ -421,7 +459,8 @@ public class ValueNodeTests
     public void The_Add_menu_lists_the_value_nodes_under_Utilities()
     {
         var group = Fx.Catalog.ByCategory().Single(g => g.Key == NodeCategory.Utility);
-        Assert.Equal(new[] { "Math", "String", "Time Convert" }, group.Select(d => d.DisplayName).OrderBy(n => n).ToArray());
+        Assert.Equal(new[] { "Find in String", "Join Strings", "Math", "Replace String", "Slice String", "Special Characters", "String", "String Length", "String to Value", "Time Convert", "Value to String", "Viewer" },
+            group.Select(d => d.DisplayName).OrderBy(n => n, StringComparer.Ordinal).ToArray());
         Assert.Contains(ValueNodes.TextId, Fx.Catalog.Search("string").Select(d => d.TypeId));
         Assert.Contains(ValueNodes.TimeId, Fx.Catalog.Search("timecode").Select(d => d.TypeId));
     }

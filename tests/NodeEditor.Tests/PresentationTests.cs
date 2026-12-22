@@ -196,12 +196,12 @@ public class CanvasTests
         var selectVideo = c.Add("stream.select_video", 300, 0);
         var export = c.Add("clip.export", 300, 200);
 
-        var source = input.Out("video1");
+        var source = input.Out("video");
         c.BeginConnection(source, source.X, source.Y);
         Assert.Equal(PortDragState.Source, source.DragState);
         Assert.Equal(PortDragState.Compatible, selectVideo.In("collection").DragState);
         Assert.Equal(PortDragState.Incompatible, export.In("clip").DragState);
-        Assert.Equal(PortDragState.Incompatible, input.Out("audio1").DragState);   // outputs can't take a connection
+        Assert.Equal(PortDragState.Incompatible, input.Out("audio").DragState);   // outputs can't take a connection
 
         c.UpdateConnection(export.In("clip").X, export.In("clip").Y, export.In("clip"));
         Assert.False(c.Draft!.Feedback!.CanConnect);
@@ -233,12 +233,12 @@ public class CanvasTests
         Assert.Null(c.Draft);
 
         // Start at the output, end at the input.
-        Assert.True(c.BeginConnection(input.Out("audio1"), 0, 0));
+        Assert.True(c.BeginConnection(input.Out("audio"), 0, 0));
         Assert.Equal(PortDragState.Compatible, selectAudio.In("collection").DragState);
         var result = c.CompleteConnection(selectAudio.In("collection"));
         Assert.True(result!.Success);
         Assert.Equal(1, c.Connections.Count);
-        Assert.True(c.Connections[0].From == input.Out("audio1"));
+        Assert.True(c.Connections[0].From == input.Out("audio"));
     }
 
     [Fact]
@@ -323,11 +323,12 @@ public class CanvasTests
     {
         var c = Ui.NewCanvas();
         var cat = c.Add("clip.concat", 0, 0);
-        var before = cat.Inputs.Count;
+        var before = cat.Inputs.Count(p => !p.Definition.IsValue);
         c.Editor.SetSetting(cat.Id, "inputCount", before + 2);
-        Assert.Equal(before + 2, cat.Inputs.Count);
+        var clips = cat.Inputs.Where(p => !p.Definition.IsValue).ToList();
+        Assert.Equal(before + 2, clips.Count);
         Assert.True(cat.Height > NodeLayout.HeightFor(before));
-        Assert.True(cat.Inputs.Last().Y > cat.Inputs.First().Y);
+        Assert.True(clips.Last().Y > clips.First().Y);
     }
 
     [Fact]
@@ -372,8 +373,8 @@ public class CanvasTests
         media.EnsureAsync(multi).GetAwaiter().GetResult();   // what the background request does
         Assert.NotNull(media.Get(multi));
         c.Refresh();
-        Assert.True(input.Outputs.Any(p => p.Id == "audio2") && !input.Outputs.Any(p => p.Id == "audio3"), "the sockets now match the file: two audio streams");
-        c.Wire(input.Out("audio1"), pick.In("collection"));
+        Assert.True(input.Outputs.Any(p => p.Id == "audio") && input.Outputs.Any(p => p.Id == "video"), "the sockets now match the file: it has picture and sound");
+        c.Wire(input.Out("audio"), pick.In("collection"));
         c.Revalidate();
         Assert.True(c.Report.Items.Any(d => d.NodeId == pick.Id && d.Severity == Severity.Error),
             "selecting audio track 9 of a two-track file should be an error once the file is known:\n" + string.Join("\n", c.Report.Items));

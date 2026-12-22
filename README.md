@@ -91,10 +91,22 @@ letters in bold and the group on the right. The quick-add popup (Space / double-
 shows only its title and the sockets that have a line on them, stacked underneath; settings are hidden. Connecting to a
 collapsed node shows that socket. Collapsed state is saved with the project.
 
-**Lines (noodles)** — left of a node are inputs, right are outputs. Drag from an **output** socket to start a line.
-Pressing an unconnected **input** does nothing for now. Drag from a **connected input** to pick its line up (like
-Blender): drop it on another input to move it, on empty canvas to disconnect it, press Escape to put it back — one undo
-step either way. **Ctrl + right-drag** across lines cuts them.
+**Lines (noodles)** — left of a node are inputs, right are outputs. Lines start from an **output** socket and can be made
+two ways, Houdini style or Blender style:
+- **Click** the socket (press and release without moving): the line sticks to the cursor with no button held. Click a socket
+  to connect (compatible sockets light up green, others dim and say why when you point at them), or click a node's body to
+  join its first fitting socket. A click on empty canvas lets go (it offers nodes that fit, when the line has travelled),
+  **Esc** or a right-click cancels.
+- **Drag** from the socket and release on a socket, as before.
+A **connected input** picks its line up the same two ways (click or drag): carry it to another input to move it, to empty canvas
+to disconnect it, or cancel to put it back — one undo step either way. Pressing an unconnected input does nothing.
+**Ctrl + right-drag** across lines cuts them.
+
+**New nodes follow the cursor** — a node chosen from the Add menu or the quick-add search appears under the pointer and moves with
+it until you click to put it down (**Esc** or a right-click removes it again). Adding and placing is one undo step.
+
+**Drop a node on a line** — while a node that has no lines of its own is being carried or dragged, a line passing through it lights
+up; letting go inserts the node into that line, joined to the first socket that fits on each side. Move and insert are one undo step.
 
 **Catalog (69 node types, 12 categories)** — Input & Source · Stream Management · Sequential Editing · Video Processing ·
 Audio Processing · Subtitle Processing · Filtering & Compositing · Encoding & Decoding · Container & Muxing · Streaming ·
@@ -111,15 +123,20 @@ the Preview tab. Play / pause (Space), frame step (`,` and `.`), seek bar, loop,
 and **before / after compare** (split with a draggable divider, or side by side). Renders are cached on disk, so
 previewing an unchanged node again is instant.
 
-**Values: String, Math and Time Convert** (Add menu → Utilities) — nodes that make plain values instead of media. The **String**
-node holds a piece of text (a file name, a folder, a path, a caption). **Math** does add, subtract, multiply, divide, power,
+**Values: String, Math, Time Convert and the string tools** (Add menu → Utilities) — nodes that make plain values instead of media. The **String**
+node holds a piece of text (a file name, a folder, a path, a caption). The string tools follow Blender's set: **Join Strings** (any
+number of String sockets plus a delimiter), **Replace String**, **Slice String** (position and length), **String Length**,
+**Find in String** (first position and count), **Value to String** (with decimals), **String to Value** and **Special Characters**
+(line break and tab, e.g. as a Join delimiter). **Math** does add, subtract, multiply, divide, power,
 remainder, smaller / larger, average, absolute value, negate, round (to B decimals), round down / up and square root. **Time
 Convert** turns seconds, milliseconds, minutes, hours, frames or a timecode (`1:30.5`, `00:01:30:12`) into any of those; it
 outputs a Number (in the chosen unit) and a Text (written out). Frames need a frame rate you give it; nothing is assumed.
-Fields that can take a value show a **socket of their own** on the node, labelled like the field and marked "(optional)":
-the Folder and File name of every output, the file of a Media Input / image / subtitle input, trim and fade times and
-durations, frame numbers, sizes, frame rates, gain, drawtext text, stream addresses. Connect a Text or Number socket there
-and the field disappears for as long as the line is connected (undo brings it back); the value is used when the command is
+Fields that can take a value have their **socket on the field itself**: it sits on the node's left edge, level with the box it
+fills in, so the two read as one control (a collapsed node lists a connected one as an ordinary labelled socket row; one in a
+closed Advanced section appears when connected, pointing at the Advanced heading). That covers the Folder and File name of every
+output, the file of a Media Input / image / subtitle input, trim and fade times and durations, frame numbers, sizes, frame
+rates, gain, drawtext text, stream addresses. Connect a Text or Number socket there and the box stays in its row but becomes a
+read-only field showing the value that arrives (disconnect to type again; the side panel says the same); the value is used when the command is
 made, so it works in the preview, the run and the exported command alike. A number may be used where text is wanted, never
 the other way round; a whole-number field refuses 2.5 and tells you to put a Math node set to Round in front. A calculation
 that cannot be done (dividing by zero, a time that cannot be read) is reported on the node that failed, with the reason.
@@ -139,15 +156,24 @@ until you press Cancel. Progress is shown per job.
 **Developer mode** produces commands for another machine and checks nothing locally (and shows the command tab). Switching
 never changes the graph.
 
-**One socket per stream** — a Media Input (and a Subtitle File Input) has a Media Clip socket plus one numbered socket per
-stream: Video 1, Audio 1, Audio 2, Subtitle 1, Data 1, Attachment 1 … In **Studio mode** it shows exactly the streams the
-inspected file has (plus Chapters and Metadata when the file has them); until the file has been inspected only the Media
-Clip socket shows. In **Developer mode**, where files are not inspected, the node shows the streams you declared and a
-**+ Add socket** row under them (right-click the node → Sockets to remove one; a wired socket is never removed or hidden).
-Nothing about a file is assumed: no width, height, frame rate or sample rate is invented. Nodes that need them (Concat
-with "match clips", Transition) take explicit values or stop with a clear message; key-frame spacing falls back to a
-time schedule when the frame rate is unknown. Older projects with the combined Video/Audio sockets load and compile
-unchanged (those sockets show while wired).
+**Combined streams, separated when you want** — a Media Input (and a Subtitle File Input) has a Media Clip socket plus one
+*combined* socket per kind of stream: Video, Audio, Subtitles, Data, Attachments (and Chapters / Metadata). A combined
+socket carries every stream of that kind, so to change only the video you wire Video through your nodes and leave the rest
+alone. When you do need single streams, put a **Separate Video / Audio / Subtitle / Data / Attachment Streams** node on the
+combined socket: in **Studio mode** it shows exactly as many sockets as the inspected file has streams of that kind; in
+**Developer mode**, where files are not inspected, it shows the number you declared and a **+ Add socket** row (right-click →
+remove). Until a file has been inspected, Studio mode shows only the Media Clip socket. Nothing about a file is assumed: no
+width, height, frame rate or sample rate is invented. Older projects that wired numbered sockets (Video 1, Audio 2 …) load
+and compile unchanged; those sockets show while wired.
+
+**Viewer** — a Viewer node (Utility) takes a clip, an encoded stream or decoded frames / samples from any point of the
+graph and shows it in the Preview tab. **Ctrl+Shift+click** a node (or one of its output sockets) and a Viewer is made beside
+it, plugged in and shown; Ctrl+Shift+click another node to move the same Viewer there (click the same node again to step
+through its outputs). The Viewer's "Update when the graph changes" setting re-renders after each edit. Viewing needs
+Studio mode (it inspects and renders real files).
+
+**Mute** — **M** passes a node over: its first compatible input comes out of each output, validation skips it, and a muted
+output node writes nothing. Muted nodes are drawn dashed with "(muted)" in the title.
 
 **Properties panel** — the panel on the right works like Blender's N panel: **N** (or the small tab on its edge) hides and
 shows it, and the choice is remembered.
@@ -161,25 +187,35 @@ kept, never dropped). You are asked before unsaved changes are thrown away.
 
 ## Keyboard
 
+Press **F1** (or the **Keys** button) for this list inside the program.
+
 | Key | Does |
 |---|---|
+| Shift+A | Add menu; type to search (fuzzy). The chosen node follows the cursor until you click |
 | Space | on the canvas: quick-add popup; when a preview is loaded and focus is not in a box: play / pause |
-| Ctrl+P | preview the selected node |
-| `,` / `.` | previous / next frame |
-| F, Home | fit everything in view |
-| Ctrl+G | frame around the selection |
-| Ctrl+D / C / X / V | duplicate, copy, cut, paste |
-| Shift+A | Add menu |
-| H | collapse / expand selected nodes |
-| N | show / hide the properties panel |
-| A, Alt+A | select all, deselect all |
-| Shift+D, X, Delete | duplicate, delete |
+| G | grab: carry the selected nodes with the mouse; click or Enter drops, Esc or right-click puts back |
+| Shift+D | duplicate and carry the copies (Esc removes them again) |
+| Ctrl+C / V | copy, paste |
+| Delete, X | delete |
+| Ctrl+X | delete and reconnect: what fed the node is joined to what it fed |
+| M | mute / unmute |
+| H | collapse / expand |
+| A, Alt+A, Ctrl+I | select all, none, invert |
+| F, Shift+F | link the selected nodes left to right (Shift+F rewires inputs that already have a line) |
+| Alt + right-drag | lazy connect: drag from one node to another (Alt+Shift replaces) |
+| Shift + right-drag | add a reroute point on every line the stroke crosses |
 | Ctrl + right-drag | cut lines |
-| Esc | close any menu; put back a line being carried |
-| Ctrl+A, Delete | select all, delete |
+| Ctrl+Shift+click | look at a node or socket in a Viewer |
+| Ctrl+J, Ctrl+G, Alt+P | frame the selection, take it out of its frame |
+| Home, Numpad . (or `.`) | fit everything, fit the selection |
+| N | show / hide the properties panel |
+| `,` / `.` | previous / next frame of a loaded preview |
 | Ctrl+Z, Ctrl+Y | undo, redo |
 | Ctrl+N / O / S | new, open, save |
 | F11, Esc | preview window full screen, close |
+
+Note: F is now "link" as in Node Wrangler; fitting the selection moved to Numpad `.`. Ctrl+X is delete-and-reconnect, so
+cut remains in the right-click menu.
 
 ## Command line
 

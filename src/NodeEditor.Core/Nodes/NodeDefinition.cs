@@ -87,6 +87,11 @@ public sealed record PortFamily(string Prefix, string DisplayName, MediaKind Kin
 
     /// <summary>Settings saved by older versions: a Media Input's "assume it has audio" being false meant no audio socket.</summary>
     public string? LegacyFlag { get; init; }
+    /// <summary>
+    /// The sockets are not offered any more (no "+", none drawn from the file), but a project that already connected one keeps working.
+    /// Media Input works like this now: it hands over combined streams and a Separate Streams node splits them.
+    /// </summary>
+    public bool OnlyWhenConnected { get; init; }
     /// <summary>The socket after which the family is listed.</summary>
     public string InsertAfter { get; init; } = "";
     public string? Help { get; init; }
@@ -145,7 +150,15 @@ public sealed record SettingDefinition(string Id, string DisplayName, SettingKin
     /// The field also appears as a socket on the node (a Text socket for text, folders, paths and times; a Number socket for numbers), so another
     /// node can supply the value. While something is connected, the field itself is hidden.
     /// </summary>
-    public bool Socket { get; init; }
+    public bool Socket
+    {
+        // Every text, path, folder, time and number field can be driven by another node, so no field is the odd one out.
+        // A field that decides how many sockets the node has (a "number of inputs") cannot be: it would change its own sockets.
+        get => _socket ?? (!Hidden && Kind is SettingKind.Text or SettingKind.Path or SettingKind.Folder or SettingKind.Time or SettingKind.Integer or SettingKind.Number
+                           && !Id.EndsWith("Count", StringComparison.Ordinal));
+        init => _socket = value;
+    }
+    private readonly bool? _socket;
     /// <summary>Only meaningful in Developer (Export) mode, where files are not inspected; hidden in Studio mode. Saved values are kept.</summary>
     public bool ExportOnly { get; init; }
     /// <summary>Groups related choices (e.g. "video-codec") so their explanations are written once and shared.</summary>
@@ -411,6 +424,18 @@ public abstract class NodeDefinition
     public virtual bool IsSink => false;
 
     /// <summary>
+    /// A viewer shows what flows into it in the Preview tab and writes nothing: it is never an execution job, but it keeps the nodes
+    /// feeding it from being reported as unused.
+    /// </summary>
+    public virtual bool IsViewer => false;
+
+    /// <summary>
+    /// For a node that splits a combined stream bundle into numbered sockets: the input that carries the bundle. The number of sockets
+    /// in Studio mode is then the number of streams of the file that bundle came from. Null for every other node.
+    /// </summary>
+    public virtual string? CountsFromInput => null;
+
+    /// <summary>
     /// A bridge converts one kind of data to another without changing it (a clip into its frames, say).
     /// The editor may insert one by itself when the user connects two sockets that only differ by that conversion.
     /// </summary>
@@ -448,6 +473,8 @@ public sealed class NodeDef : NodeDefinition
     /// <summary>Set on value nodes: computes their output values from their settings.</summary>
     public Func<SettingsReader, IReadOnlyDictionary<string, object?>>? ValueEvaluator { get; init; }
     public bool Sink { get; init; }
+    public bool Viewer { get; init; }
+    public string? SplitsInput { get; init; }
     public bool Bridge { get; init; }
     public NodeHelp? HelpText { get; init; }
 
@@ -455,6 +482,8 @@ public sealed class NodeDef : NodeDefinition
     public override IReadOnlyList<SettingDefinition> Settings => SettingList;
     public override IReadOnlyList<string> Keywords => KeywordList;
     public override bool IsSink => Sink;
+    public override bool IsViewer => Viewer;
+    public override string? CountsFromInput => SplitsInput;
     public override bool IsBridge => Bridge;
 
     public override IReadOnlyList<PortDefinition> GetInputs(SettingsReader settings)

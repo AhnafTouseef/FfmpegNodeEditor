@@ -110,7 +110,7 @@ public class SnapAlignTests
     [Fact]
     public void A_dragged_node_lines_up_with_a_nearby_node_and_shows_a_guide()
     {
-        var c = Ui.NewCanvas();
+        var c = Ui.NewCanvas(WorkflowMode.Local);
         var a = c.Add(MediaInput, 0, 0); var b = c.Add(ClipTrim, 400, 300);
         c.Select(b); c.BeginMove();
         c.MoveTotal(-397, -296, 7);           // 3 px off a's left edge and 4 px off its top

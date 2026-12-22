@@ -137,6 +137,6 @@ public sealed class AddMenuViewModel : ObservableObject
     {
         Close();
         if (item.TypeId.StartsWith("template:")) _canvas.InsertTemplate(item.TypeId["template:".Length..], CanvasX - NodeLayout.Width / 2, CanvasY - 20);
-        else _canvas.AddNode(item.TypeId, CanvasX - NodeLayout.Width / 2, CanvasY - NodeLayout.HeaderHeight / 2);
+        else _canvas.AddNodeForPlacement(item.TypeId, CanvasX - NodeLayout.Width / 2, CanvasY - NodeLayout.HeaderHeight / 2);
     }
 }

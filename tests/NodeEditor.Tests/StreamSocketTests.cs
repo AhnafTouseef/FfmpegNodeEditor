@@ -28,140 +28,145 @@ public class StreamSocketTests
     }
 
     private static NodeDefinition Def => Fx.Catalog.Get(MediaInput);
-    private static SettingsReader Reader(Workflow wf, NodeInstance n) => Fx.Catalog.Settings(n);
+    private static NodeDefinition SepAudio => Fx.Catalog.Get(SeparateAudio);
     private static string[] Ids(IEnumerable<PortDefinition> ports) => ports.Select(p => p.Id).ToArray();
+    private static string[] Shown(NodeDefinition def, NodeInstance n, WorkflowMode mode, MediaInfo? info, params string[] connected) =>
+        Ids(PortVisibility.Outputs(def, Fx.Catalog.Settings(n), mode, info, new HashSet<string>(connected)));
 
-    // ------------------------------------------------------------------ what is shown
+    // ------------------------------------------------------------------ Media Input: combined streams
 
     [Fact]
-    public void Studio_mode_shows_exactly_the_streams_the_file_has()
+    public void Studio_mode_shows_one_combined_socket_per_kind_the_file_has()
     {
         var n = Fx.Catalog.CreateNode(MediaInput, 0, 0);
-        var reader = Fx.Catalog.Settings(n);
-        var ids = Ids(PortVisibility.Outputs(Def, reader, WorkflowMode.Local, Film(), new HashSet<string>()));
-        Assert.Equal(new[] { "clip", "video1", "audio1", "audio2", "subtitle1" }, ids);      // no chapters, no tags, no data: nothing to show
-
-        var rich = Ids(PortVisibility.Outputs(Def, reader, WorkflowMode.Local, Film(audio: 3, subs: 0, chapters: true, tags: true), new HashSet<string>()));
-        Assert.Equal(new[] { "clip", "video1", "audio1", "audio2", "audio3", "chapters", "metadata" }, rich);
+        Assert.Equal(new[] { "clip", "video", "audio", "subtitle" }, Shown(Def, n, WorkflowMode.Local, Film()));      // no chapters, no tags, no data: nothing to show
+        Assert.Equal(new[] { "clip", "video", "audio", "chapters", "metadata" }, Shown(Def, n, WorkflowMode.Local, Film(audio: 3, subs: 0, chapters: true, tags: true)));
     }
 
     [Fact]
     public void Studio_mode_shows_only_the_clip_until_the_file_is_known()
     {
         var n = Fx.Catalog.CreateNode(MediaInput, 0, 0);
-        Assert.Equal(new[] { "clip" }, Ids(PortVisibility.Outputs(Def, Fx.Catalog.Settings(n), WorkflowMode.Local, null, new HashSet<string>())));
+        Assert.Equal(new[] { "clip" }, Shown(Def, n, WorkflowMode.Local, null));
     }
 
     [Fact]
-    public void Developer_mode_shows_what_the_author_declared_and_the_counts_are_never_shown_as_fields()
+    public void Developer_mode_shows_every_combined_socket_and_never_the_old_counts()
     {
         var n = Fx.Catalog.CreateNode(MediaInput, 0, 0);
-        Assert.Equal(new[] { "clip", "video1", "audio1", "chapters", "metadata" }, Ids(PortVisibility.Outputs(Def, Fx.Catalog.Settings(n), WorkflowMode.Export, Film(), new HashSet<string>())));   // the file is ignored: the author decides
+        Assert.Equal(new[] { "clip", "video", "audio", "subtitle", "data", "attachments", "chapters", "metadata" }, Shown(Def, n, WorkflowMode.Export, Film()));
         Assert.Contains(Def.Settings, s => s.Id == "audioCount" && s.Hidden);
     }
 
     [Fact]
-    public void A_socket_with_a_wire_is_never_hidden_even_if_the_file_has_fewer_streams()
+    public void Media_Input_does_not_split_its_streams_any_more_and_offers_no_plus()
     {
-        var n = Fx.Catalog.CreateNode(MediaInput, 0, 0);
-        var connected = new HashSet<string> { "audio4", "audio" };                       // a numbered socket past the file's, and an old combined one
-        var ids = Ids(PortVisibility.Outputs(Def, Fx.Catalog.Settings(n), WorkflowMode.Local, Film(), connected));
-        Assert.Equal(new[] { "clip", "video1", "audio1", "audio2", "audio3", "audio4", "subtitle1", "audio" }, ids.Where(i => i != "chapters").ToArray());
-    }
-
-    [Fact]
-    public void Numbered_sockets_are_found_even_when_the_node_does_not_list_them()
-    {
-        var n = Fx.Catalog.CreateNode(MediaInput, 0, 0);
-        var r = Fx.Catalog.Settings(n);
-        Assert.NotNull(Def.FindOutput(r, "audio3"));
-        Assert.Equal("Audio 3", Def.FindOutput(r, "audio3")!.DisplayName);
-        Assert.Equal(SocketTypeOf(MediaKind.Audio), Def.FindOutput(r, "audio3")!.Type);
-        Assert.NotNull(Def.FindOutput(r, "audio"));                                       // the older combined socket
-        foreach (var bad in new[] { "audio0", "audio65", "audio01", "audiox", "audio-1", "audio1.5", "video", "" })
-            if (bad is not ("video" or "")) Assert.Null(Def.FindOutput(r, bad));
-    }
-
-    private static NodeEditor.Core.Sockets.SocketType SocketTypeOf(MediaKind k) => NodeEditor.Core.Sockets.SocketType.Stream(k);
-
-    // ------------------------------------------------------------------ the "+" in Developer mode
-
-    [Fact]
-    public void Adding_and_removing_sockets_is_undoable_and_will_not_remove_a_wired_one()
-    {
-        var e = Fx.NewEditor(WorkflowMode.Export);
-        var input = e.Add(MediaInput, ("path", "/x/a.mkv"));
-        Assert.Equal("audio2", e.AddSocket(input.Id, "audio"));
-        Assert.Equal("audio3", e.AddSocket(input.Id, "audio"));
-        Assert.Equal("subtitle1", e.AddSocket(input.Id, "subtitle"));
-        Assert.Equal(new[] { "clip", "video1", "audio1", "audio2", "audio3", "subtitle1", "chapters", "metadata" },
-            Ids(Def.GetOutputs(Fx.Catalog.Settings(input)).Where(p => !p.HiddenUnlessConnected)));
-
-        var mux = e.Add(OutputMux, ("path", "/x/out.mkv"));
-        e.Link(input, "audio3", mux, "streams");
-        Assert.False(e.RemoveSocket(input.Id, "audio"));                          // audio3 has a wire
-        Assert.True(e.RemoveSocket(input.Id, "subtitle"));
-
-        e.Undo(); e.Undo();                                                // the removal, then the connection... check via counts below
-        Assert.True(Def.OutputFamilies.First(f => f.Prefix == "audio").Count(Fx.Catalog.Settings(input)) >= 3);
-        Assert.Null(e.AddSocket(input.Id, "nothing"));
-    }
-
-    [Fact]
-    public void A_node_cannot_have_more_than_the_limit_of_one_kind()
-    {
-        var e = Fx.NewEditor(WorkflowMode.Export);
-        var input = e.Add(MediaInput, ("path", "/x/a.mkv"));
-        for (var i = 1; i <= PortFamily.Max; i++) Assert.Equal("data" + i, e.AddSocket(input.Id, "data"));
-        Assert.Equal(PortFamily.Max, Def.OutputFamilies.First(f => f.Prefix == "data").Count(Fx.Catalog.Settings(input)));
-        Assert.Null(e.AddSocket(input.Id, "data"));
-    }
-
-    [Fact]
-    public void The_canvas_offers_the_plus_only_in_developer_mode_and_the_menu_adds_sockets()
-    {
-        var c = Ui.NewCanvas(WorkflowMode.Local);
+        var c = Ui.NewCanvas(WorkflowMode.Export);
         var n = c.Add(MediaInput, 100, 100);
         Assert.False(n.ShowsAddSocket);
         Assert.Null(c.AddSocketAt(n.Right - 20, n.Y + 60));
-
-        c.Mode = WorkflowMode.Export;
-        Assert.True(n.ShowsAddSocket);
-        var rows = n.PortRows;
-        var (px, py) = NodeLayout.PortAnchor(n.X, n.Y, n.Outputs.Count, false, n.Width);
-        Assert.True(ReferenceEquals(n, c.AddSocketAt(px - 40, py)), "the + row sits right under the last output");
-        Assert.Null(c.AddSocketAt(px - 40, py + 40));
-
-        var menu = c.SocketMenu(n);
-        var add = menu.First(m => m.Header == "Add audio socket");
-        add.Invoke!();
-        Assert.Contains(n.Outputs, p => p.Id == "audio2");
-        Assert.Equal(rows + 1, n.PortRows);                                               // the node grew by one row
-        Assert.Contains(c.SocketMenu(n), m => m.Header.StartsWith("Remove Audio 2"));
-
-        c.Mode = WorkflowMode.Local;
-        Assert.False(n.ShowsAddSocket);
-        Assert.Equal(new[] { "clip" }, n.Outputs.Select(p => p.Id).ToArray());           // Studio mode: back to what the file has (nothing yet)
+        Assert.Empty(c.SocketMenu(n));
+        Assert.Equal(new[] { "clip", "video", "audio", "subtitle", "data", "attachments", "chapters", "metadata" }, n.Outputs.Select(p => p.Id).ToArray());
+        Assert.All(n.Outputs.Where(p => p.Id != "clip" && p.Id != "chapters" && p.Id != "metadata"), p => Assert.Equal(NodeEditor.Core.Sockets.Cardinality.Many, p.Type.Cardinality));
     }
 
     [Fact]
-    public void In_studio_mode_the_canvas_follows_the_inspected_file_and_keeps_wires()
+    public void A_wire_on_an_older_numbered_socket_is_never_hidden_and_the_socket_still_resolves()
+    {
+        var n = Fx.Catalog.CreateNode(MediaInput, 0, 0);
+        var ids = Shown(Def, n, WorkflowMode.Local, Film(), "audio2", "audio");
+        Assert.Contains("audio2", ids);
+        Assert.Contains("audio", ids);
+        Assert.DoesNotContain("video1", ids);                                              // nothing else of the old layout comes back
+        var r = Fx.Catalog.Settings(n);
+        Assert.Equal("Audio 3", Def.FindOutput(r, "audio3")!.DisplayName);
+        Assert.Equal(NodeEditor.Core.Sockets.SocketType.Stream(MediaKind.Audio), Def.FindOutput(r, "audio3")!.Type);
+        foreach (var bad in new[] { "audio0", "audio65", "audio01", "audiox", "audio-1", "audio1.5", "" }) Assert.Null(Def.FindOutput(r, bad));
+    }
+
+    // ------------------------------------------------------------------ Separate Streams
+
+    [Fact]
+    public void A_separator_shows_exactly_the_streams_of_the_file_in_studio_mode()
+    {
+        var n = Fx.Catalog.CreateNode(SeparateAudio, 0, 0);
+        Assert.Equal(new[] { "stream1", "stream2" }, Shown(SepAudio, n, WorkflowMode.Local, Film()));
+        Assert.Equal(new[] { "stream1", "stream2", "stream3" }, Shown(SepAudio, n, WorkflowMode.Local, Film(audio: 3)));
+        Assert.Equal(new[] { "stream1" }, Shown(Fx.Catalog.Get(SeparateSubtitle), Fx.Catalog.CreateNode(SeparateSubtitle, 0, 0), WorkflowMode.Local, Film()));
+        Assert.Empty(Shown(Fx.Catalog.Get(SeparateAttachments), Fx.Catalog.CreateNode(SeparateAttachments, 0, 0), WorkflowMode.Local, Film()));
+        Assert.Equal("Audio 2", SepAudio.FindOutput(Fx.Catalog.Settings(n), "stream2")!.DisplayName);
+    }
+
+    [Fact]
+    public void In_developer_mode_a_separator_shows_what_the_author_declared()
+    {
+        var e = Fx.NewEditor(WorkflowMode.Export);
+        var sep = e.Add(SeparateAudio);
+        Assert.Equal(new[] { "stream1" }, Ids(SepAudio.GetOutputs(Fx.Catalog.Settings(sep))));
+        Assert.Equal("stream2", e.AddSocket(sep.Id, "stream"));
+        Assert.Equal("stream3", e.AddSocket(sep.Id, "stream"));
+        Assert.Equal(new[] { "stream1", "stream2", "stream3" }, Shown(SepAudio, sep, WorkflowMode.Export, Film(audio: 1)));       // the file is ignored: the author decides
+        Assert.True(e.RemoveSocket(sep.Id, "stream"));
+        Assert.Equal(2, SepAudio.OutputFamilies[0].Count(Fx.Catalog.Settings(sep)));
+        e.Undo();
+        Assert.Equal(3, SepAudio.OutputFamilies[0].Count(Fx.Catalog.Settings(sep)));
+        Assert.Null(e.AddSocket(sep.Id, "nothing"));
+    }
+
+    [Fact]
+    public void A_wired_socket_cannot_be_removed_and_the_limit_holds()
+    {
+        var e = Fx.NewEditor(WorkflowMode.Export);
+        var input = e.Add(MediaInput, ("path", "/x/a.mkv"));
+        var sep = e.Add(SeparateAudio);
+        var mux = e.Add(OutputMux, ("path", "/x/out.mkv"));
+        e.Link(input, "audio", sep, "streams");
+        e.AddSocket(sep.Id, "stream"); e.AddSocket(sep.Id, "stream");
+        e.Link(sep, "stream3", mux, "streams");
+        Assert.False(e.RemoveSocket(sep.Id, "stream"));                                   // stream3 has a wire
+        var data = e.Add(SeparateData);
+        for (var i = 1; i < PortFamily.Max; i++) Assert.Equal("stream" + (i + 1), e.AddSocket(data.Id, "stream"));
+        Assert.Null(e.AddSocket(data.Id, "stream"));
+    }
+
+    [Fact]
+    public void The_canvas_offers_the_plus_on_a_separator_only_in_developer_mode()
+    {
+        var c = Ui.NewCanvas(WorkflowMode.Local);
+        var n = c.Add(SeparateAudio, 100, 100);
+        Assert.False(n.ShowsAddSocket);
+        c.Mode = WorkflowMode.Export;
+        Assert.True(n.ShowsAddSocket);
+        var rows = n.PortRows;
+        var add = c.SocketMenu(n).First(m => m.Header == "Add audio socket");
+        add.Invoke!();
+        Assert.Contains(n.Outputs, p => p.Id == "stream2");
+        Assert.Equal(rows + 1, n.PortRows);                                               // the node grew by one row
+        Assert.Contains(c.SocketMenu(n), m => m.Header.StartsWith("Remove Audio 2"));
+        c.Mode = WorkflowMode.Local;
+        Assert.False(n.ShowsAddSocket);
+    }
+
+    [Fact]
+    public void In_studio_mode_a_separator_follows_the_file_that_feeds_it_and_keeps_wires()
     {
         var media = new BackgroundMediaInfo(null);
         var c = Ui.NewCanvas(WorkflowMode.Local, media);
         var input = c.Add(MediaInput, 0, 0, ("path", "/m/film.mkv"));
-        Assert.Equal(new[] { "clip" }, input.Outputs.Select(p => p.Id).ToArray());
-
+        var sep = c.Add(SeparateAudio, 300, 0);
         media.Add(Film());                                                                // the probe finishes
-        Assert.Equal(new[] { "clip", "video1", "audio1", "audio2", "subtitle1" }, input.Outputs.Select(p => p.Id).ToArray());
+        Assert.Equal(new[] { "clip", "video", "audio", "subtitle" }, input.Outputs.Select(p => p.Id).ToArray());
+        Assert.True(c.Wire(input.Out("audio"), sep.In("streams")).Success);
+        Assert.Equal(new[] { "stream1", "stream2" }, sep.Outputs.Select(p => p.Id).ToArray());
 
-        var pick = c.Add("stream.select_audio", 300, 0);
-        Assert.True(c.Wire(input.Out("audio2"), pick.In("collection")).Success);
+        // the separator's own sockets are single streams, so they go to a mux
+        var mux = c.Add(OutputMux, 600, 200);
+        Assert.True(c.Wire(sep.Out("stream2"), mux.In("streams")).Success);
         media.Add(Film(audio: 1));                                                        // the file is replaced by one with a single audio stream
-        Assert.Contains(input.Outputs, p => p.Id == "audio2");                            // the wired socket stays, so the wire is not lost
-        Assert.DoesNotContain(input.Outputs, p => p.Id == "audio3");
-        Assert.Contains(c.Report.Items, d => d.Code == "STREAM_SOCKET_MISSING" && d.NodeId == input.Id);
-        Assert.False(input.CanAddSocket);
+        Assert.Contains(sep.Outputs, p => p.Id == "stream2");                             // the wired socket stays, so the wire is not lost
+        Assert.DoesNotContain(sep.Outputs, p => p.Id == "stream3");
+        Assert.Contains(c.Report.Items, d => d.Code == "STREAM_SOCKET_MISSING" && d.NodeId == sep.Id);
+        Assert.False(sep.CanAddSocket);
     }
 
     // ------------------------------------------------------------------ old projects
@@ -177,7 +182,6 @@ public class StreamSocketTests
         var job = e.Compile().OnlyJob();
         Assert.Contains("-map 0:a:m:language:eng", job.Joined());
         Assert.Contains("audio", PortVisibility.ConnectedOutputs(e.Workflow, input.Id));
-        Assert.Contains("audio", Ids(PortVisibility.Outputs(Def, Fx.Catalog.Settings(input), WorkflowMode.Local, null, PortVisibility.ConnectedOutputs(e.Workflow, input.Id))));
     }
 
     [Fact]
@@ -199,48 +203,86 @@ public class StreamSocketTests
     public void Socket_counts_are_saved_and_loaded()
     {
         var e = Fx.NewEditor(WorkflowMode.Export);
-        var input = e.Add(MediaInput, ("path", "/x/a.mkv"));
-        e.AddSocket(input.Id, "audio"); e.AddSocket(input.Id, "subtitle");
-        var json = WorkflowSerializer.ToJson(e.Workflow);
-        var back = WorkflowSerializer.FromJson(json);
-        var node = back.Nodes.Single(n => n.TypeId == MediaInput);
-        Assert.Equal(new[] { 1, 2, 1 }, new[] { "video", "audio", "subtitle" }.Select(p => Def.OutputFamilies.First(f => f.Prefix == p).Count(Fx.Catalog.Settings(node))).ToArray());
+        var sep = e.Add(SeparateAudio);
+        e.AddSocket(sep.Id, "stream"); e.AddSocket(sep.Id, "stream");
+        var back = WorkflowSerializer.FromJson(WorkflowSerializer.ToJson(e.Workflow));
+        Assert.Equal(3, SepAudio.OutputFamilies[0].Count(Fx.Catalog.Settings(back.Nodes.Single(n => n.TypeId == SeparateAudio))));
     }
 
     // ------------------------------------------------------------------ compiling
 
     [Fact]
-    public void A_numbered_socket_maps_exactly_the_stream_it_stands_for()
+    public void A_separator_socket_maps_exactly_the_stream_it_stands_for()
     {
         var e = Fx.NewEditor(WorkflowMode.Export);        // the file is described to the compiler; it need not exist on this machine
         var input = e.Add(MediaInput, ("path", "/m/film.mkv"));
+        var video = e.Add(SeparateVideo); var audio = e.Add(SeparateAudio); var subs = e.Add(SeparateSubtitle);
         var mux = e.Add(OutputMux, ("path", "/m/out.mkv"));
-        e.Link(input, "video1", mux, "streams"); e.Link(input, "audio2", mux, "streams"); e.Link(input, "subtitle1", mux, "streams");
+        e.Link(input, "video", video, "streams"); e.Link(input, "audio", audio, "streams"); e.Link(input, "subtitle", subs, "streams");
+        e.AddSocket(audio.Id, "stream");
+        e.Link(video, "stream1", mux, "streams"); e.Link(audio, "stream2", mux, "streams"); e.Link(subs, "stream1", mux, "streams");
         var job = e.Compile(Fx.Provider(Film())).OnlyJob();
         Assert.Contains("-map 0:0 -map 0:2 -map 0:3", job.Joined());
     }
 
     [Fact]
-    public void Without_the_file_a_numbered_socket_means_the_nth_stream_of_its_kind()
+    public void Older_numbered_sockets_on_media_input_still_map_exactly()
+    {
+        var e = Fx.NewEditor(WorkflowMode.Export);
+        var input = e.Add(MediaInput, ("path", "/m/film.mkv"));
+        var mux = e.Add(OutputMux, ("path", "/m/out.mkv"));
+        e.Link(input, "video1", mux, "streams"); e.Link(input, "audio2", mux, "streams"); e.Link(input, "subtitle1", mux, "streams");
+        Assert.Contains("-map 0:0 -map 0:2 -map 0:3", e.Compile(Fx.Provider(Film())).OnlyJob().Joined());
+    }
+
+    [Fact]
+    public void Without_the_file_a_separator_socket_means_the_nth_stream_of_its_kind()
     {
         var e = Fx.NewEditor(WorkflowMode.Export);
         var input = e.Add(MediaInput, ("path", "/x/in.mkv"));
-        e.AddSocket(input.Id, "audio");
+        var video = e.Add(SeparateVideo); var audio = e.Add(SeparateAudio);
+        e.AddSocket(audio.Id, "stream");
         var mux = e.Add(OutputMux, ("path", "/x/out.mkv"));
-        e.Link(input, "video1", mux, "streams"); e.Link(input, "audio2", mux, "streams");
+        e.Link(input, "video", video, "streams"); e.Link(input, "audio", audio, "streams");
+        e.Link(video, "stream1", mux, "streams"); e.Link(audio, "stream2", mux, "streams");
         Assert.Contains("-map 0:v:0 -map 0:a:1", e.Compile().OnlyJob().Joined());
     }
 
     [Fact]
-    public void A_wire_on_a_socket_the_file_does_not_have_is_an_error_not_a_silent_wrong_map()
+    public void A_wire_on_a_separator_socket_the_file_does_not_have_is_an_error_not_a_silent_wrong_map()
     {
         var e = Fx.NewEditor(WorkflowMode.Local);
         var input = e.Add(MediaInput, ("path", "/m/film.mkv"));
+        var audio = e.Add(SeparateAudio);
         var mux = e.Add(OutputMux, ("path", "/m/out.mkv"));
-        e.Link(input, "audio3", mux, "streams");
+        e.Link(input, "audio", audio, "streams");
+        e.AddSocket(audio.Id, "stream"); e.AddSocket(audio.Id, "stream");
+        e.Link(audio, "stream3", mux, "streams");
         var provider = Fx.Provider(Film());
         Assert.True(e.Validate(provider).Has("STREAM_SOCKET_MISSING"));
         Assert.False(e.Compile(provider).Success);
+    }
+
+    [Fact]
+    public void A_separator_with_nothing_connected_says_so_instead_of_guessing()
+    {
+        var e = Fx.NewEditor(WorkflowMode.Export);
+        var audio = e.Add(SeparateAudio);
+        var mux = e.Add(OutputMux, ("path", "/x/out.mkv"));
+        e.Link(audio, "stream1", mux, "streams");
+        Assert.False(e.Compile().Success);
+    }
+
+    [Fact]
+    public void Copying_every_stream_needs_one_wire_per_kind_not_one_per_track()
+    {
+        var e = Fx.NewEditor(WorkflowMode.Export);
+        var input = e.Add(MediaInput, ("path", "/m/film.mkv"));
+        var mux = e.Add(OutputMux, ("path", "/m/out.mkv"));
+        e.Link(input, "video", mux, "streams"); e.Link(input, "audio", mux, "streams"); e.Link(input, "subtitle", mux, "streams");
+        var job = e.Compile(Fx.Provider(Film())).OnlyJob();
+        Assert.Contains("-c copy", job.Joined());
+        Assert.Contains("-map 0:0", job.Joined()); Assert.Contains("-map 0:1", job.Joined()); Assert.Contains("-map 0:2", job.Joined()); Assert.Contains("-map 0:3", job.Joined());
     }
 
     [Fact]
@@ -256,12 +298,12 @@ public class StreamSocketTests
     }
 
     [Fact]
-    public void The_subtitle_file_input_has_one_socket_per_track_too()
+    public void The_subtitle_file_input_has_one_combined_socket_like_media_input()
     {
         var def = Fx.Catalog.Get(SubtitleInput);
         var n = Fx.Catalog.CreateNode(SubtitleInput, 0, 0);
         var info = new MediaInfo { Path = "/s/a.srt", Streams = new List<StreamInfo> { new() { Index = 0, Kind = MediaKind.Subtitle, KindIndex = 0, CodecName = "subrip" } } };
-        Assert.Equal(new[] { "subtitle1" }, Ids(PortVisibility.Outputs(def, Fx.Catalog.Settings(n), WorkflowMode.Local, info, new HashSet<string>())));
-        Assert.Equal(new[] { "subtitle1" }, Ids(PortVisibility.Outputs(def, Fx.Catalog.Settings(n), WorkflowMode.Export, null, new HashSet<string>())));
+        Assert.Equal(new[] { "subtitle" }, Shown(def, n, WorkflowMode.Local, info));
+        Assert.Equal(new[] { "subtitle" }, Shown(def, n, WorkflowMode.Export, null));
     }
 }

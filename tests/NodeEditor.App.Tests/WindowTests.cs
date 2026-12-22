@@ -39,6 +39,10 @@ internal static class WindowTests
             var item = vm.Palette.Groups.SelectMany(g => g.Items).First(p => p.TypeId == typeId);
             vm.AddMenu.Open(200, 200, 100, 100);
             vm.AddMenu.Choose(item);
+            Render();
+            window.MouseMove(new Point(500, 300)); Render();                       // the new node follows the pointer…
+            Thread.Sleep(550);
+            window.MouseDown(new Point(500, 300), MouseButton.Left); window.MouseUp(new Point(500, 300), MouseButton.Left); Render();   // …until a click puts it down
         }
         Render();
         Check(vm.Canvas.Nodes.Count == 3, "choosing entries from the Add menu adds nodes");
@@ -74,7 +78,7 @@ internal static class WindowTests
 
         // --- Incompatible drop explains itself.
         vm.Canvas.Mode = NodeEditor.Core.Graph.WorkflowMode.Export; Render();      // Developer mode lists the Media Input's stream sockets
-        var video = input.Outputs.First(p => p.Id == "video1"); var clipIn = export.Inputs.First(p => p.Id == "clip");
+        var video = input.Outputs.First(p => p.Id == "video"); var clipIn = export.Inputs.First(p => p.Id == "clip");
         window.MouseDown(Screen(video.X, video.Y), MouseButton.Left);
         window.MouseMove(Screen(clipIn.X, clipIn.Y));
         Check(vm.Canvas.Draft?.Feedback?.CanConnect == false, "hovering an incompatible socket says it won't connect");

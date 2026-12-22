@@ -74,12 +74,13 @@ public class FuzzySearchTests
     [Fact]
     public void Keywords_group_names_and_ids_are_searched_but_rank_below_the_name()
     {
-        Assert.Equal("String", Names("string", 3)[0]);
+        Assert.Equal("String", Names("string", 3)[0]);   // an exact name beats the nodes that only contain the word
         Assert.Contains("String", Names("name", 12));                 // a keyword of the String node
         Assert.Contains("Time Convert", Names("timecode", 3));
         Assert.Contains("Math", Names("arithmetic", 3));
-        var utilities = Fx.Catalog.SearchRanked("utilities").Select(r => r.Item.DisplayName).Take(3).ToList();
-        Assert.Equal(new[] { "Math", "String", "Time Convert" }, utilities.OrderBy(n => n).ToArray());   // the group name
+        var utilities = Fx.Catalog.SearchRanked("utilities").Select(r => r.Item.DisplayName).Take(12).ToList();
+        Assert.Equal(new[] { "Find in String", "Join Strings", "Math", "Replace String", "Slice String", "Special Characters", "String", "String Length", "String to Value", "Time Convert", "Value to String", "Viewer" },
+            utilities.OrderBy(n => n, StringComparer.Ordinal).ToArray());   // the group name
         var rank = Fx.Catalog.SearchRanked("trim").Select(r => r.Item.TypeId).ToList();
         Assert.Equal(ClipTrim, rank[0]);
     }

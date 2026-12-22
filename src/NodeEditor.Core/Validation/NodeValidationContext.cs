@@ -62,29 +62,8 @@ public sealed class NodeValidationContext
     /// The probed file feeding <paramref name="portId"/>, found by walking upstream to the Media Input.
     /// Null when nothing is connected, the source is unknown, or several different files are involved.
     /// </summary>
-    public MediaInfo? SourceMedia(string portId)
-    {
-        var found = new List<MediaInfo>();
-        var seen = new HashSet<Guid>();
-        var stack = new Stack<Guid>(Workflow.IncomingTo(Node.Id, portId).Select(c => c.FromNode));
-        while (stack.Count > 0)
-        {
-            var id = stack.Pop();
-            if (!seen.Add(id)) continue;
-            var upstream = Workflow.FindNode(id);
-            if (upstream is null) continue;
-
-            if (upstream.TypeId == StandardNodeIds.MediaInput)
-            {
-                var path = Values.ValueGraph.Reader(Workflow, Environment.Catalog, upstream).OptionalString("path");
-                var info = path is null ? null : Environment.Media?.Get(path);
-                if (info is not null) found.Add(info);
-                continue;
-            }
-            foreach (var c in Workflow.IncomingTo(id)) stack.Push(c.FromNode);
-        }
-        return found.Select(f => f.Path).Distinct().Count() == 1 ? found[0] : null;
-    }
+    public MediaInfo? SourceMedia(string portId) =>
+        UpstreamMedia.Find(Workflow, Environment.Catalog, path => Environment.Media?.Get(path), Node.Id, portId);
 
     // ----- target requirements -----
 

@@ -6,11 +6,12 @@ namespace NodeEditor.Ffmpeg;
 /// A stream reference inside an FFmpeg command: either an input stream specifier such as
 /// <c>0:2</c> or <c>1:a:m:language:eng</c>, or the label of a filtergraph output such as <c>v3</c>.
 /// </summary>
+/// <param name="MayBeMissing">A stream that was only assumed to exist because the file was not inspected (Developer mode): when mapped directly it is mapped with FFmpeg's "?" so a file without it still works.</param>
 /// <param name="Origin">
 /// For a filter output: the input stream it ultimately derives from (e.g. <c>0:2</c>). FFmpeg does not carry a
 /// stream's language/title through a filter, so the output step copies those tags back from the origin.
 /// </param>
-public sealed record MediaRef(string Pad, bool IsFilterOutput, string? Origin = null)
+public sealed record MediaRef(string Pad, bool IsFilterOutput, string? Origin = null, bool MayBeMissing = false)
 {
     /// <summary>A filter output produced from this stream; remembers where the data originally came from.</summary>
     public MediaRef Derive(string label) => new(label, true, Origin ?? (IsFilterOutput ? null : Pad));
@@ -22,7 +23,7 @@ public sealed record MediaRef(string Pad, bool IsFilterOutput, string? Origin = 
     public string AsFilterInput => $"[{Pad}]";
 
     /// <summary>As the argument of <c>-map</c>: filter outputs are bracketed, input streams are not.</summary>
-    public string AsMapArgument => IsFilterOutput ? $"[{Pad}]" : Pad;
+    public string AsMapArgument => IsFilterOutput ? $"[{Pad}]" : MayBeMissing ? Pad + "?" : Pad;
 }
 
 /// <summary>What is known about a clip's pictures and sound. Null means "not known".</summary>
@@ -46,7 +47,8 @@ public sealed record StreamCollectionValue(int InputIndex, MediaKind Kind, IRead
 public sealed record EncoderSpec(MediaKind Kind, IReadOnlyList<KeyValuePair<string, string>> Options, IReadOnlyList<string> ExtraArguments);
 
 /// <summary>An encoded stream. <paramref name="Encoder"/> null means "copy the stream unchanged".</summary>
-public sealed record EncodedStreamValue(MediaRef Source, MediaKind Kind, EncoderSpec? Encoder) : CompiledValue;
+/// <param name="KnownCodec">The codec of a copied stream when the file was inspected (e.g. subrip); null when unknown.</param>
+public sealed record EncodedStreamValue(MediaRef Source, MediaKind Kind, EncoderSpec? Encoder, string? KnownCodec = null) : CompiledValue;
 
 /// <summary>Raw frames or samples, ready for filtering or encoding.</summary>
 /// <param name="Format">What is known about the frames or samples (size, frame rate, sample rate, duration), carried along so later nodes can adapt to it.</param>

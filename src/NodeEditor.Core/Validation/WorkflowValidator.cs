@@ -114,12 +114,14 @@ public static class WorkflowValidator
                         "Remove the extra connections, or merge the sources with a node designed for that.",
                         node.Id, null, port.Id, null, port.ResolveDocId(node.TypeId, true)));
 
-                if (count == 0 && !port.Optional)
+                if (count == 0 && !port.Optional && !node.Muted)
                     report.Add(new Diagnostic("MISSING_INPUT", Severity.Error,
                         $"'{port.DisplayName}' on {NameOf(node)} is not connected.",
                         $"Connect {Article(port.Type.DisplayName)} to it.",
                         node.Id, null, port.Id, null, port.ResolveDocId(node.TypeId, true)));
             }
+
+            if (node.Muted) continue;                                  // a muted node is passed over: its own settings do not matter
 
             foreach (var vp in Values.ValueGraph.Problems(wf, env.Catalog, node))
                 report.Add(new Diagnostic(vp.Code, Severity.Error, vp.Message, vp.Hint, node.Id, null, vp.PortId, vp.SettingId,
@@ -190,7 +192,8 @@ public static class WorkflowValidator
                 "Add an Export Clip or Mux Streams node to write a file."));
             return;
         }
-        var used = UpstreamOf(wf, sinks);
+        var viewers = nodes.Where(n => defs.TryGetValue(n.Id, out var d) && d.IsViewer).Select(n => n.Id);
+        var used = UpstreamOf(wf, sinks.Concat(viewers).ToList());          // what a Viewer looks at is being used, even if it is never exported
         foreach (var n in nodes.Where(n => defs.ContainsKey(n.Id) && !used.Contains(n.Id)))
             report.Add(new Diagnostic("UNUSED_NODE", Severity.Warning,
                 $"{name(n)} does not feed any output, so it has no effect.",

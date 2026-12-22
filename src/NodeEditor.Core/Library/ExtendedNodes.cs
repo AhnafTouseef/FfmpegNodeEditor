@@ -256,15 +256,15 @@ public static class ExtendedNodes
         {
             KeywordList = new[] { "srt", "ass", "vtt", "captions", "subs", "external subtitles", "sidecar" },
             OutputPorts = new[] { new PortDefinition("subtitle", "Subtitle streams", SocketType.Collection(MediaKind.Subtitle), DocId: "port/subtitle.input/out/subtitle")
-                { Help = "The subtitle tracks found in the file, combined. Older projects use this socket; new ones use the numbered sockets.", HiddenUnlessConnected = true } },
+                { Help = "The subtitle tracks found in the file, combined into one socket (like Media Input). Use Separate Subtitle Streams to split them.", PresentWhen = i => i.OfKind(MediaKind.Subtitle).Any() } },
             Families = new[]
             {
                 new PortFamily("subtitle", "Subtitle", MediaKind.Subtitle, "subtitleCount", "port/subtitle.input/out/subtitle-track", 1)
-                    { Help = "One subtitle track of the file (an .srt has exactly one)." },
+                    { Help = "One subtitle track of the file (an .srt has exactly one). Only shown in projects that already use it.", OnlyWhenConnected = true },
             },
             SettingList = new[] { SettingDefinition.Path("path", "Subtitle file") with { Socket = true, Help = "An .srt, .ass, .ssa or .vtt file." }, StandardNodes.CountSetting("subtitleCount", 1) },
             HelpText = new NodeHelp("Reads a separate subtitle file so it can be burned into the picture, converted or muxed into a video.",
-                "Works like Media Input but for a subtitle-only file. Each subtitle track gets its own socket (an .srt has one), ready to connect.",
+                "Works like Media Input but for a subtitle-only file. The subtitle tracks come out together on one socket; a Separate Subtitle Streams node splits them if needed.",
                 "Many subtitles come as separate .srt or .ass files. This brings them into the same graph as everything else.",
                 "Use it when you have subtitles from a different source than the video."),
             Validator = ctx =>
@@ -341,6 +341,13 @@ public static class ExtendedNodes
                 SamplesIn("samples", "New audio", "The sound that replaces the clip's own audio.") with { DocId = "port/clip.replace_audio/in/samples" },
             },
             OutputPorts = new[] { ClipOut("clip", "Clip", "The clip with its audio replaced.") with { DocId = "port/clip.replace_audio/out/clip" } },
+            SettingList = new[]
+            {
+                SettingDefinition.ChoiceH("fit", "Length", "picture", "audio-fit",
+                    ("picture", "Match the picture", "The new audio is cut off where the picture ends, or followed by silence if it is shorter."),
+                    ("asis", "Leave as it is", "The new audio keeps its own length, even if that is longer or shorter than the picture."))
+                    with { Help = "What to do when the new audio and the picture are not the same length. Needs the clip's length to be known (Studio mode)." },
+            },
             HelpText = new NodeHelp("Keeps a clip's picture and swaps its sound for other audio.",
                 "The original audio is dropped and the connected samples become the clip's sound.",
                 "Replacing a soundtrack, adding a voice-over or music over silent footage is a very common edit.",

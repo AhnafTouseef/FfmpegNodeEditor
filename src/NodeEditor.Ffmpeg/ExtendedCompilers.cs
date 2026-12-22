@@ -29,8 +29,15 @@ public static class ExtendedCompilers
         r.Register(ClipTransition, CompileTransition);
 
         // video
-        Vfx(r, VideoCrop, (c, f) => ($"crop={c.Settings.Int("width")}:{c.Settings.Int("height")}:{c.Settings.Int("x")}:{c.Settings.Int("y")}",
-            f with { Width = c.Settings.Int("width"), Height = c.Settings.Int("height") }));
+        Vfx(r, VideoCrop, (c, f) =>
+        {
+            int w = c.Settings.Int("width"), h = c.Settings.Int("height"), x = c.Settings.Int("x"), y = c.Settings.Int("y");
+            if (w <= 0 || h <= 0) throw c.Fail("The crop width and height must be larger than 0.");
+            if (f.Width is { } pw && f.Height is { } ph && (x < 0 || y < 0 || x + w > pw || y + h > ph))
+                throw c.Fail($"The crop area ({w}\u00d7{h} starting at {x},{y}) does not fit inside the picture ({pw}\u00d7{ph}).",
+                    "Make the width and height smaller, or move the crop's left and top edges.");
+            return ($"crop={w}:{h}:{x}:{y}", f with { Width = w, Height = h });
+        });
         Vfx(r, VideoTransform, (c, f) => c.Settings.String("mode") switch
         {
             "cw90" => ("transpose=1", Swap(f)),
@@ -218,7 +225,23 @@ public static class ExtendedCompilers
         var clip = c.Require<ClipValue>("clip");
         var samples = c.Require<DecodedValue>("samples");
         if (clip.Video is null) throw c.Fail("The clip has no video, so there is no picture to keep.", "Use the new audio on its own with Export Audio.");
-        c.SetOutput("clip", new ClipValue(clip.Video, samples.Ref,
+        var audio = samples.Ref;
+        // Sound and picture rarely have the same length. Unless told otherwise the sound is made exactly as long as the
+        // picture: cut where the picture ends, or padded with silence. This needs the picture's length, so it is skipped when unknown.
+        if (c.Settings.String("fit") == "picture" && clip.Format.Duration is { } length && length > 0)
+        {
+            var known = samples.Format?.Duration;
+            var chain = new List<string>();
+            if (known is null || known < length - 0.001) chain.Add($"apad=whole_dur={N(length)}");
+            if (known is null || known > length + 0.001) chain.Add($"atrim=end={N(length)}");
+            if (chain.Count > 0)
+            {
+                var label = c.Session.NewLabel("a");
+                c.Session.AddFilter($"{audio.AsFilterInput}{string.Join(',', chain)}[{label}]");
+                audio = audio.Derive(label);
+            }
+        }
+        c.SetOutput("clip", new ClipValue(clip.Video, audio,
             clip.Format with { SampleRate = samples.Format?.SampleRate, Channels = samples.Format?.Channels }));
     }
 
@@ -248,7 +271,7 @@ public static class ExtendedCompilers
         c.SetOutput("clip", new ClipValue(video, audio, clip.Format with { Duration = clip.Format.Duration / factor }));
     }
 
-    private static MediaRef NormalizeVideo(NodeCompileContext c, MediaRef v, int w, int h, string fps)
+    private static MediaRef NormalizeVideo(NodeCompileContext c, MediaRef v, string w, string h, string fps)
     {
         var label = c.Session.NewLabel("v");
         c.Session.AddFilter($"{v.AsFilterInput}scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fps},format=yuv420p[{label}]");
@@ -275,9 +298,15 @@ public static class ExtendedCompilers
         var duration = c.Settings.Double("duration");
         double? offset = TimeSpec.TryParseSeconds(c.Settings.OptionalString("offset"), out var o) ? o : null;
         offset ??= a.Format.Duration is { } ad ? ad - duration : null;
+        string offsetText;
         if (offset is null)
-            throw c.Fail("The first clip's length is not known, so the place for the transition cannot be worked out.",
-                "Enter 'Starts at' on the Transition node, or make the input file available so it can be inspected.");
+        {
+            // Not inspected (Developer mode): leave a clearly named placeholder in the code for the pipeline to fill in.
+            offsetText = $"<FIRST_CLIP_SECONDS-{N(duration)}>";
+            c.Warn("TRANSITION_OFFSET_PLACEHOLDER", "The first clip's length is not known here, so the start of the transition is written as a placeholder in the code.",
+                $"Replace {offsetText} with the first clip's length minus the transition length, or enter 'Starts at' on the Transition node.");
+        }
+        else offsetText = N(offset.Value);
         if (offset < 0)
             throw c.Fail($"The transition ({N(duration)}s) is longer than the first clip ({N(a.Format.Duration ?? 0)}s).", "Shorten the transition or start it later.");
         if (b.Format.Duration is { } bd && duration > bd)
@@ -287,13 +316,15 @@ public static class ExtendedCompilers
         var wOpt = wSetting > 0 ? wSetting : a.Format.Width;
         var hOpt = hSetting > 0 ? hSetting : a.Format.Height;
         var fpsTextOpt = fpsSetting > 0 ? N(fpsSetting) : a.Format.FpsText;
-        if (wOpt is not { } w || hOpt is not { } h || fpsTextOpt is not { } fpsText)
-            throw c.Fail("The size or frame rate of the first clip is not known, so the second clip cannot be matched to it.",
-                "Set the width, height and frame rate on this node (Advanced), or use Studio mode so the files are inspected.");
-        var va = NormalizeVideo(c, a.Video, w, h, fpsText);
-        var vb = NormalizeVideo(c, b.Video, w, h, fpsText);
+        // Nothing is invented for a file that was not inspected: the code gets named placeholders for the pipeline to fill in.
+        var wText = wOpt?.ToString() ?? "<WIDTH>"; var hText = hOpt?.ToString() ?? "<HEIGHT>"; var fpsText = fpsTextOpt ?? "<FPS>";
+        if (wOpt is null || hOpt is null || fpsTextOpt is null)
+            c.Warn("TRANSITION_TARGET_PLACEHOLDER", "The clips' size or frame rate is not known here, so the code contains <WIDTH>, <HEIGHT> and <FPS> placeholders.",
+                "Replace them with the format your pipeline uses, or set the width, height and frame rate on this node (Advanced).");
+        var va = NormalizeVideo(c, a.Video, wText, hText, fpsText);
+        var vb = NormalizeVideo(c, b.Video, wText, hText, fpsText);
         var outV = a.Video.Derive(c.Session.NewLabel("v"));
-        c.Session.AddFilter($"{va.AsFilterInput}{vb.AsFilterInput}xfade=transition={c.Settings.String("transition")}:duration={N(duration)}:offset={N(offset.Value)}[{outV.Pad}]");
+        c.Session.AddFilter($"{va.AsFilterInput}{vb.AsFilterInput}xfade=transition={c.Settings.String("transition")}:duration={N(duration)}:offset={offsetText}[{outV.Pad}]");
 
         MediaRef? outA = null;
         if (a.Audio is not null && b.Audio is not null)
@@ -307,7 +338,7 @@ public static class ExtendedCompilers
         }
 
         double? total = a.Format.Duration is { } d1 && b.Format.Duration is { } d2 ? d1 + d2 - duration : null;
-        c.SetOutput("clip", new ClipValue(outV, outA, new ClipFormat(w, h, fpsSetting > 0 ? fpsSetting : a.Format.Fps, fpsText, "1:1",
+        c.SetOutput("clip", new ClipValue(outV, outA, new ClipFormat(wOpt, hOpt, fpsSetting > 0 ? fpsSetting : a.Format.Fps, fpsTextOpt, "1:1",
             outA is null ? null : a.Format.SampleRate ?? 48000, outA is null ? null : (a.Format.Channels == 1 ? 1 : 2), total)));
     }
 
@@ -361,19 +392,33 @@ public static class ExtendedCompilers
         c.SetOutput("frames", new DecodedValue(baseV.Ref.Derive(outLabel), MediaKind.Video, baseV.Format));
     }
 
+    /// <summary>
+    /// Makes <paramref name="subject"/> the same size as <paramref name="reference"/>. When both sizes are known a plain
+    /// scale is enough; when the reference's size is not known (Developer mode) FFmpeg itself is told to use the
+    /// reference's size with scale2ref, so the graph works for any two files. Returns the references to use afterwards.
+    /// </summary>
+    private static (MediaRef Subject, MediaRef Reference) MatchSize(NodeCompileContext c, DecodedValue reference, DecodedValue subject)
+    {
+        if (reference.Format?.Width is { } w && reference.Format.Height is { } h)
+        {
+            if (subject.Format?.Width == w && subject.Format?.Height == h) return (subject.Ref, reference.Ref);
+            var l = c.Session.NewLabel("v");
+            c.Session.AddFilter($"{subject.Ref.AsFilterInput}scale={w}:{h}[{l}]");
+            return (subject.Ref.Derive(l), reference.Ref);
+        }
+        var scaled = c.Session.NewLabel("v");
+        var kept = c.Session.NewLabel("v");
+        c.Session.AddFilter($"{subject.Ref.AsFilterInput}{reference.Ref.AsFilterInput}scale2ref[{scaled}][{kept}]");
+        return (subject.Ref.Derive(scaled), reference.Ref.Derive(kept));
+    }
+
     private static void CompileBlend(NodeCompileContext c)
     {
         var bottom = c.Require<DecodedValue>("bottom");
         var top = c.Require<DecodedValue>("top");
-        var topRef = top.Ref;
-        if (bottom.Format?.Width is { } w && bottom.Format.Height is { } h && (top.Format?.Width != w || top.Format?.Height != h))
-        {
-            var l = c.Session.NewLabel("v");
-            c.Session.AddFilter($"{top.Ref.AsFilterInput}scale={w}:{h}[{l}]");
-            topRef = top.Ref.Derive(l);
-        }
+        var (topRef, bottomRef) = MatchSize(c, bottom, top);
         var label = c.Session.NewLabel("v");
-        c.Session.AddFilter($"{bottom.Ref.AsFilterInput}{topRef.AsFilterInput}blend=all_mode={c.Settings.String("mode")}:all_opacity={N(c.Settings.Double("opacity"))}[{label}]");
+        c.Session.AddFilter($"{bottomRef.AsFilterInput}{topRef.AsFilterInput}blend=all_mode={c.Settings.String("mode")}:all_opacity={N(c.Settings.Double("opacity"))}[{label}]");
         c.SetOutput("frames", new DecodedValue(bottom.Ref.Derive(label), MediaKind.Video, bottom.Format));
     }
 
@@ -381,17 +426,16 @@ public static class ExtendedCompilers
     {
         var frames = c.Require<DecodedValue>("frames");
         var mask = c.Require<DecodedValue>("mask");
-        var maskFilters = new List<string>();
-        if (frames.Format?.Width is { } w && frames.Format.Height is { } h && (mask.Format?.Width != w || mask.Format?.Height != h))
-            maskFilters.Add($"scale={w}:{h}");
-        maskFilters.Add("format=gray");
+        var (sized, framesRef) = MatchSize(c, frames, mask);
+        var maskFilters = new List<string> { "format=gray" };
         if (c.Settings.Bool("invert")) maskFilters.Add("negate");
         var m = c.Session.NewLabel("v");
-        c.Session.AddFilter($"{mask.Ref.AsFilterInput}{string.Join(',', maskFilters)}[{m}]");
+        c.Session.AddFilter($"{sized.AsFilterInput}{string.Join(',', maskFilters)}[{m}]");
+        var maskRef = sized.Derive(m);
         var f = c.Session.NewLabel("v");
-        c.Session.AddFilter($"{frames.Ref.AsFilterInput}format=rgba[{f}]");
+        c.Session.AddFilter($"{framesRef.AsFilterInput}format=rgba[{f}]");
         var o = c.Session.NewLabel("v");
-        c.Session.AddFilter($"[{f}][{m}]alphamerge[{o}]");
+        c.Session.AddFilter($"[{f}]{maskRef.AsFilterInput}alphamerge[{o}]");
         c.SetOutput("frames", new DecodedValue(frames.Ref.Derive(o), MediaKind.Video, frames.Format));
     }
 
@@ -531,7 +575,8 @@ public static class ExtendedCompilers
         var s = c.Require<EncodedStreamValue>("stream");
         var codec = c.Settings.String("codec");
         c.SetOutput("stream", new EncodedStreamValue(s.Source, MediaKind.Subtitle,
-            codec == "copy" ? null : new EncoderSpec(MediaKind.Subtitle, new[] { new KeyValuePair<string, string>("c", codec) }, Array.Empty<string>())));
+            codec == "copy" ? null : new EncoderSpec(MediaKind.Subtitle, new[] { new KeyValuePair<string, string>("c", codec) }, Array.Empty<string>()),
+            codec == "copy" ? s.KnownCodec : null));
     }
 
     private static void CompileSubtitleOffset(NodeCompileContext c)
@@ -545,7 +590,7 @@ public static class ExtendedCompilers
             throw c.Fail("The timing of this subtitle stream cannot be shifted.");
         var options = c.Session.InputOptions[input].Concat(new[] { "-itsoffset", N(seconds) }).ToList();
         var shifted = c.Session.RegisterInput(c.Session.InputPaths[input], options);
-        c.SetOutput("stream", new EncodedStreamValue(new MediaRef($"{shifted}:{pad[(colon + 1)..]}", false), MediaKind.Subtitle, s.Encoder));
+        c.SetOutput("stream", new EncodedStreamValue(new MediaRef($"{shifted}:{pad[(colon + 1)..]}", false), MediaKind.Subtitle, s.Encoder, s.KnownCodec));
     }
 
     // ============================================================ outputs
@@ -559,8 +604,10 @@ public static class ExtendedCompilers
         if (c.Settings.String("mode") == "interval")
         {
             var l = c.Session.NewLabel("v");
-            c.Session.AddFilter($"{src.AsFilterInput}fps=1/{N(c.Settings.Double("interval"))}[{l}]");
+            // A picture at 0 s, then one every N seconds. (The fps filter would give nothing for a clip shorter than N seconds.)
+            c.Session.AddFilter($"{src.AsFilterInput}select={FilterText.Expression($"isnan(prev_selected_t)+gte(t-prev_selected_t,{N(c.Settings.Double("interval"))})")}[{l}]");
             src = src.Derive(l);
+            args.AddRange(new[] { "-fps_mode", "vfr" });
         }
         else
         {

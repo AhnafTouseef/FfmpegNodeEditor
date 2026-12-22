@@ -38,6 +38,7 @@ public sealed class PortViewModel : ObservableObject
         DataForm.Clip => "clip",
         DataForm.Chapters => "chapters",
         DataForm.Metadata => "metadata",
+        DataForm.Any => "any",
         _ => Type.Media.Noun(),
     };
 
@@ -52,8 +53,17 @@ public sealed class PortViewModel : ObservableObject
 
     public bool IsConnected { get => _isConnected; internal set => Set(ref _isConnected, value); }
 
-    /// <summary>False for an unconnected socket of a collapsed node: it is not drawn and cannot be grabbed or dropped on.</summary>
-    public bool IsShown => !Owner.Collapsed || IsConnected;
+    /// <summary>
+    /// The socket of a text / number field (see <see cref="NodeEditor.Core.Nodes.SettingDefinition.Socket"/>). On an open node it sits on the
+    /// left edge of its own field's row instead of in the socket rows at the top, so the two read as one control.
+    /// </summary>
+    public bool IsFieldSocket => IsInput && Definition.IsValue && Definition.SettingId is not null;
+
+    /// <summary>A field socket whose field is folded away (in a closed Advanced section) and which has nothing connected: not drawn.</summary>
+    internal bool FieldHidden { get; set; }
+
+    /// <summary>False for an unconnected socket of a collapsed node, or of a folded-away field: it is not drawn and cannot be grabbed or dropped on.</summary>
+    public bool IsShown => (!Owner.Collapsed || IsConnected) && !FieldHidden;
 
     /// <summary>The row this socket sits in. The same as <see cref="Index"/>, except on a collapsed node, which lists only connected sockets.</summary>
     public int DisplayIndex { get; internal set; }
@@ -96,10 +106,13 @@ public sealed class NodeViewModel : ObservableObject
     /// <summary>Collapsed: only the title and the connected sockets are shown.</summary>
     public bool Collapsed => Node.Collapsed;
 
+    /// <summary>Muted (Blender's M): the node is passed over, so what goes in comes out unchanged.</summary>
+    public bool IsMuted => Node.Muted;
+
     /// <summary>The rows the sockets use: all of them, or only the connected ones when collapsed.</summary>
     public int PortRows => Collapsed
         ? Math.Max(Inputs.Count(p => p.IsConnected), Outputs.Count(p => p.IsConnected))
-        : Math.Max(Inputs.Count, Outputs.Count + (CanAddSocket ? 1 : 0));
+        : Math.Max(Inputs.Count(p => !p.IsFieldSocket), Outputs.Count + (CanAddSocket ? 1 : 0));   // field sockets live on their fields' rows
 
     /// <summary>Developer mode on a node with numbered stream sockets: a "+" row is drawn under the outputs.</summary>
     public bool CanAddSocket { get; internal set; }
@@ -132,7 +145,7 @@ public sealed class NodeViewModel : ObservableObject
 
     internal void RaiseSizeChanged()
     {
-        Raise(nameof(Width)); Raise(nameof(Collapsed)); Raise(nameof(Right)); Raise(nameof(AdvancedOpen)); Raise(nameof(BodyHeight)); Raise(nameof(BodyTop));
+        Raise(nameof(Width)); Raise(nameof(Collapsed)); Raise(nameof(IsMuted)); Raise(nameof(Right)); Raise(nameof(AdvancedOpen)); Raise(nameof(BodyHeight)); Raise(nameof(BodyTop));
         Raise(nameof(Height)); Raise(nameof(Bottom));
     }
     public double Right => X + Width;
@@ -158,15 +171,42 @@ public sealed class NodeViewModel : ObservableObject
     internal void RefreshGeometry()
     {
         X = Node.X; Y = Node.Y;
-        var shownIn = 0; var shownOut = 0;
+        var shownIn = 0; var shownOut = 0; var rowIn = 0;
         foreach (var p in Inputs.Concat(Outputs))
         {
+            p.FieldHidden = false;
+            if (p.IsFieldSocket && !Collapsed)
+            {
+                // On the row of its own field: the same height as the box it fills in.
+                p.DisplayIndex = -1;
+                p.X = X;
+                if (FieldRowCentre(p) is { } fy) p.Y = fy;
+                else
+                {
+                    // Folded away in a closed Advanced section: a connected one points at the "Advanced" heading, an empty one is not drawn.
+                    p.Y = BodyTop + PrimarySettings.Count * NodeLayout.SettingRowHeight + NodeLayout.SectionHeight / 2;
+                    p.FieldHidden = !p.IsConnected;
+                }
+                continue;
+            }
             // A collapsed node stacks its connected sockets under the title, in their usual order.
-            p.DisplayIndex = !Collapsed ? p.Index : p.IsInput ? (p.IsConnected ? shownIn++ : 0) : (p.IsConnected ? shownOut++ : 0);
+            p.DisplayIndex = !Collapsed ? (p.IsInput ? rowIn++ : p.Index) : p.IsInput ? (p.IsConnected ? shownIn++ : 0) : (p.IsConnected ? shownOut++ : 0);
             var (px, py) = NodeLayout.PortAnchor(X, Y, p.DisplayIndex, p.IsInput, Width);
             p.X = px; p.Y = py;
         }
         RaiseSizeChanged();
+    }
+
+    /// <summary>The vertical centre of the row showing a field socket's field, or null when that field is not on show (folded into a closed Advanced section, or not applicable).</summary>
+    private double? FieldRowCentre(PortViewModel p)
+    {
+        var primary = PrimarySettings.ToList();
+        var at = primary.FindIndex(s => s.Id == p.Id);
+        var rowHeight = NodeLayout.SettingRowHeight;
+        if (at >= 0) return BodyTop + at * rowHeight + rowHeight / 2;
+        var adv = AdvancedSettings.ToList().FindIndex(s => s.Id == p.Id);
+        if (adv >= 0 && AdvancedOpen) return BodyTop + primary.Count * rowHeight + NodeLayout.SectionHeight + adv * rowHeight + rowHeight / 2;
+        return null;
     }
 
     public bool Contains(double x, double y) => x >= X && x <= Right && y >= Y && y <= Bottom;

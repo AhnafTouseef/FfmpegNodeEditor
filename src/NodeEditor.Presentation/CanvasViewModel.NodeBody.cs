@@ -23,7 +23,7 @@ public sealed partial class CanvasViewModel
 
         var reader = _catalog.Settings(vm.Node);
         var driven = Workflow.IncomingTo(vm.Id).Any() ? Core.Values.ValueGraph.DrivenSettings(Workflow, _catalog, vm.Node) : null;
-        var visible = vm.Definition.Settings.Where(s => SettingApplies(s, reader, Mode) && driven?.Contains(s.Id) != true).ToList();   // a field filled in by a socket is hidden
+        var visible = vm.Definition.Settings.Where(s => SettingApplies(s, reader, Mode)).ToList();   // a field filled in by a socket stays, showing what arrives
         var signature = string.Join(",", visible.Select(s => s.Id));
         if (signature != vm.SettingsSignature)
         {
@@ -31,6 +31,8 @@ public sealed partial class CanvasViewModel
             vm.SetSettings(visible.Select(s => existing.TryGetValue(s.Id, out var keep) ? keep : new SettingViewModel(this, vm, s)).ToList());
             vm.SettingsSignature = signature;
         }
+
+        foreach (var s in vm.Settings) s.SetDriven(driven?.Contains(s.Id) == true);
 
         // Tell the editors to re-read only when something about this node's values actually changed.
         var stamp = string.Join("|", vm.Node.Settings.OrderBy(kv => kv.Key, StringComparer.Ordinal)

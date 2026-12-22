@@ -13,7 +13,7 @@ public static class Snippets
         var set = nodeIds.ToHashSet();
         var snippet = new Workflow { Name = name ?? "Snippet" };
         foreach (var n in source.Nodes.Where(n => set.Contains(n.Id)))
-            snippet.AddNode(new NodeInstance { Id = n.Id, TypeId = n.TypeId, Label = n.Label, X = n.X, Y = n.Y, Width = n.Width, AdvancedOpen = n.AdvancedOpen, Collapsed = n.Collapsed, Settings = new Dictionary<string, object?>(n.Settings) });
+            snippet.AddNode(new NodeInstance { Id = n.Id, TypeId = n.TypeId, Label = n.Label, X = n.X, Y = n.Y, Width = n.Width, AdvancedOpen = n.AdvancedOpen, Collapsed = n.Collapsed, Muted = n.Muted, Settings = new Dictionary<string, object?>(n.Settings) });
         foreach (var c in source.Connections.Where(c => set.Contains(c.FromNode) && set.Contains(c.ToNode)).OrderBy(c => c.Order))
             snippet.AddExistingConnection(new Connection
             {

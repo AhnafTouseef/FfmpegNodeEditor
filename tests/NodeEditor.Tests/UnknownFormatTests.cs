@@ -24,13 +24,14 @@ public class UnknownFormatTests
     }
 
     [Fact]
-    public void Concat_will_not_invent_a_size_for_clips_it_cannot_inspect()
+    public void Concat_writes_placeholders_instead_of_inventing_a_size_for_clips_it_cannot_inspect()
     {
         var (e, cat) = TwoClips();
         var r = e.Compile();
-        Assert.False(r.Success);
-        Assert.Contains(r.Report.Items, d => d.Message.Contains("size or frame rate"));
-        Assert.DoesNotContain("1920", string.Join("\n", r.Report.Items.Select(d => d.Message + d.Hint)));
+        Assert.True(r.Success);
+        Assert.Contains(r.Report.Items, d => d.Code == "CONCAT_TARGET_PLACEHOLDER");
+        Assert.DoesNotContain("1920", r.OnlyJob().Joined());
+        Assert.Contains("<FPS>", r.OnlyJob().Joined());
     }
 
     [Fact]

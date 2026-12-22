@@ -49,6 +49,27 @@ public sealed class SettingViewModel : ObservableObject
     public double? Max => Definition.Max;
     public bool Advanced => Definition.Advanced;
 
+    /// <summary>A node is connected to this field's socket, so the connection decides the value and the box cannot be edited.</summary>
+    public bool IsDriven { get; private set; }
+    public bool IsEditable => !IsDriven;
+
+    internal void SetDriven(bool driven)
+    {
+        if (IsDriven == driven) return;
+        IsDriven = driven; Raise(nameof(IsDriven)); Raise(nameof(IsEditable)); Raise(nameof(DrivenText));
+    }
+
+    /// <summary>What arrives through the connected socket (empty when it cannot be worked out yet).</summary>
+    public string DrivenText
+    {
+        get
+        {
+            if (!IsDriven) return "";
+            try { return new Nodes.SettingsReaderProxy(_canvas.Catalog.Settings(_canvas.Workflow, _node.Node)).Text(Id) ?? ""; }
+            catch { return ""; }
+        }
+    }
+
     // Which editor control a view should use. Kept here (not in XAML logic) so every front end agrees.
     public bool IsBool => Kind == SettingKind.Boolean;
     public bool IsChoice => Kind == SettingKind.Choice;

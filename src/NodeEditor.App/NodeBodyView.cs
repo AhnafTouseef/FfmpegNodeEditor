@@ -44,7 +44,8 @@ public sealed class NodeBodyView : Border
     /// <summary>Rebuilds the controls when the list of settings or the Advanced section changed.</summary>
     public void Sync()
     {
-        var signature = string.Join(",", _node.PrimarySettings.Select(s => s.Id)) + "|" + string.Join(",", _node.AdvancedSettings.Select(s => s.Id)) + "|" + _node.AdvancedOpen;
+        string Key(SettingViewModel s) => s.IsDriven ? s.Id + "=" + s.DrivenText : s.Id;     // a field fed by a socket shows what arrives
+        var signature = string.Join(",", _node.PrimarySettings.Select(Key)) + "|" + string.Join(",", _node.AdvancedSettings.Select(Key)) + "|" + _node.AdvancedOpen;
         if (signature == _signature) return;
         _signature = signature;
         Detach();
@@ -67,7 +68,7 @@ public sealed class NodeBodyView : Border
             var toggle = new Button
             {
                 Content = (_node.AdvancedOpen ? "▾  Advanced" : "▸  Advanced") + $"  ({_node.AdvancedSettings.Count})",
-                Height = NodeLayout.SectionHeight, MinHeight = 0, Padding = new Thickness(8, 0), FontSize = 11.5,
+                Height = NodeLayout.SectionHeight, MinHeight = 0, Padding = new Thickness(FieldMargin, 0, 8, 0), FontSize = 11.5,
                 HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left,
                 VerticalContentAlignment = VerticalAlignment.Center, Background = Brushes.Transparent, BorderThickness = new Thickness(0),
                 Foreground = LabelBrush, Name = "AdvancedToggle", FontWeight = FontWeight.Normal,
@@ -80,18 +81,40 @@ public sealed class NodeBodyView : Border
         return stack;
     }
 
+    /// <summary>Distance from the node's left edge to a row's label: room for the field's socket, which sits on the edge.</summary>
+    public const double FieldMargin = 15;
+
+    /// <summary>What stands in for a field's box while its socket has a line on it: the value that arrives, read-only.</summary>
+    private static Control DrivenBox(SettingViewModel setting)
+    {
+        var value = setting.DrivenText;
+        var text = new TextBlock
+        {
+            Text = value.Length > 0 ? value : "connected", FontSize = 12, FontStyle = FontStyle.Italic, VerticalAlignment = VerticalAlignment.Center,
+            Foreground = new SolidColorBrush(Color.Parse(value.Length > 0 ? "#B9BBC6" : "#8D8F9B")), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(8, 0, 6, 0),
+        };
+        var box = new Border
+        {
+            Name = "DrivenField", Height = SettingEditors.ControlHeight, CornerRadius = new CornerRadius(3), Child = text,
+            Background = new SolidColorBrush(Color.Parse("#25262C")), BorderBrush = new SolidColorBrush(Color.Parse("#3A3B45")), BorderThickness = new Thickness(1),
+        };
+        ToolTip.SetTip(box, "Filled in by the socket on the left: what is connected there decides this value. Disconnect it to type here again.");
+        return box;
+    }
+
     private Control Row(SettingViewModel setting)
     {
-        var grid = new Grid { Height = NodeLayout.SettingRowHeight, Margin = new Thickness(8, 0), ColumnDefinitions = new ColumnDefinitions("*,1.7*"), Background = Brushes.Transparent };
+        // The left margin leaves the socket on the node's edge (and its grab area) clear of the row.
+        var grid = new Grid { Height = NodeLayout.SettingRowHeight, Margin = new Thickness(FieldMargin, 0, 8, 0), ColumnDefinitions = new ColumnDefinitions("*,1.7*"), Background = Brushes.Transparent };
         ToolTip.SetTip(grid, string.IsNullOrWhiteSpace(setting.Quick) ? setting.Name : setting.Name + "\n" + setting.Quick);
         var label = new TextBlock
         {
             Text = setting.Name, FontSize = 11.5, Foreground = LabelBrush, VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 6, 0), IsHitTestVisible = false,
         };
-        var editor = SettingEditors.Create(setting, _browse, _cleanup);
+        var editor = setting.IsDriven ? DrivenBox(setting) : SettingEditors.Create(setting, _browse, _cleanup);
         editor.VerticalAlignment = VerticalAlignment.Center;
-        if (setting.IsBool) editor.HorizontalAlignment = HorizontalAlignment.Left;
+        if (setting.IsBool && !setting.IsDriven) editor.HorizontalAlignment = HorizontalAlignment.Left;
         Grid.SetColumn(editor, 1);
         grid.Children.Add(label); grid.Children.Add(editor);
         _editors[setting.Id] = editor is Grid g && g.Children.Count > 0 ? g.Children[0] as Control ?? editor : editor;

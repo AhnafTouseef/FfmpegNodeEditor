@@ -213,6 +213,8 @@ public sealed partial class MainWindow : Window
     {
         var canvas = this.FindControl<NodeCanvas>("Canvas")!;
         canvas.AddMenuRequested += (screen, at) => _vm.AddMenu.Open(screen.X, screen.Y, at.X, at.Y);
+        canvas.ShortcutsRequested += ShowShortcuts;
+        _vm.ShowPreviewRequested += ShowPreviewTab;
 
         // Any press outside an open menu closes it, and a right-click closes every menu. Tunnelling, so nothing underneath reacts first.
         AddHandler(PointerPressedEvent, OnAnyPress, RoutingStrategies.Tunnel);
@@ -397,6 +399,18 @@ public sealed partial class MainWindow : Window
         OnSettingCommit(sender, e);
         e.Handled = true;
     }
+
+    private ShortcutsWindow? _shortcuts;
+
+    public void ShowShortcuts()
+    {
+        if (_shortcuts is not null) { _shortcuts.Activate(); return; }
+        _shortcuts = new ShortcutsWindow();
+        _shortcuts.Closed += (_, _) => _shortcuts = null;
+        _shortcuts.Show(this);
+    }
+
+    private void OnShortcuts(object? sender, RoutedEventArgs e) => ShowShortcuts();
 
     private async void OnSettings(object? sender, RoutedEventArgs e)
     {

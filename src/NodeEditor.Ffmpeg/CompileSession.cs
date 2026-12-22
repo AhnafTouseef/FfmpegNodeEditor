@@ -50,6 +50,9 @@ public sealed class CompileSession
         Workflow = workflow; Catalog = catalog; Compilers = compilers; Media = media;
     }
 
+    /// <summary>Things a node could not know (typically in Developer mode, where files are not inspected) and filled in; shown as warnings, never errors.</summary>
+    public List<NodeEditor.Core.Validation.Diagnostic> Warnings { get; } = new();
+
     public Workflow Workflow { get; }
     public NodeCatalog Catalog { get; }
     public CompilerRegistry Compilers { get; }
@@ -154,6 +157,22 @@ public sealed class CompileSession
         SinkOutputPath = outputPath; SinkOverwrite = overwrite; SinkArguments = arguments;
     }
 
+    /// <summary>
+    /// What a muted node does: every output takes what arrives on the first connected input of a compatible type (a clip stays a clip,
+    /// frames stay frames). An output nothing can stand in for produces nothing, so whatever needed it says so.
+    /// </summary>
+    private static void PassThrough(NodeCompileContext c)
+    {
+        var inputs = c.Definition.GetInputs(c.Settings).Where(p => !p.IsValue && c.IsConnected(p.Id)).ToList();
+        foreach (var output in c.Definition.GetOutputs(c.Settings).Where(p => !p.IsValue))
+        {
+            var source = inputs.FirstOrDefault(i => NodeEditor.Core.Sockets.SocketCompatibility.Check(i.Type, output.Type).IsCompatible);
+            if (source is null) continue;
+            var value = c.Inputs(source.Id).FirstOrDefault();
+            if (value is not null) c.SetOutput(output.Id, value);
+        }
+    }
+
     public IReadOnlyDictionary<string, CompiledValue> Evaluate(Guid nodeId)
     {
         if (_outputs.TryGetValue(nodeId, out var done)) return done;
@@ -168,7 +187,8 @@ public sealed class CompileSession
         var context = new NodeCompileContext(this, node, def);
         try
         {
-            compiler(context);
+            if (node.Muted && !def.IsSink) PassThrough(context);
+            else compiler(context);
         }
         catch (CompileException ex)
         {
@@ -231,4 +251,8 @@ public sealed class NodeCompileContext
     public void SetOutput(string portId, CompiledValue value) => Outputs[portId] = value;
 
     public CompileException Fail(string message, string? hint = null) => new(message, hint, Node.Id);
+
+    /// <summary>Reports something the output relies on that could not be known. The code is still produced.</summary>
+    public void Warn(string code, string message, string? hint = null) =>
+        Session.Warnings.Add(new NodeEditor.Core.Validation.Diagnostic(code, NodeEditor.Core.Validation.Severity.Warning, message, hint, Node.Id));
 }

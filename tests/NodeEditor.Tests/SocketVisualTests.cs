@@ -99,7 +99,7 @@ public class SocketAppearanceTests
         Assert.True(c.Wire(input.Out("clip"), trim.In("clip")).Success);
         var export = c.Add("clip.export", 1000, 0);
         // A single video stream still cannot feed a clip input.
-        Assert.False(c.Wire(input.Out("video1"), export.In("clip")).Success);
+        Assert.False(c.Wire(input.Out("video"), export.In("clip")).Success);
     }
 
     [Fact]

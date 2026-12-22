@@ -74,7 +74,7 @@ public class CompilerGoldenTests
 
         var job = e.Compile().OnlyJob();
         Assert.Null(job.FilterGraph);
-        Assert.Contains("-map 0:v:0 -map 0:a:0", job.Joined());
+        Assert.Contains("-map 0:v:0? -map 0:a:0?", job.Joined());   // not inspected: "?" so a file without audio still works
         Assert.DoesNotContain("-movflags", job.Joined());     // faststart only applies to MP4/MOV
     }
 

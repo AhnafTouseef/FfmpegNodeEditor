@@ -69,6 +69,12 @@ public sealed class NodeInstance
     /// <summary>Collapsed nodes show only their title and the sockets that have a connection. Layout only.</summary>
     public bool Collapsed { get; set; }
 
+    /// <summary>
+    /// A muted node is passed over (Blender's M): what goes into it comes out unchanged on the output of the same type, and its own
+    /// settings are not checked. A muted output node writes nothing.
+    /// </summary>
+    public bool Muted { get; set; }
+
     /// <summary>Setting values keyed by setting id. Values are normalised: string, long, double, bool or null.</summary>
     public Dictionary<string, object?> Settings { get; init; } = new();
 
@@ -81,6 +87,7 @@ public sealed class NodeInstance
         Width = Width,
         AdvancedOpen = AdvancedOpen,
         Collapsed = Collapsed,
+        Muted = Muted,
         Settings = new Dictionary<string, object?>(Settings),
     };
 }

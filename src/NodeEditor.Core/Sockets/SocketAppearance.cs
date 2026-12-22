@@ -116,6 +116,8 @@ public static class SocketAppearances
             "A number: a size, a count, or a length of time in seconds.");
         Define("text", "Text", TextValue, SocketShape.Circle, Cardinality.One,
             "A piece of text: a file name, a folder, a path or a caption.");
+        Define("anything", "Anything", AnyStream, SocketShape.Circle, Cardinality.One,
+            "Takes any picture or sound: a clip, a stream or a collection, decoded or not.");
         Define("unknown", "Unknown type", "#CCCCCC", SocketShape.Circle, Cardinality.One, "A socket type this version does not know.");
 
         AddBuiltInRules();
@@ -158,6 +160,7 @@ public static class SocketAppearances
         AddRuleCore(t => t.Form == DataForm.Metadata, "metadata");
         AddRuleCore(t => t.Form == DataForm.Number, "number");
         AddRuleCore(t => t.Form == DataForm.Text, "text");
+        AddRuleCore(t => t.Form == DataForm.Any, "anything");
         AddRuleCore(t => t.Form == DataForm.Decoded && t.Media == MediaKind.Video, "video-frames");
         AddRuleCore(t => t.Form == DataForm.Decoded && t.Media == MediaKind.Audio, "audio-samples");
         AddRuleCore(t => t.Form == DataForm.Encoded, t => KeyForStream(t));

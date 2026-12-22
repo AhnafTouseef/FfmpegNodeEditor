@@ -16,6 +16,17 @@ public static class ValueNodes
     public const string TextId = "util.text";
     public const string MathId = "util.math";
     public const string TimeId = "util.time";
+    public const string JoinId = "util.join_strings";
+    public const string ReplaceId = "util.replace_string";
+    public const string SliceId = "util.slice_string";
+    public const string LengthId = "util.string_length";
+    public const string FindId = "util.find_in_string";
+    public const string ValueToStringId = "util.value_to_string";
+    public const string StringToValueId = "util.string_to_value";
+    public const string SpecialId = "util.special_characters";
+
+    /// <summary>Every node that makes or changes plain values (the compiler ignores them all: their results are put into fields first).</summary>
+    public static readonly string[] AllIds = { TextId, MathId, TimeId, JoinId, ReplaceId, SliceId, LengthId, FindId, ValueToStringId, StringToValueId, SpecialId };
 
     private static readonly string[] MathOperations =
     {
@@ -25,6 +36,7 @@ public static class ValueNodes
 
     public static void Register(NodeCatalog catalog)
     {
+        RegisterStringNodes(catalog);
         // ----- String -----
         catalog.Register(new NodeDef(TextId, "String", NodeCategory.Utility)
         {
@@ -116,6 +128,209 @@ public static class ValueNodes
                 "A Time Convert node reads a time in one form and writes it in another. 90 seconds becomes 00:01:30, 1:30 becomes 90, frame 750 at 25 fps becomes 30 seconds. It has a Number output (in the chosen unit) and a Text output (written out).",
                 "Fields ask for times in different forms and people think in others. This converts without a calculator, and without guessing: a frame count needs the frame rate you give it.",
                 "Use it before a Trim, Transition or any other time field, or to put a duration into a file name."),
+        });
+    }
+
+
+    // ------------------------------------------------------------------ String operations (the set Blender's Utilities > Text offers)
+
+    private const int MaxJoin = 32;
+
+    private static void RegisterStringNodes(NodeCatalog catalog)
+    {
+        const string stringHelp = "The text to work on. Type it, or connect a Text socket.";
+
+        // ----- Join Strings -----
+        catalog.Register(new NodeDef(JoinId, "Join Strings", NodeCategory.Utility)
+        {
+            KeywordList = new[] { "concat", "concatenate", "append", "combine", "merge", "text", "string", "join", "add", "file name" },
+            DynamicInputs = s => Enumerable.Range(1, Math.Clamp(s.Int("inputCount"), 1, MaxJoin))
+                .Select(i => new PortDefinition($"text{i}", $"String {i}", SocketType.Text, Optional: true, DocId: "port/util.join_strings/in/string")
+                    { Help = "One piece of text to join. Connect a Text socket; a socket with nothing connected adds nothing." })
+                .ToList(),
+            OutputPorts = new[]
+            {
+                new PortDefinition("text", "String", SocketType.Text) { Help = "All the connected strings, one after another, with the delimiter between them." },
+            },
+            SettingList = new[]
+            {
+                SettingDefinition.Text("delimiter", "Delimiter", "") with { Socket = true, Help = "What goes between the strings (a space, an underscore, a dash). Leave it empty to run them together." },
+                SettingDefinition.Int("inputCount", "Number of strings", 2, 1, MaxJoin) with { Help = "How many String sockets the node has." },
+            },
+            ValueEvaluator = s =>
+            {
+                var parts = new List<string>();
+                for (var i = 1; i <= Math.Clamp(s.Int("inputCount"), 1, MaxJoin); i++)
+                    if (s.Raw($"text{i}") is string piece) parts.Add(piece);
+                return new Dictionary<string, object?> { ["text"] = string.Join(s.String("delimiter"), parts) };
+            },
+            HelpText = new NodeHelp(
+                "Joins several strings into one, with an optional delimiter between them.",
+                "A Join Strings node takes the strings connected to its String sockets, in order, and sends them out as one string. The Delimiter goes between every two of them. Use 'Number of strings' to add or remove sockets.",
+                "File names, folders and captions are often built from parts (a folder, a project name, a number). This builds them inside the graph, so changing one part changes every result.",
+                "Use it to make a file name from a project name and a time, a path from a folder and a name, or a caption from several values (turn numbers into text with Value to String first)."),
+        });
+
+        // ----- Replace String -----
+        catalog.Register(new NodeDef(ReplaceId, "Replace String", NodeCategory.Utility)
+        {
+            KeywordList = new[] { "replace", "substitute", "swap", "find and replace", "remove", "text", "string", "rename" },
+            OutputPorts = new[] { new PortDefinition("text", "String", SocketType.Text) { Help = "The text with every match replaced." } },
+            SettingList = new[]
+            {
+                SettingDefinition.Text("string", "String", "") with { Socket = true, Help = stringHelp },
+                SettingDefinition.Text("find", "Find", "") with { Socket = true, Help = "The piece of text to look for. Capital and small letters count as different. If it is empty nothing is replaced." },
+                SettingDefinition.Text("replace", "Replace", "") with { Socket = true, Help = "What to put in its place. Leave it empty to delete every match." },
+            },
+            ValueEvaluator = s =>
+            {
+                var text = s.String("string"); var find = s.String("find");
+                return new Dictionary<string, object?> { ["text"] = find.Length == 0 ? text : text.Replace(find, s.String("replace"), StringComparison.Ordinal) };
+            },
+            HelpText = new NodeHelp(
+                "Replaces every occurrence of one piece of text with another.",
+                "A Replace String node looks through the String for the text in Find and puts the text in Replace in its place, everywhere it appears. With Replace left empty the matches are deleted.",
+                "Names often need tidying: spaces turned into underscores, an extension swapped, a word taken out. This does it without retyping.",
+                "Use it to clean a name before it goes into an output node, or to turn one name into a related one (holiday.mp4 into holiday_final.mp4)."),
+        });
+
+        // ----- Slice String -----
+        catalog.Register(new NodeDef(SliceId, "Slice String", NodeCategory.Utility)
+        {
+            KeywordList = new[] { "slice", "substring", "cut", "trim", "left", "right", "mid", "part", "extract", "text", "string" },
+            OutputPorts = new[] { new PortDefinition("text", "String", SocketType.Text) { Help = "The part that was cut out." } },
+            SettingList = new[]
+            {
+                SettingDefinition.Text("string", "String", "") with { Socket = true, Help = stringHelp },
+                SettingDefinition.Int("position", "Position", 0, 0, null) with { Socket = true, Help = "Where the part starts, counting letters from 0 (0 is the first letter)." },
+                SettingDefinition.Int("length", "Length", null, 0, null) with { Socket = true, Help = "How many letters to take. Leave it empty to take everything from Position to the end." },
+            },
+            ValueEvaluator = s =>
+            {
+                var text = s.String("string");
+                var pos = s.OptionalDouble("position") ?? 0;
+                if (pos < 0 || pos != Math.Floor(pos)) throw new ValueException("Position must be a whole number, 0 or more.", "Position 0 is the first letter.", "position");
+                var len = s.OptionalDouble("length");
+                if (len is < 0 || (len is { } l0 && l0 != Math.Floor(l0))) throw new ValueException("Length must be a whole number, 0 or more.", null, "length");
+                if (pos >= text.Length) return new Dictionary<string, object?> { ["text"] = "" };
+                var start = (int)pos;
+                var take = len is { } l ? (int)Math.Min(l, text.Length - start) : text.Length - start;
+                return new Dictionary<string, object?> { ["text"] = text.Substring(start, take) };
+            },
+            HelpText = new NodeHelp(
+                "Cuts a part out of a string, by position and length.",
+                "A Slice String node starts at Position (counting from 0) and takes Length letters. With Length empty it takes everything to the end. A Position past the end gives an empty string.",
+                "Sometimes only part of a name matters: the first four letters, everything after a prefix. This takes exactly that part.",
+                "Use it to drop a prefix, to shorten a name, or (with String Length) to cut off the last few letters, such as an extension."),
+        });
+
+        // ----- String Length -----
+        catalog.Register(new NodeDef(LengthId, "String Length", NodeCategory.Utility)
+        {
+            KeywordList = new[] { "length", "count", "characters", "letters", "size", "text", "string" },
+            OutputPorts = new[] { new PortDefinition("length", "Length", SocketType.Number) { Help = "How many characters the string has (spaces count)." } },
+            SettingList = new[] { SettingDefinition.Text("string", "String", "") with { Socket = true, Help = stringHelp } },
+            ValueEvaluator = s => new Dictionary<string, object?> { ["length"] = (double)new System.Globalization.StringInfo(s.String("string")).LengthInTextElements },
+            HelpText = new NodeHelp(
+                "Counts the characters in a string.",
+                "A String Length node counts every character of the String, spaces included, and sends the count out as a number.",
+                "A count lets other nodes make decisions about text: where to cut it, how much is left after a prefix.",
+                "Use it with Slice String and Math to cut text relative to its end, or to check how long a name is."),
+        });
+
+        // ----- Find in String -----
+        catalog.Register(new NodeDef(FindId, "Find in String", NodeCategory.Utility)
+        {
+            KeywordList = new[] { "find", "search", "index", "position", "occurrences", "contains", "count", "text", "string" },
+            OutputPorts = new[]
+            {
+                new PortDefinition("first", "First Found", SocketType.Number) { Help = "Where the first match starts, counting from 0. -1 when the text is not found." },
+                new PortDefinition("count", "Count", SocketType.Number) { Help = "How many times the text appears (matches do not overlap). 0 when it is not found." },
+            },
+            SettingList = new[]
+            {
+                SettingDefinition.Text("string", "String", "") with { Socket = true, Help = stringHelp },
+                SettingDefinition.Text("find", "Find", "") with { Socket = true, Help = "The piece of text to look for. Capital and small letters count as different. If it is empty nothing is found." },
+            },
+            ValueEvaluator = s =>
+            {
+                var text = s.String("string"); var find = s.String("find");
+                double first = -1, count = 0;
+                if (find.Length > 0)
+                {
+                    first = text.IndexOf(find, StringComparison.Ordinal);
+                    for (var i = text.IndexOf(find, StringComparison.Ordinal); i >= 0; i = text.IndexOf(find, i + find.Length, StringComparison.Ordinal)) count++;
+                }
+                return new Dictionary<string, object?> { ["first"] = first, ["count"] = count };
+            },
+            HelpText = new NodeHelp(
+                "Finds where a piece of text appears in a string, and how often.",
+                "A Find in String node searches the String for the text in Find. First Found is the position of the first match (counting from 0, or -1 if there is none) and Count is how many times it appears.",
+                "Knowing where something is lets Slice String cut around it, and a count tells you whether it is there at all.",
+                "Use it to split a name at a dash or a dot: find the position, then slice before and after it."),
+        });
+
+        // ----- Value to String -----
+        catalog.Register(new NodeDef(ValueToStringId, "Value to String", NodeCategory.Utility)
+        {
+            KeywordList = new[] { "number to text", "to string", "format", "decimals", "convert", "value", "number", "text", "string" },
+            OutputPorts = new[] { new PortDefinition("text", "String", SocketType.Text) { Help = "The number written as text." } },
+            SettingList = new[]
+            {
+                SettingDefinition.Number("value", "Value", 0) with { Socket = true, Help = "The number to write out. Type it, or connect a Number socket." },
+                SettingDefinition.Int("decimals", "Decimals", null, 0, 15) with { Socket = true, Help = "How many digits to show after the decimal point (0 gives a whole number). Leave it empty to show the number as it is, without extra zeros." },
+            },
+            ValueEvaluator = s =>
+            {
+                var value = s.Double("value");
+                var decimals = s.OptionalDouble("decimals");
+                if (decimals is { } d && (d < 0 || d > 15 || d != Math.Floor(d))) throw new ValueException("Decimals must be a whole number from 0 to 15.", null, "decimals");
+                var text = decimals is { } n ? Math.Round(value, (int)n, MidpointRounding.AwayFromZero).ToString("F" + (int)n, System.Globalization.CultureInfo.InvariantCulture) : ValueGraph.NumberText(value);
+                return new Dictionary<string, object?> { ["text"] = text };
+            },
+            HelpText = new NodeHelp(
+                "Writes a number out as text.",
+                "A Value to String node turns a number into a string. Decimals sets how many digits follow the decimal point (2 turns 3.14159 into 3.14, 0 gives 3); left empty the number is written as it is.",
+                "Number sockets and Text sockets do not connect to each other. This is the bridge when a number has to become part of a name or a caption.",
+                "Use it before Join Strings to put a number (a count, a duration, a bitrate) into a file name."),
+        });
+
+        // ----- String to Value -----
+        catalog.Register(new NodeDef(StringToValueId, "String to Value", NodeCategory.Utility)
+        {
+            KeywordList = new[] { "text to number", "to value", "parse", "number", "convert", "value", "text", "string" },
+            OutputPorts = new[] { new PortDefinition("value", "Value", SocketType.Number) { Help = "The number that was read from the string." } },
+            SettingList = new[] { SettingDefinition.Text("string", "String", "") with { Socket = true, Help = "Text that holds a number, such as 25 or 29.97. Spaces around it are ignored." } },
+            ValueEvaluator = s =>
+            {
+                var text = s.String("string").Trim();
+                if (text.Length == 0) throw new ValueException("There is no number to read: the string is empty.", "Type a number in the String field, or connect a Text socket.", "string");
+                if (!double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var n) || double.IsNaN(n) || double.IsInfinity(n))
+                    throw new ValueException($"'{text}' cannot be read as a number.", "Use digits with an optional decimal point and minus sign, such as 25 or -3.5.", "string");
+                return new Dictionary<string, object?> { ["value"] = n };
+            },
+            HelpText = new NodeHelp(
+                "Reads a number out of a string.",
+                "A String to Value node reads the String as a number (25, 29.97, -3.5) and sends it out through a Number socket. If the text is not a number it stops with a message that says so.",
+                "Numbers that arrive as text (typed into a name, or built by Replace String) cannot go into a Number field until they are read.",
+                "Use it to feed a number held in text into a Math node or any Number field."),
+        });
+
+        // ----- Special Characters -----
+        catalog.Register(new NodeDef(SpecialId, "Special Characters", NodeCategory.Utility)
+        {
+            KeywordList = new[] { "line break", "newline", "tab", "enter", "return", "special", "characters", "text", "string" },
+            OutputPorts = new[]
+            {
+                new PortDefinition("lineBreak", "Line Break", SocketType.Text) { Help = "A line break (the Enter key)." },
+                new PortDefinition("tab", "Tab", SocketType.Text) { Help = "A tab character." },
+            },
+            ValueEvaluator = _ => new Dictionary<string, object?> { ["lineBreak"] = "\n", ["tab"] = "\t" },
+            HelpText = new NodeHelp(
+                "Supplies characters that cannot be typed into a field: a line break and a tab.",
+                "A Special Characters node has two outputs: Line Break and Tab. Each sends that one character, which Join Strings and Replace String can use like any other text.",
+                "Text fields hold one line, so there is no way to type a line break into them. This provides one.",
+                "Use it as the Delimiter of Join Strings to put each piece on its own line, or in Replace String to turn line breaks into spaces."),
         });
     }
 

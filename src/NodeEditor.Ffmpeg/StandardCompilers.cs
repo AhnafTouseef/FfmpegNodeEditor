@@ -13,6 +13,8 @@ public static class StandardCompilers
     {
         r.Register(MediaInput, CompileMediaInput);
         r.Register(SelectVideo, c => CompileSelector(c));
+        foreach (var id in new[] { SeparateVideo, SeparateAudio, SeparateSubtitle, SeparateData, SeparateAttachments })
+            r.Register(id, CompileSeparator);
         r.Register(SelectAudio, c => CompileSelector(c));
         r.Register(SelectSubtitle, c => CompileSelector(c));
         r.Register(DecodeVideo, c => CompileDecode(c, MediaKind.Video, "frames"));
@@ -27,7 +29,7 @@ public static class StandardCompilers
         r.Register(OutputMux, CompileMux);
         ExtendedCompilers.Register(r);
         // Value nodes (Text, Math, Time Convert) make no media: what they produce is put into the fields that receive it before compiling.
-        foreach (var id in new[] { ValueNodes.TextId, ValueNodes.MathId, ValueNodes.TimeId }) r.Register(id, _ => { });
+        foreach (var id in ValueNodes.AllIds.Append(ViewerNode.Id)) r.Register(id, _ => { });      // the Viewer is only ever previewed
         return r;
     }
 
@@ -59,8 +61,8 @@ public static class StandardCompilers
             var families = c.Definition.OutputFamilies;
             var hasV = families.FirstOrDefault(f => f.Kind == MediaKind.Video)?.Count(c.Settings) > 0;
             var hasA = families.FirstOrDefault(f => f.Kind == MediaKind.Audio)?.Count(c.Settings) > 0;
-            video = hasV ? new MediaRef($"{index}:v:0", false) : null;
-            audio = hasA ? new MediaRef($"{index}:a:0", false) : null;
+            video = hasV ? new MediaRef($"{index}:v:0", false, null, true) : null;
+            audio = hasA ? new MediaRef($"{index}:a:0", false, null, true) : null;
             format = new ClipFormat(null, null, null, null, null, null, null);
         }
 
@@ -87,7 +89,7 @@ public static class StandardCompilers
             {
                 var streams = info.OfKind(f.Kind).ToList();
                 for (var i = 0; i < streams.Count && i < PortFamily.Max; i++)
-                    c.SetOutput(f.IdFor(i + 1), new EncodedStreamValue(new MediaRef($"{inputIndex}:{streams[i].Index}", false), f.Kind, null));
+                    c.SetOutput(f.IdFor(i + 1), new EncodedStreamValue(new MediaRef($"{inputIndex}:{streams[i].Index}", false), f.Kind, null, streams[i].CodecName));
             }
             else
             {
@@ -105,12 +107,13 @@ public static class StandardCompilers
         var mode = c.Settings.String("mode");
         var value = c.Settings.String("value");
 
-        string spec;
+        string spec; string? codec = null;
         if (collection.Known is not null)
         {
             var chosen = StreamSelector.Resolve(collection.Known, mode, value, out var problem)
                          ?? throw c.Fail(problem ?? "No stream matches this selection.");
             spec = $"{collection.InputIndex}:{chosen.Index}";
+            codec = chosen.CodecName;
         }
         else
         {
@@ -118,7 +121,24 @@ public static class StandardCompilers
                            ?? throw c.Fail(problem ?? "This selection cannot be used without inspecting the file.");
             spec = $"{collection.InputIndex}:{symbolic}";
         }
-        c.SetOutput("stream", new EncodedStreamValue(new MediaRef(spec, false), collection.Kind, null));
+        c.SetOutput("stream", new EncodedStreamValue(new MediaRef(spec, false), collection.Kind, null, codec));
+    }
+
+    /// <summary>One value per numbered socket: the Nth stream of the bundle. With the file inspected they are its real streams.</summary>
+    private static void CompileSeparator(NodeCompileContext c)
+    {
+        var bundle = c.Require<StreamCollectionValue>("streams");
+        var family = c.Definition.OutputFamilies[0];
+        if (bundle.Known is { } known)
+        {
+            for (var i = 0; i < known.Count && i < PortFamily.Max; i++)
+                c.SetOutput(family.IdFor(i + 1), new EncodedStreamValue(new MediaRef($"{bundle.InputIndex}:{known[i].Index}", false), bundle.Kind, null, known[i].CodecName));
+        }
+        else
+        {
+            for (var i = 1; i <= PortFamily.Max; i++)
+                c.SetOutput(family.IdFor(i), new EncodedStreamValue(new MediaRef($"{bundle.InputIndex}:{bundle.Kind.Letter()}:{i - 1}", false), bundle.Kind, null));
+        }
     }
 
     private static void CompileDecode(NodeCompileContext c, MediaKind kind, string outputPort)
@@ -289,9 +309,14 @@ public static class StandardCompilers
         var height = hSetting > 0 ? hSetting : first.Height ?? 0;
         var fps = fpsSetting > 0 ? fpsSetting : first.Fps ?? 0;
         var fpsText = fpsSetting > 0 ? Num(fpsSetting) : first.FpsText ?? "";
-        if (anyVideo && normalize && (width <= 0 || height <= 0 || fps <= 0))
-            throw c.Fail("The size or frame rate of the clips is not known, so there is nothing to match them to.",
-                "Set the target width, height and frame rate on this node (Advanced), switch off 'Match clips to a common format', or use Studio mode so the files are inspected.");
+        // Nothing is invented for a file that was not inspected (Developer mode): the code gets named placeholders to fill in.
+        var unknownTarget = anyVideo && normalize && (width <= 0 || height <= 0 || fps <= 0);
+        var widthText = width > 0 ? width.ToString() : "<WIDTH>";
+        var heightText = height > 0 ? height.ToString() : "<HEIGHT>";
+        if (fps <= 0) fpsText = "<FPS>";
+        if (unknownTarget)
+            c.Warn("CONCAT_TARGET_PLACEHOLDER", "The clips' size or frame rate is not known here, so the code contains <WIDTH>, <HEIGHT> and <FPS> placeholders.",
+                "Replace them with the format your pipeline uses, or set the target width, height and frame rate on this node (Advanced).");
         var sampleRate = c.Settings.Int("sampleRate") > 0 ? c.Settings.Int("sampleRate") : first.SampleRate ?? 48000;   // a conversion target, applied to every clip
         var channels = first.Channels is 1 or 6 ? first.Channels!.Value : 2;
         var layout = channels switch { 1 => "mono", 6 => "5.1", _ => "stereo" };
@@ -302,12 +327,12 @@ public static class StandardCompilers
             if (anyVideo)
             {
                 var v = clip.Video!;
-                if (normalize && !VideoMatches(clip.Format, width, height, fps))
+                if (normalize && (unknownTarget || !VideoMatches(clip.Format, width, height, fps)))
                 {
                     var label = c.Session.NewLabel("v");
                     c.Session.AddFilter(
-                        $"{v.AsFilterInput}scale={width}:{height}:force_original_aspect_ratio=decrease," +
-                        $"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fpsText}[{label}]");
+                        $"{v.AsFilterInput}scale={widthText}:{heightText}:force_original_aspect_ratio=decrease," +
+                        $"pad={widthText}:{heightText}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fpsText}[{label}]");
                     v = v.Derive(label);
                 }
                 pads.Append(v.AsFilterInput);
@@ -406,7 +431,7 @@ public static class StandardCompilers
                     break;
                 case StreamCollectionValue { Known: { } known } coll:
                     foreach (var s in known)
-                        items.Add((new EncodedStreamValue(new MediaRef($"{coll.InputIndex}:{s.Index}", false), coll.Kind, null), false));
+                        items.Add((new EncodedStreamValue(new MediaRef($"{coll.InputIndex}:{s.Index}", false), coll.Kind, null, s.CodecName), false));
                     break;
                 case StreamCollectionValue coll:
                     // File not inspected: map every stream of that kind; how many there are is unknown.
@@ -417,6 +442,14 @@ public static class StandardCompilers
             }
         }
         if (items.Count == 0) throw c.Fail("Nothing is connected to the Mux node's 'Streams' input.");
+
+        if (container is not null)
+            foreach (var (stream, _) in items.Where(i => i.Stream.Kind == MediaKind.Subtitle))
+            {
+                var codec = stream.Encoder is null ? stream.KnownCodec : stream.Encoder.Options.FirstOrDefault(kv => kv.Key == "c").Value;
+                if (ContainerRules.SubtitleProblem(container, codec) is { } problem)
+                    throw c.Fail(problem, "Put a Convert Subtitles node before the Mux and pick a format this file type accepts, or change the output file extension.");
+            }
 
         var maps = new List<string>();
         var encoders = new List<string>();

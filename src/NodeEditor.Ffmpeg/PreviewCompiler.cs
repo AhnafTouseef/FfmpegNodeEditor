@@ -73,9 +73,10 @@ public static class PreviewCompiler
         var env = new ValidationEnvironment { Catalog = catalog, Media = request.Media, Capabilities = request.Capabilities };
 
         // What is shown: the node's own output, or (for an output node) what flows into it.
-        var upstreamRoots = def.IsSink ? workflow.IncomingTo(node.Id).Select(c => c.FromNode).Distinct().ToList() : new List<Guid> { node.Id };
+        var viewing = def.IsSink || def.IsViewer;
+        var upstreamRoots = viewing ? workflow.IncomingTo(node.Id).Select(c => c.FromNode).Distinct().ToList() : new List<Guid> { node.Id };
         if (upstreamRoots.Count == 0)
-            return Fail($"{def.DisplayName} has nothing connected, so there is nothing to preview.");
+            return Fail(def.IsViewer ? "Nothing is connected to this Viewer, so there is nothing to look at. Plug a socket into its Input." : $"{def.DisplayName} has nothing connected, so there is nothing to preview.");
 
         var validationScope = WorkflowValidator.UpstreamOf(workflow, upstreamRoots);
         var report = WorkflowValidator.Validate(workflow, env, validationScope);
@@ -90,7 +91,7 @@ public static class PreviewCompiler
         try
         {
             var values = new List<CompiledValue>();
-            if (def.IsSink)
+            if (viewing)
             {
                 var context = new NodeCompileContext(session, node, def);
                 foreach (var port in def.GetInputs(context.Settings).Where(p => !p.IsValue))
@@ -178,6 +179,12 @@ public static class PreviewCompiler
             var label = session.NewLabel("v");
             filters.Add($"{video.AsFilterInput}scale=trunc(iw/2)*2:trunc(ih/2)*2[{label}]");
             videoOut = video.Derive(label);
+        }
+        {
+            var maps = new List<string>();
+            if (videoOut is not null) maps.Add(videoOut.AsMapArgument);
+            if (audio is not null) maps.Add(audio.AsMapArgument);
+            filters = FilterGraphPruner.Prune(filters, maps);
         }
         if (filters.Count > 0) { args.Add("-filter_complex"); args.Add(string.Join(';', filters)); }
 

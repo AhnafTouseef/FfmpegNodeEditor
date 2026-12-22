@@ -171,7 +171,10 @@ internal static class GraphUxWindowTests
         window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
         Render();
         Check(c.Nodes.Count == nodesBefore + 1 && !vm.Search.IsOpen, "Enter adds the highlighted node and closes the popup");
-        Check(Math.Abs(c.Nodes[^1].X - wx) < 1 && Math.Abs(c.Nodes[^1].Y - wy) < 1, $"the node appears where the popup was opened ({c.Nodes[^1].X:0.#},{c.Nodes[^1].Y:0.#} vs {wx:0.#},{wy:0.#})");
+        var placed = c.Nodes[^1];
+        Check(Math.Abs(placed.X + placed.Width / 2 - wx) < 1 && Math.Abs(placed.Y + NodeLayout.HeaderHeight / 2 - wy) < 1, $"the node appears under the pointer, where the popup was opened ({placed.X:0.#},{placed.Y:0.#}; pointer {wx:0.#},{wy:0.#})");
+        Thread.Sleep(550);
+        window.MouseDown(emptyScreen, MouseButton.Left); window.MouseUp(emptyScreen, MouseButton.Left); Render();     // a click puts it down
 
         window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
         vm.Search.Close(); Render();
@@ -229,7 +232,7 @@ internal static class GraphUxWindowTests
         // ---- context menu on a node, copy / paste with the keyboard
         var menuAt = Screen(trim.X + 30, trim.Y + 10);
         window.MouseDown(menuAt, MouseButton.Right); window.MouseUp(menuAt, MouseButton.Right); Render();
-        Check(canvas.LastMenu.Any(m => m.Header == "Duplicate") && canvas.LastMenu.Any(m => m.Header == "Save as reusable group…"), "right-clicking a node offers duplicate, delete, group and save");
+        Check(canvas.LastMenu.Any(m => m.Header.StartsWith("Duplicate")) && canvas.LastMenu.Any(m => m.Header == "Save as reusable group…"), "right-clicking a node offers duplicate, delete, group and save");
         canvas.ContextMenu?.Close(); Render();
         canvas.Focus();
         c.Select(trim); var count = c.Nodes.Count;

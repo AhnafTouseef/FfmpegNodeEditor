@@ -225,9 +225,9 @@
   {
    "id": "node/media.input",
    "title": "Media Input",
-   "quick": "Loads a media file and exposes the whole clip plus every stream, chapter and tag inside it.",
-   "what": "Reads a file (inspecting it with ffprobe when it can) and outputs the complete Clip, collections of video, audio, subtitle, data and attachment streams, plus chapters and metadata.",
-   "why": "It is the starting point of every graph. Splitting the file into typed outputs lets you work on the whole thing or on exactly the stream you need.",
+   "quick": "Loads a media file and hands over the whole clip plus every stream kind, chapters and tags, each as one combined socket.",
+   "what": "Reads a file (inspecting it with ffprobe when it can) and outputs the complete Clip, one combined (diamond) socket each for its video, audio, subtitle, data and attachment streams, plus chapters and metadata. Studio mode draws only what the file has.",
+   "why": "It is the starting point of every graph. Keeping the streams together means a change that treats them alike (copying them, muxing them) needs one wire, not one per track. Use a Separate Streams node when a single track needs its own treatment.",
    "whenToUse": "Add one per source file. Use the Clip output for cutting and joining; use the stream outputs when you need to treat video and audio separately.",
    "examples": [
     "Connect Clip to Trim Clip to cut a segment.",
@@ -1482,6 +1482,30 @@
      "disposition=default"
     ]
    }
+  },
+  {
+   "id": "socket/stream:data",
+   "title": "Data stream",
+   "quick": "One data track such as timecode or telemetry, still in its stored form.",
+   "related": [
+    "concept/encoded-vs-decoded"
+   ]
+  },
+  {
+   "id": "socket/stream:attachment",
+   "title": "Attachment",
+   "quick": "One file embedded in the container, such as a font or cover image.",
+   "related": [
+    "concept/encoded-vs-decoded"
+   ]
+  },
+  {
+   "id": "socket/any",
+   "title": "Anything",
+   "quick": "The Viewer's input. It takes a clip, an encoded stream or decoded frames or samples, and shows whatever is plugged in at that point of the graph.",
+   "related": [
+    "concept/encoded-vs-decoded"
+   ]
   }
  ]
 }

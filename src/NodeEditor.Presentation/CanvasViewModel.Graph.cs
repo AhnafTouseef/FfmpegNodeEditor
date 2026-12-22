@@ -249,6 +249,7 @@ public sealed partial class CanvasViewModel
         double dx = nl - left, dy = nt - top;
         MoveBy(dx - _appliedDx, dy - _appliedDy);
         _appliedDx = dx; _appliedDy = dy;
+        UpdateInsertTarget();
         Invalidate();
     }
 
@@ -377,12 +378,14 @@ public sealed partial class CanvasViewModel
     public IReadOnlyList<MenuEntry> SocketMenu(NodeViewModel node)
     {
         var entries = new List<MenuEntry>();
-        if (node.Definition is not { } def || def.OutputFamilies.Count == 0) return entries;
+        if (node.Definition is not { } def) return entries;
+        var families = def.OutputFamilies.Where(f => !f.OnlyWhenConnected).ToList();     // older, combined-era families are not offered
+        if (families.Count == 0) return entries;
         var reader = _catalog.Settings(node.Node);
-        foreach (var family in def.OutputFamilies)
+        foreach (var family in families)
             entries.Add(new MenuEntry($"Add {family.DisplayName.ToLowerInvariant()} socket", () => AddSocket(node, family)));
         entries.Add(MenuEntry.Separator);
-        foreach (var family in def.OutputFamilies)
+        foreach (var family in families)
         {
             var count = family.Count(reader);
             if (count == 0) continue;
@@ -412,12 +415,15 @@ public sealed partial class CanvasViewModel
         var items = new List<MenuEntry>
         {
             new(node.Collapsed && !many ? "Expand  (H)" : many && SelectedNodes.All(n => n.Collapsed) ? "Expand  (H)" : "Collapse  (H)", ToggleCollapseSelection),
+            new(SelectedNodes.All(n => n.IsMuted) ? "Unmute  (M)" : "Mute  (M)", ToggleMuteSelection),
             new("Preview this node", () => PreviewRequested?.Invoke(node.Id), !node.IsUnknown && !many),
+            new("View in a Viewer  (Ctrl+Shift+click)", () => ViewNode(node), !node.IsUnknown && !many),
             new("Rename…", () => RenameNodeRequested?.Invoke(node), !many),
             MenuEntry.Separator,
-            new(many ? $"Duplicate {_selected.Count} nodes" : "Duplicate", DuplicateSelection),
+            new(many ? $"Duplicate {_selected.Count} nodes  (Shift+D)" : "Duplicate  (Shift+D)", () => DuplicateSelection()),
             new("Copy", Copy), new("Cut", Cut),
             new(many ? $"Delete {_selected.Count} nodes" : "Delete", DeleteSelection),
+            new("Delete and reconnect  (Ctrl+X)", DeleteSelectionReconnecting),
             new("Disconnect everything", DisconnectSelection, Workflow.Connections.Any(c => _selected.Contains(c.FromNode) || _selected.Contains(c.ToNode))),
             MenuEntry.Separator,
             new("Align", null, many, new MenuEntry[]

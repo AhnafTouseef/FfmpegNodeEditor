@@ -34,6 +34,8 @@ public sealed class WorkflowEditor
 
     public bool CanUndo => _undo.Count > 0;
     public bool CanRedo => _redo.Count > 0;
+    /// <summary>How many steps can be undone. A caller can note it, do something cancellable, and undo back to the mark.</summary>
+    public int UndoCount => _undo.Count;
     public string? NextUndoName => _undo.Count > 0 ? _undo[^1].Name : null;
     public string? NextRedoName => _redo.Count > 0 ? _redo[^1].Name : null;
 
@@ -164,6 +166,16 @@ public sealed class WorkflowEditor
             () => { foreach (var n in nodes) n.Collapsed = !collapsed; });
     }
 
+    /// <summary>Mutes or un-mutes nodes (one undo step). A muted node passes its input straight through.</summary>
+    public void SetMuted(IEnumerable<Guid> ids, bool muted)
+    {
+        var nodes = ids.Select(Require).Where(n => n.Muted != muted).ToList();
+        if (nodes.Count == 0) return;
+        Do(muted ? "Mute nodes" : "Unmute nodes",
+            () => { foreach (var n in nodes) n.Muted = muted; },
+            () => { foreach (var n in nodes) n.Muted = !muted; });
+    }
+
     public void SetAdvancedOpen(Guid nodeId, bool open)
     {
         var node = Require(nodeId);
@@ -287,6 +299,87 @@ public sealed class WorkflowEditor
             () => node.Settings[family.CountSetting] = next,
             () => { if (had) node.Settings[family.CountSetting] = old; else node.Settings.Remove(family.CountSetting); });
         return true;
+    }
+
+    // ------------------------------------------------------------------ Blender / Node Wrangler style linking
+
+    /// <summary>
+    /// Connects <paramref name="from"/> to <paramref name="to"/> the way Node Wrangler's "Make Links" does: the first output of
+    /// <paramref name="from"/> that can feed an input of <paramref name="to"/>. An input that already has a wire is skipped unless
+    /// <paramref name="replace"/> is set. One undo step. Returns the new connection, or null when nothing fits.
+    /// </summary>
+    public Connection? LinkNodes(Guid from, Guid to, bool replace = false)
+    {
+        var a = Require(from); var b = Require(to);
+        if (from == to) return null;
+        var aDef = _catalog.Find(a.TypeId); var bDef = _catalog.Find(b.TypeId);
+        if (aDef is null || bDef is null) return null;
+        var outputs = aDef.GetOutputs(_catalog.Settings(a)).Where(p => !p.IsValue).ToList();
+        var inputs = bDef.GetInputs(_catalog.Settings(b)).Where(p => !p.IsValue).ToList();
+        foreach (var o in outputs)
+            foreach (var i in inputs)
+            {
+                if (!SocketCompatibility.Check(o.Type, i.Type).IsCompatible) continue;
+                var taken = Workflow.IncomingTo(to, i.Id).Any();
+                if (taken && !i.AllowMultiple && !replace) continue;
+                if (Workflow.IncomingTo(to, i.Id).Any(c => c.FromNode == from && c.FromPort == o.Id)) continue;
+                var result = TryConnect(from, o.Id, to, i.Id);
+                if (result.Success) return result.Connection;
+            }
+        return null;
+    }
+
+    /// <summary>
+    /// Deletes nodes and joins what fed each one to what it fed (Blender's Ctrl+X, "delete with reconnect"): every output takes over the
+    /// first connected input of a compatible type. One undo step. Returns how many wires were rejoined.
+    /// </summary>
+    public int RemoveNodesReconnecting(IEnumerable<Guid> ids)
+    {
+        var list = ids.Distinct().Where(id => Workflow.FindNode(id) is not null).ToList();
+        if (list.Count == 0) return 0;
+        var joined = 0;
+        using (BeginGroup(list.Count == 1 ? "Delete and reconnect" : "Delete nodes and reconnect"))
+        {
+            foreach (var id in list)
+            {
+                var node = Workflow.FindNode(id);
+                var def = node is null ? null : _catalog.Find(node.TypeId);
+                if (node is null || def is null) continue;
+                var settings = _catalog.Settings(node);
+                var inputs = def.GetInputs(settings).Where(p => !p.IsValue && Workflow.IncomingTo(id, p.Id).Any()).ToList();
+                foreach (var output in def.GetOutputs(settings).Where(p => !p.IsValue))
+                {
+                    var source = inputs.FirstOrDefault(i => SocketCompatibility.Check(i.Type, output.Type).IsCompatible);
+                    var feed = source is null ? null : Workflow.IncomingTo(id, source.Id).OrderBy(c => c.Order).FirstOrDefault();
+                    if (feed is null) continue;
+                    foreach (var outgoing in Workflow.Connections.Where(c => c.FromNode == id && c.FromPort == output.Id).OrderBy(c => c.Order).ToList())
+                        if (TryConnect(feed.FromNode, feed.FromPort, outgoing.ToNode, outgoing.ToPort).Success) joined++;
+                }
+                RemoveNodes(new[] { id });
+            }
+        }
+        return joined;
+    }
+
+    /// <summary>
+    /// Drops a node onto a line: the line is replaced by <paramref name="inPort"/> taking what fed it and <paramref name="outPort"/>
+    /// feeding what it fed. One undo step (or part of the surrounding group). Returns false and changes nothing if either side is refused.
+    /// </summary>
+    public bool InsertNodeOnConnection(Guid nodeId, Guid connectionId, string inPort, string outPort)
+    {
+        var c = Workflow.Connections.FirstOrDefault(x => x.Id == connectionId);
+        if (c is null || Workflow.FindNode(nodeId) is null || c.FromNode == nodeId || c.ToNode == nodeId) return false;
+        var (fn, fp, tn, tp) = (c.FromNode, c.FromPort, c.ToNode, c.ToPort);
+        using var scope = _group is null ? BeginGroup("Insert node on line") : null;
+        Disconnect(c.Id);
+        var first = TryConnect(fn, fp, nodeId, inPort);
+        if (first.Success)
+        {
+            if (TryConnect(nodeId, outPort, tn, tp).Success) return true;
+            foreach (var w in Workflow.IncomingTo(nodeId, inPort).ToList()) Disconnect(w.Id);
+        }
+        TryConnect(fn, fp, tn, tp);                 // put the original line back
+        return false;
     }
 
     /// <summary>Switches Local/Export. Only the target changes: no node, setting or connection is touched.</summary>

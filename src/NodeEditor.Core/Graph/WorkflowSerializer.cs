@@ -64,6 +64,7 @@ public static class WorkflowSerializer
         public double? Width { get; set; }
         public bool? AdvancedOpen { get; set; }
         public bool? Collapsed { get; set; }
+        public bool? Muted { get; set; }
         public Dictionary<string, JsonElement> Settings { get; set; } = new();
     }
 
@@ -99,6 +100,7 @@ public static class WorkflowSerializer
                 Width = n.Width,
                 AdvancedOpen = n.AdvancedOpen ? true : null,
                 Collapsed = n.Collapsed ? true : null,
+                Muted = n.Muted ? true : null,
                 Settings = n.Settings.ToDictionary(
                     kv => kv.Key,
                     kv => JsonSerializer.SerializeToElement(kv.Value, Options)),
@@ -150,6 +152,7 @@ public static class WorkflowSerializer
                 Width = n.Width is { } w ? NodeSizing.ToStored(w) : null,
                 AdvancedOpen = n.AdvancedOpen == true,
                 Collapsed = n.Collapsed == true,
+                Muted = n.Muted == true,
                 Settings = n.Settings.ToDictionary(kv => kv.Key, kv => SettingValue.Normalize(kv.Value)),
             });
         }

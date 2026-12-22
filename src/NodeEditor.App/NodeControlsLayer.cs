@@ -25,6 +25,8 @@ public sealed class NodeControlsLayer : Panel
         _canvas = canvas; _vm = vm; _browse = browse;
         ClipToBounds = true;
         canvas.ViewChanged += Reposition;
+        // While something is carried with the pointer, the boxes inside nodes must not catch it: moves and clicks go to the canvas.
+        canvas.CarryingChanged += carrying => IsHitTestVisible = !carrying;
         vm.Invalidated += OnInvalidated;
         vm.Nodes.CollectionChanged += (_, _) => Rebuild();
         // Wheel over a node's controls still zooms the graph; the controls themselves never use the wheel.

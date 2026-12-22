@@ -56,7 +56,7 @@ public sealed class FfmpegCompiler
         options ??= new CompileOptions();
         var env = new ValidationEnvironment { Catalog = _catalog, Media = options.Media, Capabilities = options.Capabilities };
 
-        var sinks = workflow.Nodes.Where(n => _catalog.Find(n.TypeId)?.IsSink == true).ToList();
+        var sinks = workflow.Nodes.Where(n => _catalog.Find(n.TypeId)?.IsSink == true && !n.Muted).ToList();      // a muted output writes nothing
         var all = new List<Diagnostic>();
         var jobs = new List<FfmpegJob>();
 
@@ -79,6 +79,7 @@ public sealed class FfmpegCompiler
             {
                 session.Evaluate(sink.Id);
                 jobs.Add(BuildJob(sink, session));
+                all.AddRange(session.Warnings);
             }
             catch (CompileException ex)
             {
@@ -102,9 +103,10 @@ public sealed class FfmpegCompiler
         }
 
         string? graph = null;
-        if (session.Filters.Count > 0)
+        var filters = FilterGraphPruner.Prune(session.Filters, session.SinkArguments);
+        if (filters.Count > 0)
         {
-            graph = string.Join(';', session.Filters);
+            graph = string.Join(';', filters);
             args.Add("-filter_complex"); args.Add(graph);
         }
         args.AddRange(session.SinkArguments);

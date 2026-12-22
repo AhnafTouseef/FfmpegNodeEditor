@@ -48,11 +48,12 @@
         </Button>
         <CheckBox Content="Snap to grid" IsChecked="{Binding Canvas.SnapToGrid, Mode=TwoWay}" ToolTip.Tip="Moved nodes and reroute points land on the dot grid (every 20 units). Lining up with other nodes works either way." />
         <CheckBox Content="Minimap" IsChecked="{Binding Canvas.ShowMinimap, Mode=TwoWay}" />
-        <Button Classes="flat" Content="Fit" Click="OnFit" ToolTip.Tip="Fit everything (or the selection) in the window (F or Home)" />
+        <Button Classes="flat" Content="Fit" Click="OnFit" ToolTip.Tip="Fit everything (or the selection) in the window (Home, or . for the selection)" />
         <Border Width="1" Background="{StaticResource Stroke}" Margin="6,3" />
         <Button Content="Preview" Click="OnPreviewClick" ToolTip.Tip="Show what the selected node produces (Ctrl+P)" />
         <Button Name="RunButton" Classes="primary" MinWidth="72" Content="▶  Run" Command="{Binding Execution.RunCommand}" />
         <Button Classes="danger" Content="Cancel" Command="{Binding Execution.CancelCommand}" />
+        <Button Name="KeysButton" Classes="flat" Content="Keys" Click="OnShortcuts" ToolTip.Tip="Keyboard and mouse shortcuts (F1)" />
         <Button Classes="flat" Content="Settings" Click="OnSettings" ToolTip.Tip="Where FFmpeg is, and how many outputs may render at once" />
         <TextBlock Text="{Binding Execution.Progress}" VerticalAlignment="Center" Margin="8,0" />
       </StackPanel>
@@ -99,8 +100,10 @@
             <ItemsControl ItemsSource="{Binding Settings}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                  <StackPanel Margin="0,4" Spacing="3">
+                  <StackPanel Margin="0,4" Spacing="3" IsEnabled="{Binding IsEditable}">
                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold" ToolTip.Tip="{Binding Quick}" />
+                    <TextBlock IsVisible="{Binding IsDriven}" FontStyle="Italic" Foreground="#9A9CA8" TextWrapping="Wrap"
+                               Text="Filled in by the connected socket. Disconnect it to edit this here." />
 
                     <TextBox Text="{Binding Text, Mode=OneWay}" IsVisible="{Binding IsText}"
                              ToolTip.Tip="{Binding Quick}" GotFocus="OnSettingFocus" LostFocus="OnSettingCommit" KeyDown="OnSettingKeyDown" />

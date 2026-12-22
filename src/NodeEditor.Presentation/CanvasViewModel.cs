@@ -109,9 +109,12 @@ public sealed partial class CanvasViewModel : ObservableObject
         var inputs = vm.Definition.GetInputs(settings);
         // Which output sockets are drawn: what the inspected file has (Studio mode) or what the author declared (Developer mode).
         var path = settings.OptionalString("path");
-        var info = path is null ? null : _media.Get(path);
+        // A Separate Streams node counts the streams of whichever file its bundle came from; a source counts its own.
+        var info = vm.Definition.CountsFromInput is { } bundle
+            ? UpstreamMedia.Find(Workflow, _catalog, p => _media.Get(p), vm.Id, bundle)
+            : path is null ? null : _media.Get(path);
         var outputs = PortVisibility.Outputs(vm.Definition, settings, Mode, info, PortVisibility.ConnectedOutputs(Workflow, vm.Id));
-        var canAdd = Mode == WorkflowMode.Export && vm.Definition.OutputFamilies.Count > 0;
+        var canAdd = Mode == WorkflowMode.Export && vm.Definition.OutputFamilies.Any(f => !f.OnlyWhenConnected);
         var signature = string.Join(";", inputs.Select(p => $"i:{p.Id}:{p.Type.Id}:{p.DisplayName}"))
                       + "|" + string.Join(";", outputs.Select(p => $"o:{p.Id}:{p.Type.Id}:{p.DisplayName}"))
                       + (canAdd ? "|+" : "");
@@ -122,7 +125,7 @@ public sealed partial class CanvasViewModel : ObservableObject
             var quick = Help.Quick(p.ResolveDocId(vm.TypeId, isInput), p.DisplayName);
             var a = p.Type.Appearance;
             if (p.IsValue)
-                return $"{quick}\n{a.DisplayName} socket" + (p.SettingId is null ? "" : ": connect a node here to fill in this field; the field is hidden while something is connected") + (p.Optional && p.SettingId is null ? " (optional)" : "");
+                return $"{quick}\n{a.DisplayName} socket" + (p.SettingId is null ? "" : ": connect a node here to fill in the field next to it; the field then shows what arrives") + (p.Optional && p.SettingId is null ? " (optional)" : "");
             var extra = p.Optional ? " (optional)" : "";
             return $"{quick}\n{a.DisplayName}: {(a.Cardinality == NodeEditor.Core.Sockets.Cardinality.Many ? "a collection (combined)" : "an individual item")}{extra}";
         }
@@ -338,10 +341,10 @@ public sealed partial class CanvasViewModel : ObservableObject
 
     public void DeleteConnection(ConnectionViewModel connection) => Editor.Disconnect(connection.Id);
 
-    public void DuplicateSelection()
+    public void DuplicateSelection(double offset = 40)
     {
         if (_selected.Count == 0) return;
-        var copies = Editor.Duplicate(_selected.ToList());
+        var copies = Editor.Duplicate(_selected.ToList(), offset, offset);
         _selected.Clear();
         foreach (var c in copies) _selected.Add(c.Id);
         ApplySelection();
@@ -352,9 +355,18 @@ public sealed partial class CanvasViewModel : ObservableObject
 
     // Moving: a whole drag is one undo step.
 
+    /// <summary>Shift+D: copies the selection (exactly on top of it) and starts moving the copies, all as one undo step.</summary>
+    public void BeginDuplicateMove()
+    {
+        if (_selected.Count == 0) return;
+        _moveScope ??= Editor.BeginGroup("Duplicate nodes");
+        DuplicateSelection(0);
+        BeginMove();
+    }
+
     public void BeginMove() { _moveScope ??= Editor.BeginGroup("Move nodes"); CaptureMoveOrigin(); CaptureFrameRects(); }
     public void MoveBy(double dx, double dy) { if (_selected.Count > 0) Editor.MoveNodes(_selected.ToList(), dx, dy); }
-    public void EndMove() { if (_moveScope is not null && _moveOrigin is not null) AssignFrameMembership(); _moveFrameRects.Clear(); _moveScope?.Dispose(); _moveScope = null; _moveOrigin = null; if (_guides.Count > 0) { _guides.Clear(); Invalidate(); } }
+    public void EndMove() { if (_moveScope is not null && _moveOrigin is not null) { ApplyInsertTarget(); AssignFrameMembership(); } _moveFrameRects.Clear(); _moveScope?.Dispose(); _moveScope = null; _moveOrigin = null; if (_guides.Count > 0) { _guides.Clear(); Invalidate(); } }
 
     public void SetLabel(NodeViewModel node, string? label) => Editor.SetLabel(node.Id, string.IsNullOrWhiteSpace(label) ? null : label);
 

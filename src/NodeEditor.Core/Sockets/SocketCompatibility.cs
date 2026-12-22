@@ -50,6 +50,11 @@ public static class SocketCompatibility
             return Fail(ConnectionProblem.FormMismatch);
         }
 
+        // 0b. A viewer takes anything that carries picture or sound, and nothing else. (Never an output.)
+        if (input.Form == DataForm.Any)
+            return output.Form is DataForm.Clip or DataForm.Encoded or DataForm.Decoded ? CompatibilityResult.Ok : Fail(ConnectionProblem.FormMismatch);
+        if (output.Form == DataForm.Any) return Fail(ConnectionProblem.FormMismatch);
+
         // 1. Media kind must agree first; if it does not, nothing else is worth reporting.
         if (CarriesMediaKind(output.Form) && CarriesMediaKind(input.Form))
         {

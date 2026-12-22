@@ -148,11 +148,13 @@ public class FrameFitTests
     [Fact]
     public void A_frame_follows_a_collapsing_member()
     {
-        var (c, a, b, f) = Grouped();
-        c.Mode = WorkflowMode.Export;                // Developer mode: the Media Input lists its declared sockets and a "+" row
-        for (var i = 0; i < 8; i++) c.Editor.AddSocket(a.Id, "audio");
+        var c = Ui.NewCanvas(WorkflowMode.Export);   // Developer mode: a separator lists the sockets its author declared
+        var a = c.Add(SeparateAudio, 100, 100); var b = c.Add(ClipTrim, 500, 140);
+        for (var i = 0; i < 16; i++) c.Editor.AddSocket(a.Id, "stream");
+        c.SelectNodes(new[] { a.Id, b.Id });
+        var f = c.GroupSelection("Intro")!;
         var bottom0 = f.Bottom;
-        c.ToggleCollapse(a);                         // a Media Input is much taller than a Trim node
+        c.ToggleCollapse(a);                         // a separator with seventeen sockets is much taller than a Trim node
         Assert.True(a.Height < 150);
         Assert.True(f.Bottom < bottom0);
         Assert.Equal(Math.Max(a.Bottom, b.Bottom) + FrameViewModel.Padding, f.Bottom, 0.5);

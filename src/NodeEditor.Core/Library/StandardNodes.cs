@@ -61,26 +61,28 @@ public static class StandardNodes
             OutputPorts = new[]
             {
                 new PortDefinition("clip", "Clip", SocketType.Clip),
-                // One socket per stream is drawn through the families below; these combined sockets stay for projects that use them.
-                new PortDefinition("video", "Video streams", SocketType.Collection(MediaKind.Video)) { HiddenUnlessConnected = true },
-                new PortDefinition("audio", "Audio streams", SocketType.Collection(MediaKind.Audio)) { HiddenUnlessConnected = true },
-                new PortDefinition("subtitle", "Subtitle streams", SocketType.Collection(MediaKind.Subtitle)) { HiddenUnlessConnected = true },
-                new PortDefinition("data", "Data streams", SocketType.Collection(MediaKind.Data)) { HiddenUnlessConnected = true },
-                new PortDefinition("attachments", "Attachments", SocketType.Collection(MediaKind.Attachment)) { HiddenUnlessConnected = true },
+                // The streams travel together, one combined (diamond) socket per kind. A Separate Streams node splits one into single streams
+                // when that is needed, so changing only the picture never means wiring every track by hand.
+                // Studio mode draws a socket only for what the file has; Developer mode draws them all.
+                new PortDefinition("video", "Video streams", SocketType.Collection(MediaKind.Video)) { PresentWhen = i => i.OfKind(MediaKind.Video).Any() },
+                new PortDefinition("audio", "Audio streams", SocketType.Collection(MediaKind.Audio)) { PresentWhen = i => i.OfKind(MediaKind.Audio).Any() },
+                new PortDefinition("subtitle", "Subtitle streams", SocketType.Collection(MediaKind.Subtitle)) { PresentWhen = i => i.OfKind(MediaKind.Subtitle).Any() },
+                new PortDefinition("data", "Data streams", SocketType.Collection(MediaKind.Data)) { PresentWhen = i => i.OfKind(MediaKind.Data).Any() },
+                new PortDefinition("attachments", "Attachments", SocketType.Collection(MediaKind.Attachment)) { PresentWhen = i => i.OfKind(MediaKind.Attachment).Any() },
                 new PortDefinition("chapters", "Chapters", SocketType.Chapters) { PresentWhen = i => i.Chapters.Count > 0 },
                 new PortDefinition("metadata", "Metadata", SocketType.Metadata) { PresentWhen = i => i.Tags.Count > 0 || i.Streams.Any(x => x.Tags.Count > 0) },
             },
             Families = new[]
             {
-                new PortFamily("video", "Video", MediaKind.Video, "videoCount", "port/media.input/out/video-track", 1) { LegacyFlag = "assumeVideo", InsertAfter = "clip",
+                new PortFamily("video", "Video", MediaKind.Video, "videoCount", "port/media.input/out/video-track", 1) { LegacyFlag = "assumeVideo", InsertAfter = "clip", OnlyWhenConnected = true,
                     Help = "One video stream of the file." },
-                new PortFamily("audio", "Audio", MediaKind.Audio, "audioCount", "port/media.input/out/audio-track", 1) { LegacyFlag = "assumeAudio", InsertAfter = "clip",
+                new PortFamily("audio", "Audio", MediaKind.Audio, "audioCount", "port/media.input/out/audio-track", 1) { LegacyFlag = "assumeAudio", InsertAfter = "clip", OnlyWhenConnected = true,
                     Help = "One audio stream of the file." },
-                new PortFamily("subtitle", "Subtitle", MediaKind.Subtitle, "subtitleCount", "port/media.input/out/subtitle-track") { InsertAfter = "clip",
+                new PortFamily("subtitle", "Subtitle", MediaKind.Subtitle, "subtitleCount", "port/media.input/out/subtitle-track") { InsertAfter = "clip", OnlyWhenConnected = true,
                     Help = "One subtitle track of the file." },
-                new PortFamily("data", "Data", MediaKind.Data, "dataCount", "port/media.input/out/data-track") { InsertAfter = "clip",
+                new PortFamily("data", "Data", MediaKind.Data, "dataCount", "port/media.input/out/data-track") { InsertAfter = "clip", OnlyWhenConnected = true,
                     Help = "One data track of the file (timecode, telemetry)." },
-                new PortFamily("attachment", "Attachment", MediaKind.Attachment, "attachmentCount", "port/media.input/out/attachment-track") { InsertAfter = "clip",
+                new PortFamily("attachment", "Attachment", MediaKind.Attachment, "attachmentCount", "port/media.input/out/attachment-track") { InsertAfter = "clip", OnlyWhenConnected = true,
                     Help = "One file attached to the container (a font, cover art)." },
             },
             SettingList = new[]
@@ -96,6 +98,13 @@ public static class StandardNodes
         catalog.Register(MakeSelector(SelectVideo, "Select Video Stream", MediaKind.Video));
         catalog.Register(MakeSelector(SelectAudio, "Select Audio Stream", MediaKind.Audio));
         catalog.Register(MakeSelector(SelectSubtitle, "Select Subtitle Stream", MediaKind.Subtitle));
+
+        // ===== Stream management: one separator per media kind (a combined bundle -> numbered single streams) =====
+        catalog.Register(MakeSeparator(SeparateVideo, "Separate Video Streams", MediaKind.Video));
+        catalog.Register(MakeSeparator(SeparateAudio, "Separate Audio Streams", MediaKind.Audio));
+        catalog.Register(MakeSeparator(SeparateSubtitle, "Separate Subtitle Streams", MediaKind.Subtitle));
+        catalog.Register(MakeSeparator(SeparateData, "Separate Data Streams", MediaKind.Data));
+        catalog.Register(MakeSeparator(SeparateAttachments, "Separate Attachments", MediaKind.Attachment));
 
         // ===== Encoding & decoding =====
         catalog.Register(new NodeDef(DecodeVideo, "Decode Video", NodeCategory.EncodingDecoding)
@@ -227,6 +236,7 @@ public static class StandardNodes
 
         ExtendedNodes.Register(catalog);
         ValueNodes.Register(catalog);
+        ViewerNode.Register(catalog);
         return catalog;
     }
 
@@ -237,6 +247,39 @@ public static class StandardNodes
     /// <summary>How many sockets of one kind a node declares in Developer mode. Never shown as a field: the "+" on the node changes it.</summary>
     internal static SettingDefinition CountSetting(string id, int defaultCount) =>
         SettingDefinition.Int(id, id, defaultCount, 0, PortFamily.Max) with { Hidden = true };
+
+    /// <summary>
+    /// Splits one combined stream socket into single streams, one socket each. Studio mode shows exactly as many as the file that fed it
+    /// has; Developer mode shows the number the author declared, with a "+" to add more.
+    /// </summary>
+    private static NodeDef MakeSeparator(string typeId, string name, MediaKind kind)
+    {
+        var noun = kind.Noun();
+        var plural = kind == MediaKind.Attachment ? "attachments" : $"{noun} streams";
+        var single = kind == MediaKind.Attachment ? "Attachment" : $"{char.ToUpperInvariant(noun[0])}{noun[1..]}";
+        return new NodeDef(typeId, name, NodeCategory.StreamManagement)
+        {
+            KeywordList = new[] { "split", "separate", "break", "unpack", "tracks", "streams", noun },
+            SplitsInput = "streams",
+            InputPorts = new[]
+            {
+                new PortDefinition("streams", char.ToUpperInvariant(plural[0]) + plural[1..], SocketType.Collection(kind), DocId: $"port/{typeId}/in/streams")
+                { Help = $"The combined {plural} to split, from a Media Input." },
+            },
+            Families = new[]
+            {
+                new PortFamily("stream", single, kind, "streamCount", $"port/{typeId}/out/stream", 1)
+                { Help = $"One {noun} of the file, in the order the file lists them." },
+            },
+            SettingList = new[] { CountSetting("streamCount", 1) },
+            HelpText = new NodeHelp($"Splits the combined {plural} into one socket per stream.",
+                $"A Media Input hands every {noun} over together on one socket so a change that treats them all alike needs one wire. This node unpacks that bundle into single streams, in the order the file lists them.",
+                "Most edits never need it. Use it when tracks must be treated differently: decode just one audio track, or give each language its own encoder.",
+                "Studio mode shows exactly as many sockets as the file has. In Developer mode, where the file is not here to inspect, the \"+\" on the node declares how many to expect.")
+            { Limitations = new[] { "A socket beyond the number of streams the file really has is reported as an error once the file is inspected." } },
+            Validator = ctx => ValidateStreamSockets(ctx, ctx.SourceMedia("streams")),
+        };
+    }
 
     private static NodeDef MakeSelector(string typeId, string name, MediaKind kind) => new(typeId, name, NodeCategory.StreamManagement)
     {
@@ -293,8 +336,8 @@ public static class StandardNodes
 
         if (info is null)
             ctx.Info("STREAMS_ASSUMED",
-                $"Developer mode: '{path}' was not inspected. Which streams it has is whatever sockets this node shows; its size, frame rate and sample rate are unknown here.",
-                "Use the \"+\" on the node to add a socket for each stream the file will have. Nodes that need the size or frame rate ask for it where it is used.", "path");
+                $"Developer mode: '{path}' was not inspected. Which streams it has, and its size, frame rate and sample rate, are unknown here.",
+                "A Separate Streams node splits a kind into single streams; use its \"+\" to declare how many the file will have. Nodes that need the size or frame rate ask for it where it is used.", "path");
     }
 
     /// <summary>
