@@ -83,15 +83,6 @@ public static class ExtendedCompilers
         // audio
         Afx(r, AudioFade, (c, f) => ($"afade=t={c.Settings.String("direction")}:st={N(Secs(c, "start"))}:d={N(c.Settings.Double("duration"))}", f));
         Afx(r, AudioDelay, (c, f) => ($"adelay=delays={N(c.Settings.Double("milliseconds"))}:all=1", f with { Duration = f.Duration + c.Settings.Double("milliseconds") / 1000 }));
-        Afx(r, AudioTrim, (c, f) =>
-        {
-            var parts = new List<string>();
-            var start = Secs(c, "start");
-            if (start > 0) parts.Add($"start={N(start)}");
-            double? end = TimeSpec.TryParseSeconds(c.Settings.OptionalString("end"), out var e) ? e : null;
-            if (end is not null) parts.Add($"end={N(end.Value)}");
-            return (parts.Count == 0 ? "anull" : $"atrim={string.Join(':', parts)},asetpts=PTS-STARTPTS", f with { Duration = end is null ? f.Duration - start : end - start });
-        });
         r.Register(AudioMix, CompileMix);
         r.Register(AudioJoin, CompileAudioJoin);
         Afx(r, AudioChannels, (c, f) => c.Settings.String("mode") switch

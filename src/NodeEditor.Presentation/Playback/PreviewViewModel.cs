@@ -97,7 +97,9 @@ public sealed class PreviewViewModel : ObservableObject, IDisposable
     public NodeChoice? CompareB { get => _compareB; set => Set(ref _compareB, value); }
     public CompareMode CompareMode { get => _compareMode; set => Set(ref _compareMode, value); }
     public double SplitFraction { get => _split; set => Set(ref _split, Math.Clamp(value, 0, 1)); }
+    /// <summary>Why sound is not heard, when that is the case (no ffplay, no sound device, ffplay failed); null when all is well.</summary>
     public string? AudioNote => _player?.AudioNote;
+    public bool HasAudioNote => !string.IsNullOrEmpty(AudioNote);
 
     public static string Format(double seconds)
     {
@@ -152,7 +154,7 @@ public sealed class PreviewViewModel : ObservableObject, IDisposable
         HasMedia = false; IsPlaying = false; IsBuffering = false; CompareEnabled = false;
         Position = 0; Duration = 0; Title = null; _playingKey = null;
         Status = reason;
-        Raise(nameof(ViewerId)); Raise(nameof(SlotCount)); Raise(nameof(AudioNote));
+        Raise(nameof(ViewerId)); Raise(nameof(SlotCount)); { Raise(nameof(AudioNote)); Raise(nameof(HasAudioNote)); };
         if (had) MediaChanged?.Invoke();
     }
 
@@ -165,7 +167,8 @@ public sealed class PreviewViewModel : ObservableObject, IDisposable
         var player = new MediaPlayerCore(ffmpeg) { Loop = _loop, Muted = _muted, Volume = _volume };
         player.FrameReady += (slot, f) => FrameReady?.Invoke(slot, f);
         player.PositionChanged += p => UiInvoke(() => Position = p);
-        player.PlayingChanged += () => UiInvoke(() => { IsPlaying = player.IsPlaying; Raise(nameof(AudioNote)); });
+        player.AudioNoteChanged += () => UiInvoke(() => { Raise(nameof(AudioNote)); Raise(nameof(HasAudioNote)); });
+        player.PlayingChanged += () => UiInvoke(() => { IsPlaying = player.IsPlaying; { Raise(nameof(AudioNote)); Raise(nameof(HasAudioNote)); }; });
         player.BufferingChanged += () => UiInvoke(() => IsBuffering = player.IsBuffering);
         player.Ended += () => UiInvoke(() => { Status = "Reached the end."; });
         player.Failed += why => UiInvoke(() => { Status = "The preview stopped: " + why; });
@@ -190,8 +193,9 @@ public sealed class PreviewViewModel : ObservableObject, IDisposable
     private string Describe(Guid id) => _canvas.Nodes.FirstOrDefault(n => n.Id == id)?.Title ?? "Viewer";
 
     /// <summary>Plans one Viewer's live playback, or says why it cannot play.</summary>
-    private async Task<PreviewPlan?> PlanAsync(Guid viewer)
+    private async Task<PreviewPlan?> PlanAsync(Guid viewer, bool keepPlaying = false)
     {
+        void Fail(string message) { if (keepPlaying) Status = "The view could not be updated: " + message; else this.Fail(message); }
         if (_canvas.Workflow.Target.Mode != NodeEditor.Core.Graph.WorkflowMode.Local)
         {
             Fail("Viewers need the real files, so they only play in Studio mode. Switch from Developer mode to Studio mode to view.");
@@ -287,20 +291,19 @@ public sealed class PreviewViewModel : ObservableObject, IDisposable
         if (_viewerA is not { } a || _player is null) return false;
         var generation = ++_generation;
         var plans = new List<PreviewPlan>();
-        var first = await PlanAsync(a);
+        var first = await PlanAsync(a, keepPlaying: true);
         if (first is null || generation != _generation) return false;
         plans.Add(first);
         if (_viewerB is { } b)
         {
-            var second = await PlanAsync(b);
+            var second = await PlanAsync(b, keepPlaying: true);
             if (second is null || generation != _generation) return false;
             plans.Add(second);
         }
         if (KeyOf(plans) == _playingKey) return true;                       // nothing that matters changed: keep playing undisturbed
-        _viewerA = a; _viewerB = _viewerB;
         var ok = await _player.RestartAsync(plans);
         if (generation != _generation) return false;
-        if (!ok) { Clear("The preview could not start: " + (_player.Error ?? "FFmpeg did not produce a picture.")); return false; }
+        if (!ok) { Status = "The change could not be played, so the last working view carries on: " + (_player.Error ?? "FFmpeg did not produce a picture."); return false; }
         Duration = _player.Duration;
         _playingKey = KeyOf(plans);
         HasMedia = true;
@@ -314,7 +317,7 @@ public sealed class PreviewViewModel : ObservableObject, IDisposable
         if (_viewerA is null) return;
         _refreshCts?.Cancel();
         var cts = _refreshCts = new CancellationTokenSource();
-        _ = Task.Delay(600, cts.Token).ContinueWith(t =>
+        _ = Task.Delay(300, cts.Token).ContinueWith(t =>
         {
             if (t.IsCanceled) return;
             UiInvoke(() => { if (!cts.IsCancellationRequested && !_disposed) _ = RefreshAsync(); });

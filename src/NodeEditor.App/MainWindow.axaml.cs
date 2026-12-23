@@ -19,6 +19,16 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        this.FindControl<ItemsControl>("CommandBlocks")!.ItemTemplate =
+            new Avalonia.Controls.Templates.FuncDataTemplate<NodeEditor.Presentation.CommandBlock>((b, _) => b is null ? new Border() : new CodeBlockView(b));
+        // The Add menu sits on the top layer, over the Add button itself; pressing that button while the menu is open reopens it under the button.
+        AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            if (_vm is null || !_vm.AddMenu.IsOpen || this.FindControl<Button>("AddButton") is not { } button) return;
+            var at = e.GetPosition(button);
+            if (e.GetCurrentPoint(button).Properties.IsLeftButtonPressed && at.X >= 0 && at.Y >= 0 && at.X <= button.Bounds.Width && at.Y <= button.Bounds.Height)
+            { e.Handled = true; OnAddClick(button, new RoutedEventArgs()); }
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         Ask = (title, text, buttons) => ChoiceDialog.AskAsync(this, title, text, buttons);
         _vm = MainViewModel.CreateDefault();
         _vm.UiInvoke = a => Dispatcher.UIThread.Post(a);          // players and renders finish on other threads
@@ -287,6 +297,12 @@ public sealed partial class MainWindow : Window
 
     private void OnSideTab(object? sender, RoutedEventArgs e) { _vm.ToggleSidebar(); FocusCanvas(); }
 
+    private void OnShellChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_vm is null || sender is not ComboBox box) return;
+        _vm.Execution.Shell = box.SelectedIndex switch { 1 => NodeEditor.Ffmpeg.ShellStyle.WindowsCmd, 2 => NodeEditor.Ffmpeg.ShellStyle.PowerShell, _ => NodeEditor.Ffmpeg.ShellStyle.Posix };
+    }
+
     private async void OnCopyCommand(object? sender, RoutedEventArgs e)
     {
         var text = _vm.Execution.CommandText ?? "";
@@ -373,6 +389,16 @@ public sealed partial class MainWindow : Window
 
     // A text box commits only if the user changed it while it had focus. Without this, a box that is created
     // or removed while the inspector rebuilds could write its (still empty) text over a real value.
+    /// <summary>Number fields in the properties panel slide by dragging, the same as the ones on the nodes.</summary>
+    private void OnInspectorFieldAttached(object? sender, Avalonia.VisualTreeAttachmentEventArgs e)
+    {
+        if (sender is TextBox { DataContext: NodeEditor.Presentation.SettingViewModel { Kind: NodeEditor.Core.Nodes.SettingKind.Integer or NodeEditor.Core.Nodes.SettingKind.Number } s } box && !box.Classes.Contains("slidable"))
+        {
+            box.Classes.Add("slidable");
+            SettingEditors.AttachSlide(box, s);
+        }
+    }
+
     private void OnSettingFocus(object? sender, GotFocusEventArgs e)
     {
         if (sender is TextBox box) box.Tag = box.Text ?? "";

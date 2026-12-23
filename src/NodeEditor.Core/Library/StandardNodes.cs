@@ -175,16 +175,9 @@ public static class StandardNodes
             KeywordList = new[] { "cut", "crop time", "start", "end", "duration", "select portion", "in out" },
             InputPorts = new[] { new PortDefinition("clip", "Clip", SocketType.Clip) },
             OutputPorts = new[] { new PortDefinition("clip", "Clip", SocketType.Clip) },
-            SettingList = new[]
-            {
-                SettingDefinition.Choice("unit", "Trim by", "time", "trim-unit", ("time", "Time"), ("frames", "Frame numbers")),
-                SettingDefinition.Time("start", "Start", "0") with { Socket = true, VisibleWhen = new SettingCondition("unit", "time") },
-                SettingDefinition.Time("end", "End") with { Socket = true, VisibleWhen = new SettingCondition("unit", "time") },
-                SettingDefinition.Time("duration", "Duration") with { Socket = true, VisibleWhen = new SettingCondition("unit", "time") },
-                SettingDefinition.Int("startFrame", "Start frame", 0, 0) with { Socket = true, VisibleWhen = new SettingCondition("unit", "frames") },
-                SettingDefinition.Int("endFrame", "End frame (exclusive)", null, 1) with { Socket = true, VisibleWhen = new SettingCondition("unit", "frames") },
-            },
-            Validator = ValidateTrim,
+            SettingList = TrimSettings.Build(frames: true, duration: true),
+            Ramp = TrimSettings.Ramp,
+            Validator = ctx => TrimSettings.Validate(ctx, frames: true, duration: true),
         });
         catalog.Register(new NodeDef(ClipConcat, "Concatenate Clips", NodeCategory.ClipEditing)
         {
@@ -395,42 +388,6 @@ public static class StandardNodes
         else if (w < 0 && h < 0)
             ctx.Error("SETTING_INVALID", "Width and height cannot both be automatic.",
                 "Give one of them a real size and leave the other at -2.", "width");
-    }
-
-    private static void ValidateTrim(NodeValidationContext ctx)
-    {
-        if (ctx.Settings.String("unit") == "frames")
-        {
-            var start = ctx.Settings.Int("startFrame");
-            var end = ctx.Settings.OptionalInt("endFrame");
-            if (end is { } e && e <= start)
-                ctx.Error("TRIM_RANGE", $"The end frame ({e}) must be after the start frame ({start}).",
-                    "Set an end frame larger than the start frame, or clear it to keep everything to the end.", "endFrame");
-            return;
-        }
-
-        double? Parse(string id, string label)
-        {
-            var text = ctx.Settings.OptionalString(id);
-            if (text is null) return null;
-            if (TimeSpec.TryParseSeconds(text, out var s)) return s;
-            ctx.Error("SETTING_INVALID", $"'{text}' is not a valid {label}.",
-                "Write it as seconds (12.5), minutes:seconds (1:02.5) or hours:minutes:seconds (0:01:02.5).", id);
-            return null;
-        }
-
-        var startS = Parse("start", "start time") ?? 0;
-        var endS = Parse("end", "end time");
-        var durS = Parse("duration", "duration");
-
-        if (endS is not null && durS is not null)
-            ctx.Error("TRIM_CONFLICT", "Both an end time and a duration are set, which can disagree.",
-                "Use either End or Duration, and clear the other.", "duration");
-        else if (endS is { } e2 && e2 <= startS)
-            ctx.Error("TRIM_RANGE", $"The end time ({e2:0.###}s) must be after the start time ({startS:0.###}s).",
-                "Set an end time later than the start, or clear it to keep everything to the end.", "end");
-        else if (durS is { } d && d <= 0)
-            ctx.Error("TRIM_RANGE", "The duration must be longer than 0 seconds.", null, "duration");
     }
 
     private static void ValidateConcat(NodeValidationContext ctx)

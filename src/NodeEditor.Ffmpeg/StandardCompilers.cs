@@ -24,6 +24,9 @@ public static class StandardCompilers
         r.Register(EncodeVideo, CompileEncodeVideo);
         r.Register(EncodeAudio, CompileEncodeAudio);
         r.Register(ClipTrim, CompileTrim);
+        r.Register(ExtendedNodeIds.VideoTrim, CompileTrimVideo);
+        r.Register(ExtendedNodeIds.AudioTrim, CompileTrimAudio);
+        r.Register(ExtendedNodeIds.ClipFromStreams, CompileClipFromStreams);
         r.Register(ClipConcat, CompileConcat);
         r.Register(ClipExport, CompileExport);
         r.Register(OutputMux, CompileMux);
@@ -209,11 +212,61 @@ public static class StandardCompilers
 
     // ====================================================================== trim
 
+    /// <summary>The part a Trim node keeps, in seconds (texts are what goes into the command; they are placeholders when the length is not known).</summary>
+    internal readonly record struct TrimWindow(string? StartText, string? EndText, double? Start, double? End, bool Whole, bool Placeholder, string? DurationText = null);
+
+    /// <summary>Works out the range a Trim node keeps from its settings, for a thing that is <paramref name="length"/> seconds long (null when not known).</summary>
+    internal static TrimWindow ResolveTrim(NodeCompileContext c, double? length)
+    {
+        var unit = c.Settings.OptionalString("unit") ?? "time";
+        if (unit == "normalized")
+        {
+            var f0 = Math.Clamp(c.Settings.OptionalDouble("startFraction") ?? 0, 0, 1);
+            var f1 = Math.Clamp(c.Settings.OptionalDouble("endFraction") ?? 1, 0, 1);
+            if (f0 <= 0 && f1 >= 1) return new(null, null, 0, null, true, false);
+            if (length is { } len && len > 0)
+                return new(f0 > 0 ? Num(f0 * len) : null, f1 < 1 ? Num(f1 * len) : null, f0 * len, f1 < 1 ? f1 * len : null, false, false);
+            // The length is not known (Developer mode without the file): the code gets a clearly named placeholder, nothing is guessed.
+            var startText = f0 > 0 ? $"<CLIP_SECONDS*{Num(f0)}>" : null;
+            var endText = f1 < 1 ? $"<CLIP_SECONDS*{Num(f1)}>" : null;
+            c.Warn("TRIM_LENGTH_PLACEHOLDER", "The length is not known here, so a trim given as fractions is written with <CLIP_SECONDS*fraction> placeholders in the code.",
+                "Replace <CLIP_SECONDS> with the length in seconds, or switch to Time, or work in Studio mode where the file can be inspected.");
+            return new(startText, endText, null, null, false, true);
+        }
+        TimeSpec.TryParseSeconds(c.Settings.OptionalString("start") ?? "0", out var start);
+        double? end = TimeSpec.TryParseSeconds(c.Settings.OptionalString("end"), out var e) ? e : null;
+        double? duration = TimeSpec.TryParseSeconds(c.Settings.OptionalString("duration"), out var d) ? d : null;
+        if (start == 0 && end is null && duration is null) return new(null, null, 0, null, true, false);
+        var to = duration is not null ? start + duration : end;
+        return new(start > 0 ? Num(start) : null, duration is null && end is { } t ? Num(t) : null, start, to, false, false, duration is { } dd ? Num(dd) : null);
+    }
+
+    private static string TrimArguments(TrimWindow w)
+    {
+        var parts = new List<string>();
+        if (w.StartText is not null) parts.Add($"start={w.StartText}");
+        if (w.EndText is not null) parts.Add($"end={w.EndText}");
+        if (w.DurationText is not null) parts.Add($"duration={w.DurationText}");
+        return string.Join(':', parts);
+    }
+
+    /// <summary>The length left after a trim, when everything needed is known.</summary>
+    private static double? TrimmedLength(TrimWindow w, double? length)
+    {
+        if (w.Whole) return length;
+        if (w.Placeholder) return null;
+        var from = w.Start ?? 0;
+        var to = w.End ?? length;
+        if (to is null) return null;
+        return Math.Max(0, Math.Min(to.Value, length ?? to.Value) - from);
+    }
+
     private static void CompileTrim(NodeCompileContext c)
     {
         var clip = c.Require<ClipValue>("clip");
 
         string? videoArgs, audioArgs;
+        double? newDuration;
         if (c.Settings.String("unit") == "frames")
         {
             var start = c.Settings.Int("startFrame");
@@ -237,19 +290,14 @@ public static class StandardCompilers
                 if (end is { } e2) aParts.Add($"end={Num(e2 / fps)}");
                 audioArgs = string.Join(':', aParts);
             }
+            newDuration = null;
         }
         else
         {
-            TimeSpec.TryParseSeconds(c.Settings.OptionalString("start") ?? "0", out var start);
-            double? end = TimeSpec.TryParseSeconds(c.Settings.OptionalString("end"), out var e) ? e : null;
-            double? duration = TimeSpec.TryParseSeconds(c.Settings.OptionalString("duration"), out var d) ? d : null;
-            if (start == 0 && end is null && duration is null) { c.SetOutput("clip", clip); return; }
-
-            var parts = new List<string>();
-            if (start > 0) parts.Add($"start={Num(start)}");
-            if (end is { } e3) parts.Add($"end={Num(e3)}");
-            if (duration is { } d3) parts.Add($"duration={Num(d3)}");
-            videoArgs = audioArgs = string.Join(':', parts);
+            var window = ResolveTrim(c, clip.Format.Duration);
+            if (window.Whole) { c.SetOutput("clip", clip); return; }
+            videoArgs = audioArgs = TrimArguments(window);
+            newDuration = TrimmedLength(window, clip.Format.Duration);
         }
 
         MediaRef? video = clip.Video, audio = clip.Audio;
@@ -265,19 +313,76 @@ public static class StandardCompilers
             c.Session.AddFilter($"{audio.AsFilterInput}atrim={audioArgs},asetpts=PTS-STARTPTS[{label}]");
             audio = audio.Derive(label);
         }
-        double? newDuration = clip.Format.Duration;
-        if (c.Settings.String("unit") != "frames")
-        {
-            TimeSpec.TryParseSeconds(c.Settings.OptionalString("start") ?? "0", out var ts);
-            double? te = TimeSpec.TryParseSeconds(c.Settings.OptionalString("end"), out var tev) ? tev : null;
-            double? td = TimeSpec.TryParseSeconds(c.Settings.OptionalString("duration"), out var tdv) ? tdv : null;
-            var from = ts;
-            var to = td is not null ? ts + td : te;
-            if (newDuration is { } full) newDuration = Math.Max(0, Math.Min(to ?? full, full) - from);
-            else if (to is not null) newDuration = to - from;
-        }
-        else newDuration = null;
         c.SetOutput("clip", new ClipValue(video, audio, clip.Format with { Duration = newDuration }));
+    }
+
+    /// <summary>Trim Video: the same cut as Trim Clip, on the decoded frames alone.</summary>
+    internal static void CompileTrimVideo(NodeCompileContext c)
+    {
+        var frames = c.Require<DecodedValue>("frames");
+        string args; double? length;
+        if (c.Settings.String("unit") == "frames")
+        {
+            var start = c.Settings.Int("startFrame");
+            var end = c.Settings.OptionalInt("endFrame");
+            if (start == 0 && end is null) { c.SetOutput("frames", frames); return; }
+            var parts = new List<string>();
+            if (start > 0) parts.Add($"start_frame={start}");
+            if (end is { } e) parts.Add($"end_frame={e}");
+            args = string.Join(':', parts); length = null;
+        }
+        else
+        {
+            var window = ResolveTrim(c, frames.Format?.Duration);
+            if (window.Whole) { c.SetOutput("frames", frames); return; }
+            args = TrimArguments(window); length = TrimmedLength(window, frames.Format?.Duration);
+        }
+        var label = c.Session.NewLabel("v");
+        c.Session.AddFilter($"{frames.Ref.AsFilterInput}trim={args},setpts=PTS-STARTPTS[{label}]");
+        c.SetOutput("frames", new DecodedValue(frames.Ref.Derive(label), MediaKind.Video, frames.Format is null ? null : frames.Format with { Duration = length }));
+    }
+
+    /// <summary>Trim Audio: the same cut as Trim Clip, on the decoded samples alone.</summary>
+    internal static void CompileTrimAudio(NodeCompileContext c)
+    {
+        var samples = c.Require<DecodedValue>("samples");
+        var window = ResolveTrim(c, samples.Format?.Duration);
+        if (window.Whole) { c.SetOutput("samples", samples); return; }
+        var label = c.Session.NewLabel("a");
+        c.Session.AddFilter($"{samples.Ref.AsFilterInput}atrim={TrimArguments(window)},asetpts=PTS-STARTPTS[{label}]");
+        c.SetOutput("samples", new DecodedValue(samples.Ref.Derive(label), MediaKind.Audio,
+            samples.Format is null ? null : samples.Format with { Duration = TrimmedLength(window, samples.Format.Duration) }));
+    }
+
+    /// <summary>Combine Streams: one video stream and one audio stream (as Separate Streams hands them out) become a clip again.</summary>
+    internal static void CompileClipFromStreams(NodeCompileContext c)
+    {
+        var video = c.Input("video") as EncodedStreamValue;
+        var audio = c.Input("audio") as EncodedStreamValue;
+        if (video is null && audio is null) throw c.Fail("Nothing is connected to this node.", "Connect a video stream, an audio stream or both.");
+        foreach (var s in new[] { video, audio })
+            if (s?.Encoder is not null)
+                throw c.Fail("This stream comes out of an Encode node, so it cannot be turned back into a clip without writing a temporary file.",
+                    "Connect the original stream (from Separate Streams or Select Stream) instead.");
+
+        StreamInfo? Find(EncodedStreamValue? s, MediaKind kind, out MediaInfo? whole)
+        {
+            whole = null;
+            if (s is null || s.Source.IsFilterOutput) return null;
+            var parts = s.Source.Pad.Split(':');
+            if (parts.Length < 2 || !int.TryParse(parts[0], out var input) || input < 0 || input >= c.Session.InputPaths.Count) return null;
+            whole = c.Probe(c.Session.InputPaths[input]);
+            if (whole is null) return null;
+            if (int.TryParse(parts[1], out var index)) return whole.Streams.FirstOrDefault(x => x.Index == index);
+            var nth = parts.Length > 2 && int.TryParse(parts[2], out var n) ? n : 0;
+            return whole.OfKind(kind).Skip(nth).FirstOrDefault();
+        }
+
+        var v = Find(video, MediaKind.Video, out var vInfo);
+        var a = Find(audio, MediaKind.Audio, out var aInfo);
+        var length = new[] { vInfo?.DurationSeconds, aInfo?.DurationSeconds }.Where(d => d is > 0).Select(d => d!.Value).DefaultIfEmpty().Max();
+        var format = new ClipFormat(v?.Width, v?.Height, v?.FrameRate, v?.FrameRateText, v?.SampleAspectRatio, a?.SampleRate, a?.Channels, length > 0 ? length : null);
+        c.SetOutput("clip", new ClipValue(video?.Source, audio?.Source, format));
     }
 
     // ====================================================================== concat

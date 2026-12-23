@@ -114,7 +114,7 @@ internal static class NodeBodyWindowTests
         Check(startBox.Text == "5", $"undo is reflected inside the node ({startBox.Text})");
 
         var combo = (ComboBox)body.Editors["unit"];
-        combo.SelectedIndex = 1; Render();
+        combo.SelectedIndex = 2; Render();
         Check(body.Editors.ContainsKey("startFrame") && !body.Editors.ContainsKey("start"), "choosing 'Frame numbers' swaps the node's controls");
         combo.SelectedIndex = 0; Render();
 

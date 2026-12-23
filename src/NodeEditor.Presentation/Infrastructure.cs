@@ -59,6 +59,8 @@ public static class NodeLayout
     /// <summary>The height of one setting inside a node, and of the "Advanced" heading.</summary>
     public const double SettingRowHeight = 28;
     public const double SectionHeight = 24;
+    /// <summary>The height of the ramp slider row (Trim nodes).</summary>
+    public const double RampRowHeight = 54;
     public const double BodyGap = 4;
     /// <summary>How close to a node's left or right edge a press starts a resize (canvas units, before zoom).</summary>
     public const double EdgeGrab = 5;

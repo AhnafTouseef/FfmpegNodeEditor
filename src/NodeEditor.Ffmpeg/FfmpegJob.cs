@@ -26,6 +26,15 @@ public sealed class FfmpegJob
 
     public required IReadOnlyList<string> Arguments { get; init; }
 
+    /// <summary>True when the command contains placeholders such as &lt;OUTPUT_FOLDER&gt; because the output node is not finished. Never run these.</summary>
+    public bool IsDraft { get; init; }
+
+    public FfmpegJob AsDraft() => new()
+    {
+        SinkNodeId = SinkNodeId, Kind = Kind, AnalysisKind = AnalysisKind, Name = Name, OutputPath = OutputPath,
+        InputPaths = InputPaths, FilterGraph = FilterGraph, Arguments = Arguments, IsDraft = true,
+    };
+
     public string ToCommandLine(string executable = "ffmpeg", ShellStyle style = ShellStyle.Posix) =>
         CommandLine.Format(new[] { executable }.Concat(Arguments), style);
 }

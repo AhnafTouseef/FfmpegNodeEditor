@@ -600,7 +600,8 @@ public class LiveCommandTests
 
         c.Editor.SetSetting(e.Id, "name", "");
         Until(() => !exec.CommandText.Contains("/r/b.mp4"));
-        Assert.True(exec.CommandText.Contains("output name"), exec.CommandText);
+        Assert.True(exec.CommandText.Contains("<OUTPUT_NAME>"), exec.CommandText);      // the command stays visible, with a placeholder for what is missing
+        Assert.Contains("/r/<OUTPUT_NAME>.mp4", exec.CommandText);
     }
 
     private readonly System.Collections.Concurrent.ConcurrentQueue<Action> _ui = new();

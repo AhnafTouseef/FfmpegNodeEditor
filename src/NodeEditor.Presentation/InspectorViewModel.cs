@@ -115,6 +115,50 @@ public sealed class SettingViewModel : ObservableObject
         set { if (IsChoice && value is not null && Choices.Any(c => c.Value == value)) Commit(value); }
     }
 
+    /// <summary>A number field you can drag sideways to change, like Blender's: whole numbers and decimals that nothing else is driving.</summary>
+    public bool IsSlidable => Kind is SettingKind.Integer or SettingKind.Number && IsEditable;
+
+    /// <summary>The number in the field now (or the default when it is empty or not a number).</summary>
+    public double CurrentNumber
+    {
+        get
+        {
+            if (double.TryParse(Reader.Text(Id), NumberStyles.Float, CultureInfo.InvariantCulture, out var v)) return v;
+            return Definition.Default is { } d && double.TryParse(Convert.ToString(d, CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture, out var dv) ? dv : 0;
+        }
+    }
+
+    /// <summary>How much the value changes per pixel of sideways movement: scaled to the range when there is a sensible one, else to the size of the value.</summary>
+    public double SlideSpeed(double start)
+    {
+        double perPixel;
+        if (Min is { } lo && Max is { } hi && hi > lo && hi - lo <= 1000) perPixel = (hi - lo) / 300.0;
+        else perPixel = Math.Clamp(Math.Abs(start) * 0.01, 0.01, 100);
+        return Kind == SettingKind.Integer ? Math.Max(perPixel, 0.125) : perPixel;
+    }
+
+    /// <summary>Everything changed until the scope is disposed is one undo step (the whole drag).</summary>
+    public IDisposable BeginSlide() => _canvas.Editor.BeginGroup($"Drag {Name}");
+
+    /// <summary>
+    /// Sets the value for a drag that began at <paramref name="start"/> and has moved <paramref name="pixels"/> to the right (negative: left).
+    /// <paramref name="fine"/> (Shift) moves ten times slower; <paramref name="snap"/> (Ctrl) steps in whole units. Stays inside Min and Max.
+    /// </summary>
+    public void SlideTo(double start, double pixels, bool fine = false, bool snap = false)
+    {
+        if (!IsSlidable) return;
+        var value = start + pixels * SlideSpeed(start) * (fine ? 0.1 : 1);
+        if (snap) value = Kind == SettingKind.Integer ? Math.Round(value / 5) * 5 : Math.Abs(start) < 10 ? Math.Round(value * 10) / 10 : Math.Round(value);
+        if (Min is { } lo) value = Math.Max(lo, value);
+        if (Max is { } hi) value = Math.Min(hi, value);
+        Error = null;
+        if (Kind == SettingKind.Integer) Commit((long)Math.Round(value, MidpointRounding.AwayFromZero));
+        else Commit(Math.Round(value, 4));
+    }
+
+    /// <summary>How this field's colour is written, or None when it is not a colour field.</summary>
+    public ColorStyle ColorStyle => Definition.Color;
+
     public bool IsDefault => Reader.Text(Id) == Reader.TextOf(Definition.Default);
 
     public void Reset() { Error = null; Commit(Definition.Default); }

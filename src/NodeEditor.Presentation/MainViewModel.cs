@@ -71,7 +71,7 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>Asks the window to bring the Preview tab forward (a Viewer was just shown).</summary>
     public event Action? ShowPreviewRequested;
 
-    private Guid? _autoViewer;
+    private HashSet<Guid> _viewerFeeds = new();
     private CancellationTokenSource? _viewerRefresh;
 
     /// <summary>
@@ -81,16 +81,34 @@ public sealed class MainViewModel : ObservableObject
     private void ScheduleViewerRefresh(CanvasViewModel canvas)
     {
         _viewerRefresh?.Cancel();
-        if (_autoViewer is not { } id || canvas.Mode != Core.Graph.WorkflowMode.Local) return;
+        if (Preview.ViewerId is not { } id || canvas.Mode != Core.Graph.WorkflowMode.Local) return;
         var viewer = canvas.Workflow.FindNode(id);
         if (viewer is null || !canvas.Catalog.Settings(canvas.Workflow, viewer).Bool("autoRefresh")) return;
         var cts = _viewerRefresh = new CancellationTokenSource();
-        _ = Task.Delay(500, cts.Token).ContinueWith(t =>
+        _ = Task.Delay(250, cts.Token).ContinueWith(t =>
         {
             if (t.IsCanceled) return;
             UiInvoke(() => { if (!cts.IsCancellationRequested && Preview.ViewerId == id) _ = Preview.RefreshAsync(); });
         });
     }
+    /// <summary>The connections that end in a Viewer (their ids).</summary>
+    private static HashSet<Guid> ViewerFeeds(CanvasViewModel canvas) =>
+        canvas.Workflow.Connections
+            .Where(c => canvas.Workflow.FindNode(c.ToNode) is { } n && canvas.Catalog.Find(n.TypeId)?.IsViewer == true)
+            .Select(c => c.Id).ToHashSet();
+
+    /// <summary>Plugging something into a Viewer shows it at once, however the wire was made (no special click needed).</summary>
+    private void StartViewerOnNewConnection(CanvasViewModel canvas)
+    {
+        var now = ViewerFeeds(canvas);
+        var added = now.Except(_viewerFeeds).ToList();
+        _viewerFeeds = now;
+        if (added.Count == 0 || canvas.Mode != Core.Graph.WorkflowMode.Local) return;
+        var viewerId = canvas.Workflow.Connections.Where(c => added.Contains(c.Id)).Select(c => c.ToNode).Last();
+        if (Preview.ViewerId == viewerId) return;                               // already showing it: the refresh below updates it
+        UiInvoke(() => { ShowPreviewRequested?.Invoke(); _ = Preview.ViewAsync(viewerId); });
+    }
+
     public BackgroundMediaInfo Media => _media;
 
     public CanvasViewModel Canvas { get => _canvas; private set => Set(ref _canvas, value); }
@@ -225,7 +243,8 @@ public sealed class MainViewModel : ObservableObject
         Search = new NodeSearchViewModel(canvas, Help, Templates);
         AddMenu = new AddMenuViewModel(canvas, Palette);
         Ask = new AskViewModel(canvas, () => Execution.FfmpegPath);
-        canvas.ViewerShown += id => { _autoViewer = id; ShowPreviewRequested?.Invoke(); _ = Preview.ViewAsync(id); };
+        canvas.ViewerShown += id => { ShowPreviewRequested?.Invoke(); _ = Preview.ViewAsync(id); };
+        _viewerFeeds = ViewerFeeds(canvas);
         canvas.RenameNodeRequested += n => RenameNodeRequested?.Invoke(n);
         canvas.RenameFrameRequested += f => Prompt.Open("Group name", f.Title, text => canvas.SetFrameTitle(f, text));
         canvas.SaveTemplateRequested += ids =>
@@ -234,6 +253,7 @@ public sealed class MainViewModel : ObservableObject
 
         canvas.Editor.Changed += () =>
         {
+            StartViewerOnNewConnection(canvas);
             ScheduleViewerRefresh(canvas);
             UndoCommand.RaiseCanExecuteChanged(); RedoCommand.RaiseCanExecuteChanged();
             Raise(nameof(IsDirty)); Raise(nameof(WindowTitle));

@@ -24,9 +24,9 @@ public static class CompileFx
     public static string Joined(this FfmpegJob job) => string.Join(" ", job.Arguments);
 
     /// <summary>A hand-described file with one video stream (index 0) and one audio stream (index 1), so format-dependent tests need no ffmpeg.</summary>
-    public static MediaInfo Clip(string path, int width = 1920, int height = 1080, int fps = 30, int sampleRate = 48000, bool audio = true) => new()
+    public static MediaInfo Clip(string path, int width = 1920, int height = 1080, int fps = 30, int sampleRate = 48000, bool audio = true, double? duration = null) => new()
     {
-        Path = path,
+        Path = path, DurationSeconds = duration,
         Streams = new List<StreamInfo>
         {
             new() { Index = 0, Kind = MediaKind.Video, KindIndex = 0, CodecName = "h264", Width = width, Height = height, FrameRate = fps, FrameRateText = fps.ToString(), SampleAspectRatio = "1:1" },

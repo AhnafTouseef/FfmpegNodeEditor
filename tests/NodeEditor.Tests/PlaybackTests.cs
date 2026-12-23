@@ -298,6 +298,87 @@ public class PlayerTests
     }
 
     [SkippableFact]
+    public void Pressing_play_after_the_end_plays_it_again_from_the_start_every_time()
+    {
+        var (e, viewer) = ViewerOn(1.5);
+        using var player = NewPlayer();
+        var cap = new Capture(); cap.Attach(player);
+        player.OpenAsync(new[] { PlanOf(e, viewer) }).GetAwaiter().GetResult();
+        for (var round = 1; round <= 3; round++)
+        {
+            var before = cap.Count(0);
+            player.PlayAsync().GetAwaiter().GetResult();
+            SpinWait.SpinUntil(() => cap.Ended >= round, 8000);
+            Assert.Equal(round, cap.Ended);
+            Assert.False(player.IsPlaying);
+            Assert.True(cap.Count(0) - before > 20, $"round {round}: only {cap.Count(0) - before} pictures");
+            Assert.True(string.IsNullOrEmpty(player.Error), player.Error);
+        }
+        // and once more through the toggle the toolbar button uses
+        player.TogglePlayAsync().GetAwaiter().GetResult();
+        Thread.Sleep(500);
+        Assert.True(player.IsPlaying);
+        Assert.InRange(player.Position, 0.2, 1.0);
+        player.Pause();
+    }
+
+    [SkippableFact]
+    public void Replay_works_even_when_the_length_is_not_known()
+    {
+        var (e, viewer) = ViewerOn(1.5, sound: false);
+        var known = PlanOf(e, viewer);
+        var unknown = new PreviewPlan { Live = known.Live, HasVideo = known.HasVideo, HasAudio = known.HasAudio, Duration = null, EffectiveQuality = known.EffectiveQuality, Signature = known.Signature };
+        using var player = NewPlayer();
+        var cap = new Capture(); cap.Attach(player);
+        player.OpenAsync(new[] { unknown }).GetAwaiter().GetResult();
+        for (var round = 1; round <= 2; round++)
+        {
+            var before = cap.Count(0);
+            player.PlayAsync().GetAwaiter().GetResult();
+            SpinWait.SpinUntil(() => cap.Ended >= round, 8000);
+            Assert.Equal(round, cap.Ended);
+            Assert.True(cap.Count(0) - before > 20, $"round {round}: only {cap.Count(0) - before} pictures ({player.Error})");
+        }
+    }
+
+    [SkippableFact]
+    public void Changing_the_graph_while_playing_swaps_the_new_picture_in_without_stopping()
+    {
+        var (e, viewer) = ViewerOn(30, "testsrc2", sound: true);
+        using var player = NewPlayer();
+        var cap = new Capture(); cap.Attach(player);
+        player.OpenAsync(new[] { PlanOf(e, viewer) }).GetAwaiter().GetResult();
+        player.PlayAsync().GetAwaiter().GetResult();
+        Thread.Sleep(800);
+
+        // edit: a different chart
+        var chart = e.Workflow.Nodes.First(n => n.TypeId == TestPattern);
+        e.SetSetting(chart.Id, "pattern", "smptebars");
+        var newPlan = PlanOf(e, viewer);
+        var before = cap.Count(0);
+        var at = player.Position;
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        Assert.True(player.RestartAsync(new[] { newPlan }).GetAwaiter().GetResult(), player.Error);
+        Assert.True(player.IsPlaying, "playback must keep going through a live edit");
+        Thread.Sleep(700);
+        // never went back by more than a fraction of a second and kept moving
+        Assert.True(player.Position > at + 0.5, $"position {player.Position:0.00} after edit at {at:0.00}");
+        Assert.True(cap.Count(0) - before > 15, $"only {cap.Count(0) - before} pictures after the edit");
+        // the picture on screen is now the new chart: it differs from the old chart's pixels
+        // the new chart is a still picture, the old one was a running timer: two pictures a moment apart are now identical
+        byte[] a; lock (cap.Lock) a = (byte[])cap.LastBuffer!.Clone();
+        Thread.Sleep(250);
+        byte[] b; lock (cap.Lock) b = (byte[])cap.LastBuffer!.Clone();
+        Assert.True(a.SequenceEqual(b), "the picture on screen should be the new (still) chart");
+        player.Pause();
+
+        // no long gap between pictures anywhere around the swap
+        double maxGap = 0; double? last = null;
+        lock (cap.Lock) foreach (var f in cap.Frames.Where(f => f.Time > 0)) { if (last is { } l) maxGap = Math.Max(maxGap, f.Time - l); last = f.Time; }
+        Assert.True(maxGap < 1.0, $"timeline gap of {maxGap:0.00} s around the swap");
+    }
+
+    [SkippableFact]
     public void Two_viewers_play_in_lock_step_for_comparison()
     {
         var (e1, v1) = ViewerOn(2, "testsrc2", sound: false);
@@ -346,12 +427,76 @@ public class PlayerTests
     }
 
     [SkippableFact]
+    public void The_sound_that_reaches_the_sound_player_is_complete_and_keeps_pace_with_the_clock()
+    {
+        // A stand-in for ffplay that writes everything it is given to a file, so the exact sound handed over can be measured.
+        Skip.If(OperatingSystem.IsWindows(), "uses a shell script as the stand-in sound player");
+        var (e, viewer) = ViewerOn(10);
+        var capture = TestMedia.Path_("fake-ffplay-input.raw");
+        var script = TestMedia.Path_("fake-ffplay.sh");
+        File.WriteAllText(script, $"#!/bin/sh\ncat > '{capture}'\n");
+        File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        File.Delete(capture);
+        using var player = new MediaPlayerCore(TestMedia.Ffmpeg!, script);
+        Assert.True(player.OpenAsync(new[] { PlanOf(e, viewer) }).GetAwaiter().GetResult(), player.Error);
+        player.PlayAsync().GetAwaiter().GetResult();
+        Thread.Sleep(2000);
+        player.Pause();
+        var played = player.Position;
+        Thread.Sleep(300);
+        var bytes = new FileInfo(capture).Length;
+        var seconds = bytes / (double)LiveGraph.AudioBytesPerSecond;
+        Assert.InRange(played, 1.5, 2.5);
+        Assert.InRange(seconds, played - 0.1, played + 0.5);                      // handed over a little ahead of the clock, never behind
+        Assert.Equal(0, bytes % 4);                                               // whole stereo samples
+
+        // The sound is not silence: a 440 Hz tone has loud samples.
+        var data = File.ReadAllBytes(capture);
+        var peak = 0;
+        for (var i = 0; i + 1 < data.Length; i += 2) peak = Math.Max(peak, Math.Abs(BitConverter.ToInt16(data, i)));
+        Assert.True(peak > 1000, $"peak {peak}");
+
+        // After the pause, playing again hands over the sound from the pause point on (no restart from zero, no gap).
+        File.Delete(capture);
+        var before = player.Position;
+        player.PlayAsync().GetAwaiter().GetResult();
+        Thread.Sleep(1000);
+        player.Pause();
+        Thread.Sleep(300);
+        var resumed = new FileInfo(capture).Length / (double)LiveGraph.AudioBytesPerSecond;
+        Assert.InRange(resumed, 0.6, 1.6);
+        Assert.True(player.Position > before + 0.6);
+    }
+
+    [SkippableFact]
+    public void A_clip_from_a_media_file_plugged_into_a_viewer_brings_its_sound_too()
+    {
+        TestMedia.RequireFfmpeg();
+        var e = Fx.NewEditor(WorkflowMode.Local);
+        var src = e.Add(MediaInput, ("path", TestMedia.A()));
+        var viewer = e.Add(ViewerNode.Id);
+        e.Link(src, "clip", viewer, "input");
+        var plan = PlanOf(e, viewer);
+        Assert.True(plan.HasVideo && plan.HasAudio);
+        using var player = NewPlayer();
+        Assert.True(player.OpenAsync(new[] { plan }).GetAwaiter().GetResult(), player.Error);
+        Assert.True(player.Sources[0].HasAudio);
+    }
+
+    [SkippableFact]
     public void Closing_the_player_ends_every_program_it_started_even_mid_playback()
     {
         var (e, viewer) = ViewerOn(600);
         Skip.IfNot(FfmpegTools.FindSibling(TestMedia.Ffmpeg!, "ffplay") is not null, "ffplay is not installed");
         Environment.SetEnvironmentVariable("SDL_AUDIODRIVER", "dummy");
-        var ffmpegBefore = Running("ffmpeg"); var ffplayBefore = Running("ffplay");
+        // Earlier tests may still be tearing their own programs down: wait until the counts stop moving so the baseline is real.
+        int ffmpegBefore, ffplayBefore;
+        for (var settled = 0; ; )
+        {
+            ffmpegBefore = Running("ffmpeg"); ffplayBefore = Running("ffplay");
+            Thread.Sleep(400);
+            if (ffmpegBefore == Running("ffmpeg") && ffplayBefore == Running("ffplay")) { if (++settled >= 2) break; } else settled = 0;
+        }
         var player = NewPlayer();
         player.OpenAsync(new[] { PlanOf(e, viewer) }).GetAwaiter().GetResult();
         player.PlayAsync().GetAwaiter().GetResult();

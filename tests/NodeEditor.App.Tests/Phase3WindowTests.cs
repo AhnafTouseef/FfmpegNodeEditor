@@ -355,30 +355,56 @@ internal static class Phase3WindowTests
 
         // ---- live, copyable command (in Developer mode, where the files need not exist here)
         modeBox.SelectedItem = "Developer mode"; Render();
-        var commandBox = window.FindControl<TextBox>("CommandBox")!;
-        Check(commandBox.IsReadOnly && commandBox.IsEnabled, "the command box can be selected but not edited");
+        var blocks = window.FindControl<ItemsControl>("CommandBlocks")!;
+        CodeBlockView[] Boxes() => blocks.GetVisualDescendants().OfType<CodeBlockView>().ToArray();
+        string BodyText(CodeBlockView v) => v.Body is null ? "" : string.Concat(v.Body.Inlines!.OfType<Avalonia.Controls.Documents.Run>().Select(r => r.Text));
         var exportNode = export;
         c.Editor.SetSetting(exportNode.Id, "folder", "/renders");
         c.Editor.SetSetting(exportNode.Id, "name", "first.mp4");
         c.Editor.SetSetting(input.Id, "path", "in.mp4");
-        Check(Until(() => (commandBox.Text ?? "").Contains("/renders/first.mp4")), "the command appears by itself as the graph is edited");
-        c.Editor.SetSetting(exportNode.Id, "name", "second.mp4");
-        Check(Until(() => (commandBox.Text ?? "").Contains("/renders/second.mp4") && !(commandBox.Text ?? "").Contains("first.mp4")), "and follows every later edit");
         tabs.SelectedItem = window.FindControl<TabItem>("CommandTab"); Render();
+        Check(Until(() => Boxes().Length == 1 && BodyText(Boxes()[0]).Contains("/renders/first.mp4")), "the command appears in its own code box by itself as the graph is edited");
+        c.Editor.SetSetting(exportNode.Id, "name", "second.mp4");
+        Check(Until(() => Boxes().Length == 1 && BodyText(Boxes()[0]).Contains("/renders/second.mp4") && !BodyText(Boxes()[0]).Contains("first.mp4")), "and follows every later edit");
+        Check(Boxes()[0].Body!.Inlines!.OfType<Avalonia.Controls.Documents.Run>().Select(r => r.Foreground?.ToString()).Distinct().Count() >= 5, "the code is colour-coded (several colours in use)");
         Shot(window, Path.Combine(shots, "56-command.png"));
-        commandBox.Focus(); commandBox.SelectAll(); Render();
-        Check((commandBox.SelectedText ?? "").Contains("second.mp4"), "its text can be selected for copying");
-        var copy = window.FindControl<Button>("CopyCommand")!;
-        Click(CentreOf(copy));
-        var note = window.FindControl<TextBlock>("CopiedNote")!;
-        Check(note.Text == "Copied" || Until(() => note.Text == "Copied", 2000), "the Copy button confirms the copy");
+
+        // a second output node, unconfigured: it still gets a box, as a draft with placeholders, and the first box is untouched
+        var secondOut = c.AddNode("clip.export", 840, 400)!;
+        Connect(c, trim, secondOut);
+        Check(Until(() => Boxes().Length == 2), "a second output node adds a second code box");
+        var draftBox = Boxes()[1];
+        Check(BodyText(draftBox).Contains("<OUTPUT_FOLDER>/<OUTPUT_NAME>.mp4"), "an output with no folder or name yet shows its command with placeholders");
+        Check(draftBox.Block.IsDraft && draftBox.Block.HasNotes, "…marked as a draft, with a note about what to fill in");
+        Render();
+        Shot(window, Path.Combine(shots, "57-command-boxes.png"));
+
+        // each box copies only its own command
         var clipboard = TopLevel.GetTopLevel(window)?.Clipboard;
+        var copyFirst = Boxes()[0].CopyButton!;
+        Click(CentreOf(copyFirst));
+        Check(Until(() => (string?)copyFirst.Content == "Copied ✓", 2000), "a box's Copy button confirms the copy");
         if (clipboard is not null)
         {
-            var copied = clipboard.GetTextAsync().GetAwaiter().GetResult();
-            Check(copied is not null && copied.Contains("/renders/second.mp4"), "…and the whole command is on the clipboard");
+            var copied = clipboard.GetTextAsync().GetAwaiter().GetResult() ?? "";
+            Check(copied.Contains("/renders/second.mp4") && !copied.Contains("OUTPUT_FOLDER"), "…and only that box's command is on the clipboard");
+            Click(CentreOf(Boxes()[1].CopyButton!));
+            Render();
+            copied = clipboard.GetTextAsync().GetAwaiter().GetResult() ?? "";
+            Check(copied.Contains("<OUTPUT_FOLDER>") && !copied.Contains("second.mp4"), "the other box copies its own command, not the first one");
         }
-        else Check(true, "(this headless host has no clipboard; copy was exercised up to the clipboard call)");
+        else Check(true, "(this headless host has no clipboard; copying was exercised up to the button)");
+        var copyAll = window.FindControl<Button>("CopyCommand")!;
+        Click(CentreOf(copyAll));
+        var note = window.FindControl<TextBlock>("CopiedNote")!;
+        Check(note.Text == "Copied" || Until(() => note.Text == "Copied", 2000), "Copy all confirms the copy");
+        if (clipboard is not null)
+        {
+            var all = clipboard.GetTextAsync().GetAwaiter().GetResult() ?? "";
+            Check(all.Contains("/renders/second.mp4") && all.Contains("<OUTPUT_FOLDER>"), "…and puts every command on the clipboard");
+        }
+        c.Editor.RemoveNodes(new List<Guid> { secondOut.Id }); Render();
+        Check(Until(() => Boxes().Length == 1), "deleting an output node removes its box");
 
         modeBox.SelectedItem = "Studio mode"; Render();
 

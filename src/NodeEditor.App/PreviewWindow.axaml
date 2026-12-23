@@ -5,6 +5,9 @@
         Title="Preview" Width="1100" Height="680" Background="Black" WindowStartupLocation="CenterOwner">
   <Grid RowDefinitions="*,Auto">
     <app:VideoView Name="Video" Grid.Row="0" />
+    <Border Grid.Row="0" IsVisible="{Binding HasAudioNote}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10" Padding="8,4" CornerRadius="4" Background="#CC111111">
+      <TextBlock Text="{Binding AudioNote}" Foreground="#F5A524" TextWrapping="Wrap" MaxWidth="600" />
+    </Border>
     <Border Grid.Row="1" Background="#CC111111" Padding="10,6">
       <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto">
         <Button Grid.Column="0" Content="◀ Frame" Command="{Binding StepBackCommand}" Margin="0,0,6,0" />

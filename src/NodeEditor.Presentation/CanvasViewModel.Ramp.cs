@@ -1,0 +1,88 @@
+using System.Globalization;
+using NodeEditor.Core.Graph;
+using NodeEditor.Core.Nodes;
+using NodeEditor.Core.Validation;
+using NodeEditor.Ffmpeg;
+using NodeEditor.Media;
+
+namespace NodeEditor.Presentation;
+
+/// <summary>What a ramp slider shows: where the two markers are (0 to 1 along the bar) and the words under it.</summary>
+public sealed record RampState(string Mode, double Start, double End, double? Length, bool Enabled, string StartText, string EndText, string Summary);
+
+/// <summary>The ramp slider of the Trim nodes: reading the range from the node's settings and writing it back.</summary>
+public sealed partial class CanvasViewModel
+{
+    private static readonly Lazy<CompilerRegistry> LengthRegistry = new(() => StandardCompilers.RegisterAll(new CompilerRegistry()));
+
+    /// <summary>How long (seconds) the thing plugged into the node's first connected input is, when that is known (Studio mode with the file inspected).</summary>
+    public double? InputLength(NodeViewModel node)
+    {
+        if (node.Definition is null) return null;
+        var link = Workflow.IncomingTo(node.Id).FirstOrDefault(c => node.Definition.GetInputs(_catalog.Settings(node.Node)).Any(p => p.Id == c.ToPort && !p.IsValue));
+        if (link is null) return null;
+        try
+        {
+            var scope = WorkflowValidator.UpstreamOf(Workflow, new[] { link.FromNode });
+            var session = new CompileSession(Workflow, _catalog, LengthRegistry.Value, _media) { Scope = scope };
+            var outputs = session.Evaluate(link.FromNode);
+            if (!outputs.TryGetValue(link.FromPort, out var value)) return null;
+            var length = value switch { ClipValue c => c.Format.Duration, DecodedValue d => d.Format?.Duration, _ => null };
+            return length is > 0 ? length : null;
+        }
+        catch { return null; }
+    }
+
+    /// <summary>The ramp of a node (its two markers and what to write under them), or null when the node has no ramp in its current mode.</summary>
+    public RampState? RampOf(NodeViewModel node)
+    {
+        if (node.Definition is not NodeDef { Ramp: { } ramp } || node.RampMode is not { } mode) return null;
+        var reader = _catalog.Settings(node.Node);
+        if (mode == "normalized")
+        {
+            var a = Math.Clamp(reader.OptionalDouble(ramp.FractionStart) ?? 0, 0, 1);
+            var b = Math.Clamp(reader.OptionalDouble(ramp.FractionEnd) ?? 1, 0, 1);
+            var len = InputLength(node);
+            string At(double f) => len is { } l ? $"{f:0.###}  ({Clock(f * l)})" : $"{f:0.###}";
+            var kept = len is { } l2 ? $"keeps {Clock((b - a) * l2)}" : $"keeps {(b - a) * 100:0.#}%";
+            return new RampState(mode, a, Math.Max(a, b), len, true, At(a), At(b), kept);
+        }
+        var length = InputLength(node);
+        double Parse(string id, double fallback) => TimeSpec.TryParseSeconds(reader.OptionalString(id), out var s) ? s : fallback;
+        var start = Parse(ramp.TimeStart, 0);
+        double? end = TimeSpec.TryParseSeconds(reader.OptionalString(ramp.TimeEnd), out var e) ? e : null;
+        if (end is null && ramp.TimeDuration is { } dur && TimeSpec.TryParseSeconds(reader.OptionalString(dur), out var d)) end = start + d;
+        if (length is not { } total)
+            return new RampState(mode, 0, 1, null, false, Clock(start), end is { } e1 ? Clock(e1) : "end", "length not known: type the times, or use Normalized");
+        var to = Math.Min(end ?? total, total);
+        return new RampState(mode, Math.Clamp(start / total, 0, 1), Math.Clamp(to / total, 0, 1), total, true, Clock(start), Clock(to), $"keeps {Clock(Math.Max(0, to - start))} of {Clock(total)}");
+    }
+
+    /// <summary>Sets the kept range from the two marker positions (0 to 1 along the bar). Call inside <see cref="BeginRamp"/> while dragging so the whole drag is one undo step.</summary>
+    public void SetRamp(NodeViewModel node, double start01, double end01)
+    {
+        if (node.Definition is not NodeDef { Ramp: { } ramp } || node.RampMode is not { } mode) return;
+        start01 = Math.Clamp(start01, 0, 1); end01 = Math.Clamp(end01, start01, 1);
+        if (mode == "normalized")
+        {
+            Editor.SetSetting(node.Id, ramp.FractionStart, Math.Round(start01, 4));
+            Editor.SetSetting(node.Id, ramp.FractionEnd, Math.Round(end01, 4));
+            return;
+        }
+        if (InputLength(node) is not { } length) return;
+        string Seconds(double v) => Math.Round(v, 3).ToString("0.###", CultureInfo.InvariantCulture);
+        Editor.SetSetting(node.Id, ramp.TimeStart, start01 <= 0.0005 ? "0" : Seconds(start01 * length));
+        Editor.SetSetting(node.Id, ramp.TimeEnd, end01 >= 0.9995 ? null : Seconds(end01 * length));
+        if (ramp.TimeDuration is { } dur) Editor.SetSetting(node.Id, dur, null);     // an end and a duration would disagree
+    }
+
+    public IDisposable BeginRamp(NodeViewModel node) => Editor.BeginGroup("Trim range");
+
+    /// <summary>Minutes and seconds, such as 1:05.3 (or 1:02:05 for long things).</summary>
+    public static string Clock(double seconds)
+    {
+        seconds = Math.Max(0, seconds);
+        var t = TimeSpan.FromSeconds(seconds);
+        return t.TotalHours >= 1 ? $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}" : $"{(int)t.TotalMinutes}:{t.Seconds + t.Milliseconds / 1000.0:00.0}";
+    }
+}

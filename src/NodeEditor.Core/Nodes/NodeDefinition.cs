@@ -6,6 +6,13 @@ using NodeEditor.Core.Validation;
 
 namespace NodeEditor.Core.Nodes;
 
+/// <summary>
+/// A ramp slider: a bar with two draggable markers (like the stops of Blender's colour ramp) that edits a range. In the mode named by
+/// <paramref name="UnitSetting"/> = "time" the markers set <paramref name="TimeStart"/> and <paramref name="TimeEnd"/> (seconds along the bar);
+/// in "normalized" they set <paramref name="FractionStart"/> and <paramref name="FractionEnd"/> (0 to 1). In any other mode no ramp is shown.
+/// </summary>
+public sealed record RampDef(string UnitSetting, string TimeStart, string TimeEnd, string? TimeDuration, string FractionStart, string FractionEnd);
+
 public enum NodeCategory
 {
     InputSource,
@@ -132,6 +139,17 @@ public sealed class ValueException : Exception
 
 public enum SettingKind { Text, Path, Integer, Number, Boolean, Choice, Time, Folder }
 
+/// <summary>How a setting that holds a colour is written, which decides what the colour picker puts into the field.</summary>
+public enum ColorStyle
+{
+    /// <summary>Not a colour.</summary>
+    None,
+    /// <summary>FFmpeg colours: a name (red), or 0xRRGGBB, optionally followed by @opacity (0xFF0000@0.5).</summary>
+    Ffmpeg,
+    /// <summary>Exactly six hex digits (RRGGBB), as subtitle styles want them.</summary>
+    Hex6,
+}
+
 public sealed record ChoiceOption(string Value, string Label, string? Help = null);
 
 /// <summary>Show the setting only while another setting has a given value (UI hint, never affects validity by itself).</summary>
@@ -144,6 +162,8 @@ public sealed record SettingDefinition(string Id, string DisplayName, SettingKin
     public double? Max { get; init; }
     public string? Unit { get; init; }
     public bool Advanced { get; init; }
+    /// <summary>When not None the field holds a colour and gets a swatch that opens a colour wheel.</summary>
+    public ColorStyle Color { get; init; }
     /// <summary>Kept in the project but never shown as a field (a socket count the "+" on the node changes, say).</summary>
     public bool Hidden { get; init; }
     /// <summary>
@@ -476,6 +496,8 @@ public sealed class NodeDef : NodeDefinition
     public bool Viewer { get; init; }
     public string? SplitsInput { get; init; }
     public bool Bridge { get; init; }
+    /// <summary>When set, the node shows a ramp slider (two markers on a bar) that edits the settings it names, above its other settings.</summary>
+    public RampDef? Ramp { get; init; }
     public NodeHelp? HelpText { get; init; }
 
     public override NodeHelp? Help => HelpText;

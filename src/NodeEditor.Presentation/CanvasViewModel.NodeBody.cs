@@ -22,9 +22,19 @@ public sealed partial class CanvasViewModel
         if (vm.Definition is null) { if (vm.Settings.Count > 0) vm.SetSettings(Array.Empty<SettingViewModel>()); return; }
 
         var reader = _catalog.Settings(vm.Node);
+        string? rampMode;
+        if (vm.Definition is NodeDef { Ramp: { } r2 })
+        {
+            var mode = reader.OptionalString(r2.UnitSetting) ?? "time";
+            rampMode = mode is "time" or "normalized" ? mode : null;
+        }
+        else rampMode = null;
+        var rampChanged = rampMode != vm.RampMode;
+        vm.RampMode = rampMode;
         var driven = Workflow.IncomingTo(vm.Id).Any() ? Core.Values.ValueGraph.DrivenSettings(Workflow, _catalog, vm.Node) : null;
         var visible = vm.Definition.Settings.Where(s => SettingApplies(s, reader, Mode)).ToList();   // a field filled in by a socket stays, showing what arrives
         var signature = string.Join(",", visible.Select(s => s.Id));
+        if (rampChanged && signature == vm.SettingsSignature) vm.RaiseSizeChanged();
         if (signature != vm.SettingsSignature)
         {
             var existing = vm.Settings.ToDictionary(s => s.Id);

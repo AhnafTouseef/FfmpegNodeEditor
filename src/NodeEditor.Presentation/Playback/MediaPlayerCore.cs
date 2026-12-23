@@ -48,6 +48,10 @@ public sealed class MediaPlayerCore : IDisposable
     private int _stepSerial;
     private bool _disposed;
     private bool _volumeChanged;
+    private bool _ended;            // it played to its end: pressing play starts over from the beginning
+    private int _restartSerial;     // only the newest of several quick restarts does the work
+    private double _startupSeconds = 1.0;   // how long the last start took: a live edit is prepared that far ahead
+    private Session? _standby;      // a new run being prepared while the old one still plays
 
     public MediaPlayerCore(string ffmpegPath, string? ffplayPath = null)
     {
@@ -75,7 +79,9 @@ public sealed class MediaPlayerCore : IDisposable
     public double AudioLatencySeconds { get; set; } = 0.15;
     public bool AudioAvailable => _ffplay is not null;
     /// <summary>Why sound is not played, if that is the case (for the status line).</summary>
-    public string? AudioNote { get; private set; }
+    private string? _audioNote;
+    public string? AudioNote { get => _audioNote; private set { if (_audioNote == value) return; _audioNote = value; AudioNoteChanged?.Invoke(); } }
+    public event Action? AudioNoteChanged;
     /// <summary>Why playback could not start or stopped, in words for the person.</summary>
     public string? Error { get; private set; }
 
@@ -158,7 +164,7 @@ public sealed class MediaPlayerCore : IDisposable
             if (IsPlaying) return;
             intent = ++_intent;
         }
-        var atEnd = Duration > 0 && _basePosition >= Duration - 0.02;
+        var atEnd = _ended || (Duration > 0 && _basePosition >= Duration - 0.02);
         if (_session is null || _session.Finished || atEnd)
         {
             if (atEnd) _basePosition = 0;
@@ -229,33 +235,92 @@ public sealed class MediaPlayerCore : IDisposable
         }
     }
 
-    /// <summary>Starts the same graph again from the current position (after the graph or the settings changed), keeping play or pause as it was.</summary>
+    /// <summary>
+    /// Plays the changed graph from the current position without a break: the new run is started (and its first picture made) next to the
+    /// old one, which keeps playing; when the clock reaches the point the new run starts at, the two are swapped. If the new run cannot be
+    /// made, the old one simply carries on. Quick successive calls collapse into the newest one.
+    /// </summary>
     public async Task<bool> RestartAsync(IReadOnlyList<PreviewPlan>? plans = null)
     {
+        var serial = Interlocked.Increment(ref _restartSerial);
         await _op.WaitAsync().ConfigureAwait(false);
         try
         {
             if (_disposed) return false;
-            var wasPlaying = IsPlaying;
-            var at = Position;
-            Pause();
+            if (serial != Volatile.Read(ref _restartSerial)) return true;      // a newer change is waiting behind this one and will do the work
+
+            var oldPlans = _plans.ToList(); var oldSources = _sources.ToList(); var oldDuration = Duration;
             if (plans is not null)
             {
-                _plans.Clear(); _plans.AddRange(plans);
-                _sources.Clear();
-                foreach (var p in plans) _sources.Add(new PlaybackSource("", 0, 0, 25, p.Duration ?? 0, p.HasVideo, p.HasAudio));
+                lock (_gate)
+                {
+                    _plans.Clear(); _plans.AddRange(plans);
+                    _sources.Clear();
+                    foreach (var p in plans) _sources.Add(new PlaybackSource("", 0, 0, 25, p.Duration ?? 0, p.HasVideo, p.HasAudio));
+                }
                 Duration = plans.Count == 0 ? 0 : plans.Max(p => p.Duration ?? 0);
-                if (Duration > 0) at = Math.Min(at, Math.Max(0, Duration - 0.05));
             }
             if (_plans.Count == 0) return false;
-            if (!await StartSessionAsync(at).ConfigureAwait(false)) return false;
-            if (wasPlaying)
+
+            for (var attempt = 0; attempt < 2; attempt++)
             {
-                int intent;
-                lock (_gate) intent = ++_intent;
-                await BeginPlayingAsync(intent).ConfigureAwait(false);
+                var wasPlaying = IsPlaying;
+                var lead = wasPlaying && attempt == 0 ? Math.Clamp(_startupSeconds * 1.3 + 0.25, 0.4, 20) : 0;
+                var at = _ended ? 0 : Position;
+                var target = at + lead;
+                if (Duration > 0) target = Math.Min(target, Math.Max(0, Duration - 0.05));
+                target = Math.Max(target, 0);
+
+                var standby = NewSession(target, standby: true);
+                lock (_gate) _standby = standby;
+                var ok = await LaunchAsync(standby).ConfigureAwait(false);
+                lock (_gate) if (_standby == standby) _standby = null;
+                if (!ok || _disposed)
+                {
+                    KillSession(standby);
+                    if (!_disposed)
+                    {
+                        lock (_gate) { _plans.Clear(); _plans.AddRange(oldPlans); _sources.Clear(); _sources.AddRange(oldSources); }
+                        Duration = oldDuration;
+                    }
+                    return false;
+                }
+
+                // keep playing the old run until the clock reaches the point the new run starts at
+                var waited = Stopwatch.StartNew();
+                while (IsPlaying && Position < target - 0.005 && !_disposed && waited.Elapsed.TotalSeconds < lead + 10)
+                    await Task.Delay(4).ConfigureAwait(false);
+                if (_disposed) { KillSession(standby); return false; }
+                if (wasPlaying && !IsPlaying && attempt == 0)
+                {
+                    KillSession(standby);                                           // paused while waiting: prepare again for the exact place it stopped at
+                    continue;
+                }
+
+                Session? old;
+                bool playing;
+                lock (_gate)
+                {
+                    old = _session;
+                    _session = standby;
+                    _basePosition = standby.From;
+                    _clock.Reset();
+                    _stepSerial = 0;
+                    _ended = false;
+                    playing = IsPlaying;
+                }
+                standby.Active = true;                                              // its pictures and sound may now be shown
+                if (old is not null) KillSession(old);
+                Error = null;
+                PositionChanged?.Invoke(standby.From);
+                if (playing)
+                {
+                    if (AudioIsAudible(standby)) await Task.Delay(TimeSpan.FromSeconds(AudioLatencySeconds)).ConfigureAwait(false);
+                    lock (_gate) { if (_session == standby && IsPlaying) _clock.Restart(); }
+                }
+                return true;
             }
-            return true;
+            return false;
         }
         finally { _op.Release(); }
     }
@@ -288,15 +353,27 @@ public sealed class MediaPlayerCore : IDisposable
     private bool AudioIsAudible(Session s) =>
         !Muted && _ffplay is not null && s.AudioSlot >= 0;
 
+    private Session NewSession(double from, bool standby) => new()
+    {
+        From = from, Active = !standby, Standby = standby,
+        AudioSlot = AudioSlot < _plans.Count && _plans[AudioSlot].HasAudio ? AudioSlot : -1,
+    };
+
     /// <summary>Kills what was running and starts FFmpeg for every plan at <paramref name="from"/>, waiting for the first pictures (and sound). Leaves the player paused.</summary>
     private async Task<bool> StartSessionAsync(double from)
     {
         KillSession();
-        lock (_gate) { _basePosition = from; _clock.Reset(); IsPlaying = false; _stepSerial = 0; }
-        SetBuffering(true);
-        Error = null;
-        var session = new Session { From = from, AudioSlot = AudioSlot < _plans.Count && _plans[AudioSlot].HasAudio ? AudioSlot : -1 };
+        lock (_gate) { _basePosition = from; _clock.Reset(); IsPlaying = false; _stepSerial = 0; _ended = false; }
+        var session = NewSession(from, standby: false);
         lock (_gate) _session = session;
+        return await LaunchAsync(session).ConfigureAwait(false);
+    }
+
+    /// <summary>Starts the programs of one run and waits until its first picture (and a little sound) exists. A run that fails is killed.</summary>
+    private async Task<bool> LaunchAsync(Session session)
+    {
+        var watch = Stopwatch.StartNew();
+        if (!session.Standby) { SetBuffering(true); Error = null; }
         try
         {
             for (var slot = 0; slot < _plans.Count; slot++) StartPipeline(session, slot);
@@ -321,20 +398,22 @@ public sealed class MediaPlayerCore : IDisposable
             if (failure is not null)
             {
                 Error = failure;
-                KillSession();
-                Failed?.Invoke(failure);
+                KillSession(session);
+                if (!session.Standby) Failed?.Invoke(failure);
                 return false;
             }
-            return !session.Cts.IsCancellationRequested;
+            if (session.Cts.IsCancellationRequested) return false;
+            _startupSeconds = Math.Max(0.2, watch.Elapsed.TotalSeconds);
+            return true;
         }
         catch (Exception ex)
         {
             Error = "Playback could not start: " + ex.Message;
-            KillSession();
-            Failed?.Invoke(Error);
+            KillSession(session);
+            if (!session.Standby) Failed?.Invoke(Error);
             return false;
         }
-        finally { SetBuffering(false); }
+        finally { if (!session.Standby) SetBuffering(false); }
     }
 
     private void SetBuffering(bool value)
@@ -354,7 +433,7 @@ public sealed class MediaPlayerCore : IDisposable
             foreach (var pipe in session.Pipes)
             {
                 if (pipe.Failure is { } why) return why;
-                if (pipe.Plan.HasVideo && !pipe.FirstFrameShown)
+                if (pipe.Plan.HasVideo && !(session.Standby ? pipe.FirstFrameReady : pipe.FirstFrameShown))
                 {
                     if (pipe.VideoEnded && pipe.ProcessExited) return pipe.FailureText("FFmpeg finished without producing a picture.");
                     ready = false;
@@ -369,11 +448,18 @@ public sealed class MediaPlayerCore : IDisposable
         return null;
     }
 
+    /// <summary>Kills the current run and any run being prepared.</summary>
     private void KillSession()
     {
-        Session? s;
-        lock (_gate) { s = _session; _session = null; }
-        if (s is null) return;
+        Session? s, standby;
+        lock (_gate) { s = _session; _session = null; standby = _standby; _standby = null; }
+        if (standby is not null) KillSession(standby);
+        if (s is not null) KillSession(s);
+    }
+
+    private void KillSession(Session s)
+    {
+        lock (_gate) { if (_session == s) _session = null; }
         s.Cts.Cancel();
         Process[] running;
         lock (s.Processes) running = s.Processes.ToArray();
@@ -528,6 +614,12 @@ public sealed class MediaPlayerCore : IDisposable
                     }
                 }
                 catch (InvalidOperationException) { break; }
+                if (k == 0)
+                {
+                    pipe.FirstFrameReady = true;
+                    while (!session.Active && !ct.IsCancellationRequested) Thread.Sleep(2);      // a run being prepared shows nothing until it takes over
+                    if (ct.IsCancellationRequested) break;
+                }
                 var fps = pipe.Fps > 0 ? pipe.Fps : 25;
                 var due = session.From + k / fps;
                 var deliver = true;
@@ -588,7 +680,7 @@ public sealed class MediaPlayerCore : IDisposable
             while (!ct.IsCancellationRequested)
             {
                 // stay a few seconds ahead of the speakers, no more: FFmpeg then waits instead of racing to the end
-                while (!ct.IsCancellationRequested && session.BufferedEnd - Position > AudioAheadSeconds) Thread.Sleep(10);
+                while (!ct.IsCancellationRequested && session.BufferedEnd - (session.Active ? Position : session.From) > AudioAheadSeconds) Thread.Sleep(10);
                 var n = stream.Read(buffer, 0, buffer.Length);
                 if (n <= 0) break;
                 var data = new byte[n];
@@ -626,7 +718,7 @@ public sealed class MediaPlayerCore : IDisposable
         {
             while (!ct.IsCancellationRequested)
             {
-                if (!IsPlaying || Muted || _ffplay is null) { StopSound(session); Thread.Sleep(15); continue; }
+                if (!session.Active || !IsPlaying || Muted || _ffplay is null) { StopSound(session); Thread.Sleep(15); continue; }
                 if (_volumeChanged) { _volumeChanged = false; StopSound(session); }
                 Process? ffplay;
                 lock (session.AudioLock) ffplay = session.Ffplay;
@@ -654,7 +746,7 @@ public sealed class MediaPlayerCore : IDisposable
                     input.Flush();
                     lock (session.AudioLock) session.FeedIndex++;
                 }
-                catch (IOException) { StopSound(session); AudioNote = "Sound stopped (the sound player closed)."; Thread.Sleep(100); }
+                catch (IOException) { StopSound(session); AudioNote = "Sound stopped: the sound player (ffplay) closed unexpectedly."; Thread.Sleep(100); }
                 catch (ObjectDisposedException) { Thread.Sleep(20); }
                 catch (InvalidOperationException) { Thread.Sleep(20); }
             }
@@ -678,15 +770,26 @@ public sealed class MediaPlayerCore : IDisposable
             var process = Process.Start(psi)!;
             ChildProcesses.Track(process);
             lock (session.Processes) session.Processes.Add(process);
-            // drain output so the process never blocks on a full pipe
-            _ = Task.Run(async () => { try { await process.StandardError.ReadToEndAsync().ConfigureAwait(false); } catch { } });
+            // keep what ffplay says, so a failure can be shown in words instead of as silence
+            var said = new List<string>();
+            _ = Task.Run(async () =>
+            {
+                try { string? line; while ((line = await process.StandardError.ReadLineAsync().ConfigureAwait(false)) is not null) lock (said) { said.Add(line); if (said.Count > 20) said.RemoveAt(0); } }
+                catch { }
+            });
+            _ = Task.Run(async () => { try { await process.StandardOutput.ReadToEndAsync().ConfigureAwait(false); } catch { } });
             _ = Task.Run(async () =>
             {
                 try
                 {
                     await process.WaitForExitAsync().ConfigureAwait(false);
-                    if (!session.Cts.IsCancellationRequested && IsPlaying && process.ExitCode != 0)
-                        AudioNote = "Sound could not be played (no audio device, or ffplay failed to start).";
+                    if (session.Cts.IsCancellationRequested || !IsPlaying || process.ExitCode == 0) return;
+                    await Task.Delay(50).ConfigureAwait(false);
+                    string detail;
+                    lock (said) detail = said.LastOrDefault(l => l.Trim().Length > 0)?.Trim() ?? $"it ended with code {process.ExitCode}";
+                    // a process we ended ourselves (pause, volume change) is not a failure; a crash while playing is
+                    if (session.Ffplay == process || session.Ffplay is null && IsPlaying)
+                        AudioNote = "Sound could not be played: " + detail;
                 }
                 catch { }
             });
@@ -708,7 +811,7 @@ public sealed class MediaPlayerCore : IDisposable
         {
             Thread.Sleep(25);
             if (ct.IsCancellationRequested) return;
-            if (!IsPlaying || !_clock.IsRunning) continue;
+            if (!session.Active || !IsPlaying || !_clock.IsRunning) continue;
             var pos = Position;
             PositionChanged?.Invoke(pos);
             var atDuration = Duration > 0 && pos >= Duration - 0.001;
@@ -737,7 +840,7 @@ public sealed class MediaPlayerCore : IDisposable
                 await BeginPlayingAsync(intent).ConfigureAwait(false);
                 return;
             }
-            lock (_gate) { _basePosition = Duration > 0 ? Duration : position; IsPlaying = false; _clock.Reset(); _intent++; }
+            lock (_gate) { _basePosition = Duration > 0 ? Duration : position; IsPlaying = false; _clock.Reset(); _intent++; _ended = true; }
             session.Finished = true;
             KillSession();                                             // nothing keeps running once it has ended
             PlayingChanged?.Invoke();
@@ -770,7 +873,7 @@ public sealed class MediaPlayerCore : IDisposable
         public BlockingCollection<byte[]>? Free;
         public int Width, Height;
         public double Fps = 25;
-        public volatile bool VideoEnded, Finished, FirstFrameShown, ProcessExited;
+        public volatile bool VideoEnded, Finished, FirstFrameShown, FirstFrameReady, ProcessExited;
         public volatile string? Failure;
         public readonly List<string> Tail = new();
 
@@ -798,7 +901,7 @@ public sealed class MediaPlayerCore : IDisposable
         public int FeedIndex;
         public double BufferedEnd;
         public Process? Ffplay;
-        public volatile bool AudioReady, AudioEnded, Finished;
+        public volatile bool AudioReady, AudioEnded, Finished, Active, Standby;
         public bool HasVideo => Pipes.Any(p => p.Plan.HasVideo);
         /// <summary>Every viewer's last picture has been shown.</summary>
         public bool AllVideoDone => HasVideo && Pipes.Where(p => p.Plan.HasVideo).All(p => p.Finished);

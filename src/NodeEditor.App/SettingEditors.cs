@@ -5,6 +5,7 @@ using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NodeEditor.Core.Nodes;
 using NodeEditor.Presentation;
 
 namespace NodeEditor.App;
@@ -74,6 +75,7 @@ public static class SettingEditors
             else if (e.Key == Key.Escape) { box.Text = s.Text; box.Tag = box.Text; s.RefreshValue(); e.Handled = true; }
         };
         ToolTip.SetTip(box, s.Quick);
+        if (s.Kind is SettingKind.Integer or SettingKind.Number) AttachSlide(box, s);
 
         void ShowError() { box.BorderBrush = s.HasError ? Bad : Normal; ToolTip.SetTip(box, s.HasError ? s.Error : s.Quick); }
         void OnChanged(object? _, System.ComponentModel.PropertyChangedEventArgs e) { if (e.PropertyName is nameof(SettingViewModel.Error) or nameof(SettingViewModel.HasError)) ShowError(); }
@@ -81,6 +83,7 @@ public static class SettingEditors
         cleanup.Add(() => s.PropertyChanged -= OnChanged);
         ShowError();
 
+        if (s.ColorStyle != ColorStyle.None) return ColorEditing.Wrap(box, s, cleanup);
         if (!s.IsPath || browse is null) return box;
         var button = new Button { Content = "…", Width = ControlHeight, Height = ControlHeight, MinHeight = 0, Padding = new Thickness(0), Margin = new Thickness(3, 0, 0, 0), FontSize = 12 };
         ToolTip.SetTip(button, "Browse…");
@@ -89,6 +92,50 @@ public static class SettingEditors
         grid.Children.Add(box);
         Grid.SetColumn(button, 1); grid.Children.Add(button);
         return grid;
+    }
+
+    /// <summary>
+    /// Blender-style number fields: press and drag sideways to change the value (Shift = fine, Ctrl = steps), click without moving to type.
+    /// A whole drag is one undo step, and the value (and so the Viewer) updates as you drag.
+    /// </summary>
+    public static void AttachSlide(TextBox box, SettingViewModel s)
+    {
+        const double Threshold = 3;
+        IDisposable? scope = null;
+        var pressed = false; var sliding = false; double startX = 0, startValue = 0;
+        box.Cursor = new Cursor(StandardCursorType.SizeWestEast);
+        ToolTip.SetTip(box, s.Quick + "\nDrag left or right to change the value (Shift: slower, Ctrl: steps). Click to type.");
+        box.AddHandler(InputElement.PointerPressedEvent, (object? _, PointerPressedEventArgs e) =>
+        {
+            if (box.IsFocused || !e.GetCurrentPoint(box).Properties.IsLeftButtonPressed || !s.IsSlidable) return;
+            pressed = true; sliding = false;
+            startX = e.GetPosition(box).X; startValue = s.CurrentNumber;
+            e.Pointer.Capture(box);
+            e.Handled = true;                        // not a text click yet
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        box.AddHandler(InputElement.PointerMovedEvent, (object? _, PointerEventArgs e) =>
+        {
+            if (!pressed) return;
+            var dx = e.GetPosition(box).X - startX;
+            if (!sliding)
+            {
+                if (Math.Abs(dx) < Threshold) return;
+                sliding = true; scope = s.BeginSlide(); box.Cursor = new Cursor(StandardCursorType.SizeWestEast);
+            }
+            s.SlideTo(startValue, dx, e.KeyModifiers.HasFlag(KeyModifiers.Shift), e.KeyModifiers.HasFlag(KeyModifiers.Control));
+            e.Handled = true;
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel | Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
+        box.AddHandler(InputElement.PointerReleasedEvent, (object? _, PointerReleasedEventArgs e) =>
+        {
+            if (!pressed) return;
+            pressed = false;
+            e.Pointer.Capture(null);
+            scope?.Dispose(); scope = null;
+            if (!sliding) { box.Focus(); box.SelectAll(); }          // a plain click: type the value
+            sliding = false;
+            e.Handled = true;
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel | Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
+        box.PointerCaptureLost += (_, _) => { if (pressed) { pressed = false; sliding = false; scope?.Dispose(); scope = null; } };
     }
 
     private static void Commit(TextBox box, SettingViewModel setting)

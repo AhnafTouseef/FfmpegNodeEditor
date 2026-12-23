@@ -151,9 +151,9 @@ that cannot be done (dividing by zero, a time that cannot be read) is reported o
 *What happens if I change this setting?* — the last one by actually compiling the graph both ways and showing the
 difference between the two commands; the codec answer also reports what your installed FFmpeg says about the encoder.
 
-**Running** — the **FFmpeg command** tab is always up to date: it is rebuilt a moment after every edit, its text can be selected, and **Copy command** puts all of it on the clipboard. **Run** executes the command(s). Each output node is one FFmpeg job.
+**Running** — the **FFmpeg command** tab is always up to date: it is rebuilt a moment after every edit and shows **one colour-coded code box per output node**, each with its own **Copy** button (it copies only that command). **Copy all** copies every box, and the dropdown picks how quotes are written (Linux/macOS, Windows cmd, PowerShell). An output that has no folder or file name yet still shows its command, as a *draft* with `<OUTPUT_FOLDER>` and `<OUTPUT_NAME>` placeholders and a note; an output that cannot be built shows what to fix instead. Run never uses a draft. **Run** executes the command(s). Each output node is one FFmpeg job.
 Independent outputs run side by side (the number is in Settings; GPU encoders are limited separately), a failing output
-does not stop the others, **Cancel** stops everything, analysis results appear in the Run log, and streaming outputs run
+does not stop the others, **Cancel** stops everything, the inspection nodes (Measure Volume, Measure Loudness, Detect Silence, Detect Black Borders, Detect Scene Changes, Detect Black Frames) write no file: pressing Run reads the input once and the result appears in the Run log tab, and streaming outputs run
 until you press Cancel. Progress is shown per job.
 
 **Two modes, one graph** — the dropdown at the top left of the editor: **Studio mode** inspects real files and your FFmpeg;
@@ -190,6 +190,8 @@ exist. Projects saved with a single file path open with it split into folder and
 
 **Files** — Ctrl+N / O / S (Shift+S for Save as). Workflows are JSON (schema-versioned; unknown nodes and settings are
 kept, never dropped). You are asked before unsaved changes are thrown away.
+
+**Newer additions** — Number fields slide like Blender (drag sideways on a number, Shift = fine, Ctrl = snap; a click still types). **Trim Clip / Trim Video / Trim Audio** have a ramp slider with two flags and two methods: *Time* and *Normalized 0–1* (frames also on the clip and video versions). **Combine Streams** puts separated video and audio back into a clip. Colour fields have a swatch that opens a colour wheel. The Viewer keeps playing while you edit (the new picture is swapped in without stopping) and plays again from the start once it has ended.
 
 ## Keyboard
 

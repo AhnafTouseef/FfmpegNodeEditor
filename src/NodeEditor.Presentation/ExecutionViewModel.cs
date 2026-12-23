@@ -73,31 +73,32 @@ public sealed class ExecutionViewModel : ObservableObject
     public AnalysisReport? LastAnalysis { get => _lastAnalysis; private set => Set(ref _lastAnalysis, value); }
     private AnalysisReport? _lastAnalysis;
 
-    private CompileOptions Options() => new()
+    private CompileOptions Options(bool draft = false) => new()
     {
         Media = _media,
         Capabilities = _canvas.Environment.Capabilities,
+        Draft = draft,
     };
 
-    /// <summary>Compile and show the command line(s). Works in both modes and never needs FFmpeg installed.</summary>
+    /// <summary>One code box per output node, in canvas order. An output that cannot be built yet gets a box that says what is missing.</summary>
+    public System.Collections.ObjectModel.ObservableCollection<CommandBlock> Blocks { get; } = new();
+
+    /// <summary>Shown above the code boxes when there is nothing to show (no output node at all); empty otherwise.</summary>
+    public string Notice { get => _notice; private set => Set(ref _notice, value); }
+    private string _notice = "";
+
+    /// <summary>
+    /// Compile and show the command line(s). Works in both modes and never needs FFmpeg installed. What is shown is a draft: an
+    /// output with no folder or file name yet still shows its command, with placeholders. What is returned (and what Run uses) is the
+    /// strict compile, so a draft can never be executed.
+    /// </summary>
     public CompileResult Compile(bool live = false)
     {
-        var result = new FfmpegCompiler(_canvas.Catalog).Compile(_canvas.Workflow, Options());
+        var compiler = new FfmpegCompiler(_canvas.Catalog);
+        var shown = compiler.Compile(_canvas.Workflow, Options(draft: true));
+        var result = shown.Jobs.Any(j => j.IsDraft) ? compiler.Compile(_canvas.Workflow, Options()) : shown;
         LastCompile = result;
-        var sb = new StringBuilder();
-        foreach (var job in result.Jobs)
-            sb.AppendLine($"# {job.Name}").AppendLine(job.ToCommandLine("ffmpeg", _shell)).AppendLine();
-        if (result.Jobs.Count == 0 || !result.Success)
-        {
-            // Say why there is nothing (or not everything) to copy, right where the command would be.
-            if (result.SinkCount == 0) sb.AppendLine("# Add an output node (Export Clip, Mux Streams...) and the command appears here.");
-            else
-            {
-                sb.AppendLine($"# {result.Report.Errors.Count()} problem(s) to fix before this command is complete:");
-                foreach (var d in result.Report.Errors.Take(6)) sb.AppendLine("#  - " + d.Message);
-            }
-        }
-        CommandText = sb.ToString().TrimEnd();
+        ShowBlocks(shown);
         if (live) return result;
 
         var errors = result.Report.Errors.Count();
@@ -105,6 +106,53 @@ public sealed class ExecutionViewModel : ObservableObject
                : result.SinkCount == 0 ? "Add an output node (Export Clip or Mux Streams) to produce a command."
                : $"{errors} problem(s) to fix before this can run.";
         return result;
+    }
+
+    private void ShowBlocks(CompileResult shown)
+    {
+        var wf = _canvas.Workflow;
+        var sinks = wf.Nodes.Where(n => _canvas.Catalog.Find(n.TypeId)?.IsSink == true && !n.Muted).ToList();
+        var blocks = new List<CommandBlock>();
+        var text = new StringBuilder();
+        foreach (var sink in sinks)
+        {
+            var scope = NodeEditor.Core.Validation.WorkflowValidator.UpstreamOf(wf, new[] { sink.Id });
+            bool Mine(Diagnostic d) => d.NodeId is null || scope.Contains(d.NodeId.Value);
+            var def = _canvas.Catalog.Get(sink.TypeId);
+            var title = string.IsNullOrWhiteSpace(sink.Label) ? def.DisplayName : sink.Label!;
+            var job = shown.Jobs.FirstOrDefault(j => j.SinkNodeId == sink.Id);
+            if (job is not null)
+            {
+                var notes = shown.Report.Items.Where(d => (d.Severity == Severity.Warning && d.NodeId is { } w && scope.Contains(w)) || (d.Code == "DRAFT_OUTPUT" && d.NodeId == sink.Id))
+                    .Select(d => d.Message).Distinct().ToList();
+                var command = job.ToCommandLine("ffmpeg", _shell);
+                blocks.Add(new CommandBlock(sink.Id, title, job.IsDraft ? "Needs a folder and a file name" : job.Kind switch
+                {
+                    JobKind.Analysis => "Press Run: measures the media, writes no file, result goes to the Run log",
+                    JobKind.Stream => "Streams until stopped",
+                    _ => job.OutputPath ?? "",
+                }, command, job.IsDraft, false, notes, CodeHighlighter.Tokenize(command, _shell)));
+                text.AppendLine(job.IsDraft ? $"# {title} (needs a folder and a file name)" : $"# {title}").AppendLine(command).AppendLine();
+            }
+            else
+            {
+                var problems = shown.Report.Errors.Where(Mine).Select(d => d.Message).Distinct().ToList();
+                if (problems.Count == 0) problems.Add("This output cannot be built yet.");
+                blocks.Add(new CommandBlock(sink.Id, title, $"{problems.Count} problem(s) to fix", "", false, true, problems, Array.Empty<CodeToken>()));
+                text.AppendLine($"# {title}: {problems.Count} problem(s) to fix before this command is complete:");
+                foreach (var p in problems.Take(6)) text.AppendLine("#  - " + p);
+                text.AppendLine();
+            }
+        }
+        var notice = sinks.Count == 0 ? "Add an output node (Export Clip, Mux Streams...) and its command appears here." : "";
+        if (notice.Length > 0) text.AppendLine("# " + notice);
+        CommandText = text.ToString().TrimEnd();
+        Notice = notice;
+
+        // Only touch the boxes when something in them changed, so a box the person is selecting text in is not rebuilt for nothing.
+        if (blocks.Count == Blocks.Count && blocks.Zip(Blocks).All(p => p.First.SameAs(p.Second))) return;
+        Blocks.Clear();
+        foreach (var b in blocks) Blocks.Add(b);
     }
 
     public async Task<bool> RunAsync()

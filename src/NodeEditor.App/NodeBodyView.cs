@@ -45,8 +45,8 @@ public sealed class NodeBodyView : Border
     public void Sync()
     {
         string Key(SettingViewModel s) => s.IsDriven ? s.Id + "=" + s.DrivenText : s.Id;     // a field fed by a socket shows what arrives
-        var signature = string.Join(",", _node.PrimarySettings.Select(Key)) + "|" + string.Join(",", _node.AdvancedSettings.Select(Key)) + "|" + _node.AdvancedOpen;
-        if (signature == _signature) return;
+        var signature = string.Join(",", _node.PrimarySettings.Select(Key)) + "|" + string.Join(",", _node.AdvancedSettings.Select(Key)) + "|" + _node.AdvancedOpen + "|" + _node.RampMode;
+        if (signature == _signature) { _ramp?.Refresh(); return; }
         _signature = signature;
         Detach();
         Child = Build();
@@ -55,12 +55,16 @@ public sealed class NodeBodyView : Border
     public void Detach()
     {
         foreach (var undo in _cleanup) undo();
-        _cleanup.Clear(); _editors.Clear();
+        _cleanup.Clear(); _editors.Clear(); _ramp = null;
     }
+
+    private RampControl? _ramp;
+    public RampControl? Ramp => _ramp;
 
     private Control Build()
     {
         var stack = new StackPanel { Orientation = Orientation.Vertical };
+        if (_node.HasRamp) { _ramp = new RampControl(_node, _vm); stack.Children.Add(_ramp); }
         foreach (var s in _node.PrimarySettings) stack.Children.Add(Row(s));
 
         if (_node.AdvancedSettings.Count > 0)

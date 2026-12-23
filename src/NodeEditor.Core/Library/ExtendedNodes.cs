@@ -19,10 +19,12 @@ public static class ExtendedNodeIds
     public const string ClipVideo = "clip.video";
     public const string ClipAudio = "clip.audio";
     public const string ClipCompose = "clip.compose";
+    public const string ClipFromStreams = "clip.from_streams";
     public const string ClipReplaceAudio = "clip.replace_audio";
     public const string ClipSpeed = "clip.speed";
     public const string ClipTransition = "clip.transition";
     // video
+    public const string VideoTrim = "video.trim";
     public const string VideoCrop = "video.crop";
     public const string VideoTransform = "video.transform";
     public const string VideoRotate = "video.rotate";
@@ -123,7 +125,7 @@ public static class ExtendedNodes
     { Socket = true, DocId = "setting/shared/fps", Help = "Frames per second.", Unit = "fps" };
 
     private static SettingDefinition ColorText(string id, string name, string dflt, string help) =>
-        SettingDefinition.Text(id, name, dflt) with { DocId = "setting/shared/color", Help = help };
+        SettingDefinition.Text(id, name, dflt) with { DocId = "setting/shared/color", Help = help, Color = ColorStyle.Ffmpeg };
 
     private static SettingDefinition Opacity(double dflt = 1) => SettingDefinition.Number("opacity", "Opacity", dflt, 0, 1) with
     { Help = "0 is invisible, 1 is fully opaque." };
@@ -311,6 +313,27 @@ public static class ExtendedNodes
                 "Place it after a Media Input whenever you want to adjust, mix or replace the audio.")
             { Limitations = new[] { "Fails if the clip has no audio." } },
         });
+        c.Register(new NodeDef(ExtendedNodeIds.ClipFromStreams, "Combine Streams", NodeCategory.StreamManagement)
+        {
+            Bridge = true,
+            KeywordList = new[] { "combine", "merge", "back to clip", "join picture and sound", "bridge", "assemble", "streams to clip", "mux" },
+            InputPorts = new[]
+            {
+                new PortDefinition("video", "Video stream", SocketType.Stream(MediaKind.Video), Optional: true) { Help = "One video stream, for example one of the sockets of Separate Video Streams (optional)." },
+                new PortDefinition("audio", "Audio stream", SocketType.Stream(MediaKind.Audio), Optional: true) { Help = "One audio stream, for example one of the sockets of Separate Audio Streams (optional)." },
+            },
+            OutputPorts = new[] { ClipOut("clip", "Clip", "A clip made of the connected video and audio streams.") with { DocId = "port/clip.from_streams/out/clip" } },
+            HelpText = new NodeHelp("Puts separated streams back together into a clip.",
+                "Takes one video stream and one audio stream (the single-stream sockets that Separate Streams or Select Stream give) and makes a clip of them, so clip nodes such as Trim Clip, Concatenate and Export Clip can work on them again.",
+                "Splitting a file into streams is a way out of the clip; this is the way back in.",
+                "Use it after picking the streams you want to keep, for example the second audio track together with the video.")
+            { Limitations = new[] { "At least one of the two sockets must be connected.", "Streams that already went through an Encode node cannot be used: connect the original stream." } },
+            Validator = ctx =>
+            {
+                if (!ctx.IsConnected("video") && !ctx.IsConnected("audio"))
+                    ctx.Error("NOTHING_CONNECTED", "Connect a video stream, an audio stream or both.", null, portId: "video");
+            },
+        });
         c.Register(new NodeDef(ExtendedNodeIds.ClipCompose, "Clip From Frames and Samples", NodeCategory.StreamManagement)
         {
             Bridge = true,
@@ -437,6 +460,16 @@ public static class ExtendedNodes
 
     private static void RegisterVideo(NodeCatalog c)
     {
+        c.Register(new NodeDef(ExtendedNodeIds.VideoTrim, "Trim Video", NodeCategory.VideoProcessing)
+        {
+            KeywordList = new[] { "cut", "start", "end", "section", "portion", "in out", "normalized", "ramp", "frames" },
+            InputPorts = new[] { FramesIn() }, OutputPorts = new[] { FramesOut() },
+            SettingList = TrimSettings.Build(frames: true, duration: true),
+            Ramp = TrimSettings.Ramp,
+            Validator = ctx => TrimSettings.Validate(ctx, frames: true, duration: true),
+            HelpText = new NodeHelp("Keeps only a section of the picture, without touching the sound.", "Frames before the start and after the end are dropped; the kept part starts at time 0. Give the range as times, as fractions of the length (0 to 1) or as frame numbers, by typing, by sockets, or by dragging the markers on the ramp.",
+                "Picture and sound are separate streams here, so each can be cut on its own: a different range for the video, or only the video shortened.", "Use it after Decode Video or Clip Video Frames; for picture and sound together, use Trim Clip."),
+        });
         c.Register(Fx(ExtendedNodeIds.VideoCrop, "Crop", NodeCategory.VideoProcessing, new[] { "cut out", "region", "trim picture", "remove borders", "zoom" },
             new NodeHelp("Keeps only a rectangular part of the picture.",
                 "The area starting at X, Y with the given width and height is kept; everything else is cut away. The frame becomes that size.",
@@ -733,11 +766,16 @@ public static class ExtendedNodes
                 "Fixes sound that plays too early compared with the picture, or lets music begin after a title.", "To move sound earlier, trim its start with Trim Audio instead."),
             SettingDefinition.Number("milliseconds", "Delay", 500, 0, 3600000) with { Unit = "ms", Help = "How much later the sound starts, in milliseconds (1000 = one second)." }));
 
-        c.Register(AFx(ExtendedNodeIds.AudioTrim, "Trim Audio", new[] { "cut", "start", "end", "section", "portion" },
-            new NodeHelp("Keeps only a section of the audio.", "Samples before the start and after the end are dropped; the kept part starts at time 0.",
-                "Audio edits often need an exact range, or you need to move sound earlier to fix sync.", "Use it on music and voice-over; for whole clips with picture, use Trim Clip."),
-            SettingDefinition.Time("start", "Start", "0") with { Socket = true, Help = "Where to begin keeping audio.", Unit = "time" },
-            SettingDefinition.Time("end", "End") with { Socket = true, Help = "Where to stop. Leave empty to keep everything to the end.", Unit = "time" }));
+        c.Register(new NodeDef(ExtendedNodeIds.AudioTrim, "Trim Audio", NodeCategory.AudioProcessing)
+        {
+            KeywordList = new[] { "cut", "start", "end", "section", "portion", "in out", "normalized", "ramp" },
+            InputPorts = new[] { SamplesIn() }, OutputPorts = new[] { SamplesOut() },
+            SettingList = TrimSettings.Build(frames: false, duration: true),
+            Ramp = TrimSettings.Ramp,
+            Validator = ctx => TrimSettings.Validate(ctx, frames: false, duration: true),
+            HelpText = new NodeHelp("Keeps only a section of the audio.", "Samples before the start and after the end are dropped; the kept part starts at time 0. Give the range as times or as fractions of the length (0 to 1), by typing, by sockets, or by dragging the markers on the ramp.",
+                "Audio edits often need an exact range, or you need to cut the sound on its own path without touching the picture.", "Use it on the sound of a clip, on music and on voice-over; for picture and sound together, use Trim Clip."),
+        });
 
         c.Register(new NodeDef(ExtendedNodeIds.AudioMix, "Audio Mix", NodeCategory.AudioProcessing)
         {
@@ -847,8 +885,8 @@ public static class ExtendedNodes
             {
                 SettingDefinition.Text("fontName", "Font name", "") with { Help = "The font's family name, such as Arial. Leave empty for the subtitle's own or the default font." },
                 SettingDefinition.Int("fontSize", "Font size", 24, 6, 200) with { Help = "Size of the letters (in the subtitle's own coordinate system; 24 is a good starting point)." },
-                ColorText("primaryColor", "Text color", "FFFFFF", "Text color as six hex digits (RRGGBB), e.g. FFFFFF for white, FFFF00 for yellow."),
-                ColorText("outlineColor", "Outline color", "000000", "Outline color as six hex digits (RRGGBB)."),
+                ColorText("primaryColor", "Text color", "FFFFFF", "Text color as six hex digits (RRGGBB), e.g. FFFFFF for white, FFFF00 for yellow.") with { Color = ColorStyle.Hex6 },
+                ColorText("outlineColor", "Outline color", "000000", "Outline color as six hex digits (RRGGBB).") with { Color = ColorStyle.Hex6 },
                 SettingDefinition.Number("outline", "Outline width", 2, 0, 10) with { Help = "Thickness of the dark edge that keeps text readable. 0 is none." },
                 SettingDefinition.ChoiceH("alignment", "Position", "2", "subtitle-alignment", align) with { Help = "Where on the picture the text sits." },
                 SettingDefinition.Int("marginV", "Vertical margin", 20, 0, 500) with { Help = "Distance from the top or bottom edge." },
@@ -1092,7 +1130,9 @@ public static class ExtendedNodes
     {
         NodeDef Analysis(string id, string name, string[] keys, bool audio, NodeHelp help, params SettingDefinition[] settings) => new(id, name, NodeCategory.Analysis)
         {
-            Sink = true, KeywordList = keys, SettingList = settings, HelpText = help,
+            Sink = true, KeywordList = keys, SettingList = settings,
+            // Every inspection node works the same way, so say it on all of them: nothing happens until Run, and the answer lands in the Run log.
+            HelpText = help with { What = help.What + " Nothing is written: press Run, FFmpeg reads the input once, and the result appears in the Run log tab (the panel switches to it for you)." },
             InputPorts = new[] { audio ? SamplesIn("samples", "Samples", "The audio to measure.") with { DocId = "port/shared/analyze-audio-in" }
                                        : FramesIn("frames", "Frames", "The video to measure.") with { DocId = "port/shared/analyze-video-in" } },
         };

@@ -1,3 +1,4 @@
+using NodeEditor.Core.Library;
 using NodeEditor.Core.Graph;
 using NodeEditor.Core.Nodes;
 using NodeEditor.Core.Validation;
@@ -13,6 +14,13 @@ public sealed class CompileOptions
 
     /// <summary>The local FFmpeg's abilities; consulted only in Local mode.</summary>
     public FfmpegCapabilities? Capabilities { get; init; }
+
+    /// <summary>
+    /// Compile for showing, not for running: an output whose folder or file name is still empty gets the placeholders
+    /// <c>&lt;OUTPUT_FOLDER&gt;</c> / <c>&lt;OUTPUT_NAME&gt;.ext</c> so its command can already be read and copied. Jobs that used a
+    /// placeholder are marked <see cref="FfmpegJob.IsDraft"/>. Running never uses this.
+    /// </summary>
+    public bool Draft { get; init; }
 }
 
 public sealed class CompileResult
@@ -54,6 +62,8 @@ public sealed class FfmpegCompiler
     public CompileResult Compile(Workflow workflow, CompileOptions? options = null)
     {
         options ??= new CompileOptions();
+        var drafted = new HashSet<Guid>();
+        if (options.Draft) workflow = DraftOf(workflow, drafted);
         var env = new ValidationEnvironment { Catalog = _catalog, Media = options.Media, Capabilities = options.Capabilities };
 
         var sinks = workflow.Nodes.Where(n => _catalog.Find(n.TypeId)?.IsSink == true && !n.Muted).ToList();      // a muted output writes nothing
@@ -78,7 +88,15 @@ public sealed class FfmpegCompiler
             try
             {
                 session.Evaluate(sink.Id);
-                jobs.Add(BuildJob(sink, session));
+                var job = BuildJob(sink, session);
+                if (drafted.Contains(sink.Id))
+                {
+                    job = job.AsDraft();
+                    all.Add(new Diagnostic("DRAFT_OUTPUT", Severity.Info,
+                        "This output has no folder or file name yet, so the command shows <OUTPUT_FOLDER> and <OUTPUT_NAME> where they will go.",
+                        "Set the Folder and File name on the output node and the placeholders become the real path.", sink.Id, null, null, "folder"));
+                }
+                jobs.Add(job);
                 all.AddRange(session.Warnings);
             }
             catch (CompileException ex)
@@ -91,6 +109,38 @@ public sealed class FfmpegCompiler
         foreach (var d in all.Distinct()) merged.Add(d);
         return new CompileResult(jobs, merged, sinks.Count);
     }
+
+    /// <summary>
+    /// A copy of the workflow in which every output that has no folder or file name gets placeholders for them. The original is untouched,
+    /// so nothing that is run or saved can ever contain a placeholder.
+    /// </summary>
+    private Workflow DraftOf(Workflow source, HashSet<Guid> drafted)
+    {
+        var copy = Snippets.Extract(source, source.Nodes.Select(n => n.Id), source.Name);
+        copy.Target = source.Target;
+        foreach (var node in copy.Nodes)
+        {
+            var def = _catalog.Find(node.TypeId);
+            if (def is null || !def.IsSink || node.Muted) continue;
+            if (def.FindSetting(OutputPaths.FolderId) is null || def.FindSetting(OutputPaths.NameId) is null) continue;
+            var reader = SettingsReader.For(node, def);
+            if (reader.OptionalString(OutputPaths.PathId) is not null) continue;      // a complete destination: nothing to stand in for
+            if (reader.OptionalString(OutputPaths.FolderId) is null) node.Settings[OutputPaths.FolderId] = "<OUTPUT_FOLDER>";
+            if (reader.OptionalString(OutputPaths.NameId) is null) node.Settings[OutputPaths.NameId] = "<OUTPUT_NAME>" + DefaultExtension(node.TypeId);
+            drafted.Add(node.Id);
+        }
+        return copy;
+    }
+
+    private static string DefaultExtension(string typeId) => typeId switch
+    {
+        ExtendedNodeIds.OutputImage => ".png",
+        ExtendedNodeIds.OutputAudio => ".m4a",
+        ExtendedNodeIds.OutputGif => ".gif",
+        ExtendedNodeIds.OutputHls => ".m3u8",
+        ExtendedNodeIds.SubtitleExtract => ".srt",
+        _ => ".mp4",
+    };
 
     private FfmpegJob BuildJob(NodeInstance sink, CompileSession session)
     {

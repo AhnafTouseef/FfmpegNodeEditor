@@ -129,8 +129,13 @@ public sealed class NodeViewModel : ObservableObject
 
     /// <summary>The height of the settings area inside the node: ordinary settings, then a heading and (when open) the advanced ones.</summary>
     public double BodyHeight => Collapsed ? 0 :
-        PrimarySettings.Count * NodeLayout.SettingRowHeight
+        RampHeight + PrimarySettings.Count * NodeLayout.SettingRowHeight
         + (AdvancedSettings.Count > 0 ? NodeLayout.SectionHeight + (AdvancedOpen ? AdvancedSettings.Count * NodeLayout.SettingRowHeight : 0) : 0);
+
+    /// <summary>"time" or "normalized" while the node shows its ramp slider; otherwise null.</summary>
+    public string? RampMode { get; internal set; }
+    public bool HasRamp => !Collapsed && RampMode is not null;
+    public double RampHeight => HasRamp ? NodeLayout.RampRowHeight : 0;
 
     public double BodyTop => NodeLayout.BodyTop(Y, PortRows);
 
@@ -184,7 +189,7 @@ public sealed class NodeViewModel : ObservableObject
                 else
                 {
                     // Folded away in a closed Advanced section: a connected one points at the "Advanced" heading, an empty one is not drawn.
-                    p.Y = BodyTop + PrimarySettings.Count * NodeLayout.SettingRowHeight + NodeLayout.SectionHeight / 2;
+                    p.Y = BodyTop + RampHeight + PrimarySettings.Count * NodeLayout.SettingRowHeight + NodeLayout.SectionHeight / 2;
                     p.FieldHidden = !p.IsConnected;
                 }
                 continue;
@@ -203,9 +208,9 @@ public sealed class NodeViewModel : ObservableObject
         var primary = PrimarySettings.ToList();
         var at = primary.FindIndex(s => s.Id == p.Id);
         var rowHeight = NodeLayout.SettingRowHeight;
-        if (at >= 0) return BodyTop + at * rowHeight + rowHeight / 2;
+        if (at >= 0) return BodyTop + RampHeight + at * rowHeight + rowHeight / 2;
         var adv = AdvancedSettings.ToList().FindIndex(s => s.Id == p.Id);
-        if (adv >= 0 && AdvancedOpen) return BodyTop + primary.Count * rowHeight + NodeLayout.SectionHeight + adv * rowHeight + rowHeight / 2;
+        if (adv >= 0 && AdvancedOpen) return BodyTop + RampHeight + primary.Count * rowHeight + NodeLayout.SectionHeight + adv * rowHeight + rowHeight / 2;
         return null;
     }
 
