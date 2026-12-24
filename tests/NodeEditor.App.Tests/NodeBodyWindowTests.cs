@@ -189,24 +189,29 @@ internal static class NodeBodyWindowTests
         // ---- the "+" row: Developer mode lists the streams it declares and lets the author add more; Studio mode follows the file
         void SetMode(bool dev) { window.FindControl<ComboBox>("ModeBox")!.SelectedItem = dev ? "Developer mode" : "Studio mode"; Render(); }
         c.SelectNodes(Array.Empty<Guid>()); Render(); canvas.ZoomToFit(); Render();
-        Check(!input.CanAddSocket, "the Media Input outputs combined sockets, so it has no add-socket row");
+        Check(!input.Outputs.Any(p => p.IsDynamicAdd), "the Media Input outputs combined sockets, so it has no dynamic-add socket");
         var sepAudio = c.AddNode("stream.separate_audio", 1100, 700)!; Render(); canvas.ZoomToFit(); Render();
-        Check(sepAudio.CanAddSocket && sepAudio.ShowsAddSocket, "in Developer mode a Separate Audio Streams node shows the add-socket row");
-        var (ax, ay) = NodeLayout.PortAnchor(sepAudio.X, sepAudio.Y, sepAudio.Outputs.Count, false, sepAudio.Width);
-        Check(c.AddSocketAt(ax - 40, ay) == sepAudio && c.AddSocketAt(ax - 40, ay + 80) == null, "the row is found by position, and only there");
+        Check(sepAudio.Outputs.Count(p => p.IsDynamicAdd) == 1 && sepAudio.Outputs.Last().IsDynamicAdd, "in Developer mode a Separate Audio Streams node ends with one dynamic-add socket");
         Shot(window, Path.Combine(shots, "44-add-socket.png"));
         var audios = sepAudio.Outputs.Count(o => System.Text.RegularExpressions.Regex.IsMatch(o.Id, "^stream[0-9]+$"));
-        Click(Screen(5, 5));                       // an earlier step may have left a drop-down open; the first click only closes it
-        Click(Screen(ax - 40, ay));
-        Check(canvas.LastMenu.Any(m => m.Header.StartsWith("Add ") && m.Header.EndsWith(" socket")), "clicking the row opens a menu with 'Add … socket'");
-        canvas.LastMenu.First(m => m.Header.StartsWith("Add ") && m.Header.EndsWith(" socket")).Invoke?.Invoke(); Render();
-        Check(sepAudio.Outputs.Count(o => System.Text.RegularExpressions.Regex.IsMatch(o.Id, "^stream[0-9]+$")) == audios + 1, "choosing it adds the next numbered stream socket");
+        var sink = c.AddNode("output.mux", 1500, 700)!; Render();
+        var das = sepAudio.Outputs.First(p => p.IsDynamicAdd);
+        NodeEditor.Core.Graph.ConnectResult? added = null;
+        foreach (var inp in sink.Inputs.Where(p => !p.IsDynamicAdd))
+        {
+            added = c.Editor.TryConnectNewOutput(sepAudio.Id, das.DasFamily ?? "stream", sink.Id, inp.Id);
+            if (added.Success) break;
+        }
+        Render();
+        Check(added is { Success: true } && sepAudio.Outputs.Count(o => System.Text.RegularExpressions.Regex.IsMatch(o.Id, "^stream[0-9]+$")) == audios + 1 && sepAudio.Outputs.Last().IsDynamicAdd,
+            "dropping a noodle from the dynamic-add socket makes the next numbered stream socket and a fresh dynamic-add socket");
         Shot(window, Path.Combine(shots, "44b-separate-streams.png"));
         c.Undo(); Render();
         Check(sepAudio.Outputs.Count(o => System.Text.RegularExpressions.Regex.IsMatch(o.Id, "^stream[0-9]+$")) == audios, "and one undo takes it away");
+        c.SelectNodes(new[] { sink.Id }); c.DeleteSelection(); Render();
 
         SetMode(false);
-        Check(!sepAudio.CanAddSocket && c.AddSocketAt(ax - 40, ay) == null, "in Studio mode there is no add-socket row");
+        Check(!sepAudio.Outputs.Any(p => p.IsDynamicAdd), "in Studio mode there is no dynamic-add socket on an output (it follows the file)");
         Check(input.Outputs.Any(o => o.Id == "clip") && !input.Outputs.Any(o => o.Id is "audio" or "video"), "…and a file that has not been inspected shows only its Media Clip socket");
         c.Editor.SetSetting(input.Id, "path", "/tmp/window-film.mkv"); Render();
         var film = new NodeEditor.Media.MediaInfo

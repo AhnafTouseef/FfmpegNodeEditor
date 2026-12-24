@@ -20,6 +20,8 @@ public static class ShortcutCatalog
         {
             new("G", "Grab: carry the selected nodes with the mouse (click to drop, Esc or right-click to put back)"),
             new("Shift+D", "Duplicate the selection and carry the copies"),
+            new("Ctrl+Shift+D", "Duplicate and carry the copies, keeping the noodles that feed the originals"),
+            new("Ctrl+F", "Make a frame around the selected nodes (or an empty frame at the cursor)"),
             new("Ctrl+C / Ctrl+V", "Copy and paste nodes (with the lines between them)"),
             new("Delete or X", "Delete the selection"),
             new("Ctrl+X", "Delete and reconnect: what fed each node is joined to what it fed"),

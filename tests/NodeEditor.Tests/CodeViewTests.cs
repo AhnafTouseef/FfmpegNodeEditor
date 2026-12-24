@@ -84,7 +84,7 @@ public class CodeViewTests
         var input = c.Add(MediaInput, 0, 0, ("path", "in.mp4"));
         var a = c.Add(ClipExport, 600, 0, ("folder", "/r"), ("name", "a.mp4"));
         var b = c.Add(ClipExport, 600, 200, ("folder", "/r"), ("name", "b.mkv"));
-        var broken = c.Add(ClipExport, 600, 400, ("folder", "/r"), ("name", "noextension"));
+        var broken = c.Add(ClipExport, 600, 400, ("folder", "/r"), ("name", "b3.mp4"), ("quality", 999));
         foreach (var e in new[] { a, b, broken }) c.Wire(input.Out("clip"), e.In("clip"));
         var exec = Exec(c);
         exec.Compile();
@@ -94,7 +94,7 @@ public class CodeViewTests
         Assert.Contains("/r/b.mkv", exec.Blocks[1].Text);
         Assert.DoesNotContain("b.mkv", exec.Blocks[0].Text);           // a box holds only its own command
         Assert.True(exec.Blocks[2].IsProblem);
-        Assert.Contains(exec.Blocks[2].Notes, n => n.Contains("extension"));
+        Assert.Contains(exec.Blocks[2].Notes, n => n.Contains("Quality"));
         Assert.Equal("", exec.Blocks[2].Text);
     }
 

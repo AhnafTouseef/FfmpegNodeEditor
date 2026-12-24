@@ -1,3 +1,4 @@
+using NodeEditor.Media;
 using NodeEditor.Core.Nodes;
 using NodeEditor.Core.Sockets;
 using NodeEditor.Core.Validation;
@@ -211,8 +212,8 @@ public sealed class WorkflowEditor
             () => { foreach (var n in nodes) { n.X = before[n.Id].X; n.Y = before[n.Id].Y; } });
     }
 
-    /// <summary>Copies nodes and the connections between them. Connections to nodes outside the selection are not copied.</summary>
-    public IReadOnlyList<NodeInstance> Duplicate(IEnumerable<Guid> ids, double dx = 40, double dy = 40)
+    /// <summary>Copies nodes and the connections between them. Connections to nodes outside the selection are not copied, unless <paramref name="keepInputLinks"/> is set: then every copy is fed by the same outputs as its original (Ctrl+Shift+D).</summary>
+    public IReadOnlyList<NodeInstance> Duplicate(IEnumerable<Guid> ids, double dx = 40, double dy = 40, bool keepInputLinks = false)
     {
         var set = ids.ToHashSet();
         var originals = Workflow.Nodes.Where(n => set.Contains(n.Id)).ToList();
@@ -229,6 +230,10 @@ public sealed class WorkflowEditor
             .Select(c => (c, newId: Guid.NewGuid()))
             .ToList();
 
+        var inputLinks = keepInputLinks
+            ? Workflow.Connections.Where(c => set.Contains(c.ToNode) && !set.Contains(c.FromNode)).OrderBy(c => c.Order).Select(c => (c, newId: Guid.NewGuid())).ToList()
+            : new List<(Connection c, Guid newId)>();
+
         var created = new List<Connection>();
         Do(originals.Count == 1 ? "Duplicate node" : $"Duplicate {originals.Count} nodes",
             () =>
@@ -241,6 +246,8 @@ public sealed class WorkflowEditor
                         foreach (var w in c.Waypoints) copy.Waypoints.Add(new Waypoint(w.X + dx, w.Y + dy));
                         created.Add(copy);
                     }
+                foreach (var (c, newId) in inputLinks)
+                    created.Add(Workflow.AddConnection(c.FromNode, c.FromPort, map[c.ToNode].Id, c.ToPort, newId));
             },
             () =>
             {
@@ -299,6 +306,182 @@ public sealed class WorkflowEditor
             () => node.Settings[family.CountSetting] = next,
             () => { if (had) node.Settings[family.CountSetting] = old; else node.Settings.Remove(family.CountSetting); });
         return true;
+    }
+
+    // ------------------------------------------------------------------ dynamic add sockets (DAS)
+
+    /// <summary>
+    /// Makes the socket a noodle just asked for on a node with a dynamic add socket: the next number of its type (counted nodes) or of
+    /// <paramref name="kind"/> (a node that takes streams of several kinds). Returns the new socket's id, or null at the limit or when the
+    /// node has no DAS or does not take that kind.
+    /// </summary>
+    public string? AddInputSocket(Guid nodeId, MediaKind? kind = null)
+    {
+        var node = Require(nodeId);
+        if (!PlanInputSocket(node, kind, out var newId, out var settingId, out var value, out var noun)) return null;
+        SetRaw(node, settingId, value, $"Add {noun} socket");
+        return newId;
+    }
+
+    private bool PlanInputSocket(NodeInstance node, MediaKind? kind, out string newId, out string settingId, out object? value, out string noun)
+    {
+        newId = settingId = noun = ""; value = null;
+        var spec = _catalog.Find(node.TypeId)?.DynamicInput;
+        if (spec is null) return false;
+        var ids = spec.CurrentIds(_catalog.Settings(node));
+        if (ids.Count >= spec.Max) return false;
+        settingId = spec.Setting; noun = spec.Noun;
+        if (spec.IsKinded)
+        {
+            if (kind is not { } k || !spec.Kinds!.Contains(k)) return false;
+            newId = DynamicInputSpec.NextId(ids, k);
+            value = string.Join(",", ids.Append(newId));
+        }
+        else
+        {
+            newId = spec.IdOf!(ids.Count + 1);
+            value = SettingValue.Normalize(ids.Count + 1);
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// Connects an output to the dynamic add socket of a node: the socket the noodle asked for is made and the noodle goes into it, as one
+    /// undo step. Nothing changes when the noodle does not fit.
+    /// </summary>
+    public ConnectResult TryConnectNewInput(Guid fromNode, string fromPort, Guid toNode)
+    {
+        var from = Workflow.FindNode(fromNode); var to = Workflow.FindNode(toNode);
+        if (from is null || to is null) return Refuse("NODE_NOT_FOUND", "One of the nodes no longer exists.", null);
+        var fromDef = _catalog.Find(from.TypeId);
+        var outPort = fromDef?.FindOutput(_catalog.Settings(from), fromPort);
+        if (outPort is null) return Refuse("INVALID_PORT", "No such socket.", null);
+        var kind = outPort.Type is { Form: Sockets.DataForm.Encoded, Cardinality: Sockets.Cardinality.One } ? outPort.Type.Media : (MediaKind?)null;
+        if (!PlanInputSocket(to, kind, out var newId, out var settingId, out var value, out _))
+        {
+            var spec = _catalog.Find(to.TypeId)?.DynamicInput;
+            return spec is { IsKinded: true } && kind is null
+                ? Refuse("INCOMPATIBLE_CONNECTION", "This socket takes a single video, audio, subtitle, data or attachment stream.", "Use a Separate Streams or Select Stream node to get a single stream.")
+                : spec is null ? Refuse("INVALID_PORT", "This node has no socket to add.", null)
+                : Refuse("INCOMPATIBLE_CONNECTION", $"A node cannot have more than {spec.Max} sockets.", null);
+        }
+
+        // Try the connection against the socket as it would be, without keeping anything.
+        var had = to.Settings.TryGetValue(settingId, out var old);
+        to.Settings[settingId] = value;
+        var check = CanConnect(fromNode, fromPort, toNode, newId);
+        if (had) to.Settings[settingId] = old; else to.Settings.Remove(settingId);
+        if (!check.Success) return check;
+
+        using var scope = _group is null ? BeginGroup("Connect to new socket") : null;
+        AddInputSocket(toNode, kind);
+        return TryConnect(fromNode, fromPort, toNode, newId);
+    }
+
+    /// <summary>The same for a numbered output (Developer mode): the noodle leaves from a new socket made for it.</summary>
+    public ConnectResult TryConnectNewOutput(Guid fromNode, string familyPrefix, Guid toNode, string toPort)
+    {
+        var from = Workflow.FindNode(fromNode);
+        var family = from is null ? null : _catalog.Find(from.TypeId)?.OutputFamilies.FirstOrDefault(f => f.Prefix == familyPrefix && !f.OnlyWhenConnected);
+        if (from is null || family is null) return Refuse("INVALID_PORT", "This node has no socket to add.", null);
+        var count = family.Count(_catalog.Settings(from));
+        if (count >= PortFamily.Max) return Refuse("INVALID_PORT", $"A node cannot have more than {PortFamily.Max} sockets.", null);
+
+        var had = from.Settings.TryGetValue(family.CountSetting, out var old);
+        from.Settings[family.CountSetting] = SettingValue.Normalize(count + 1);
+        var check = CanConnect(fromNode, family.IdFor(count + 1), toNode, toPort);
+        if (had) from.Settings[family.CountSetting] = old; else from.Settings.Remove(family.CountSetting);
+        if (!check.Success) return check;
+
+        using var scope = _group is null ? BeginGroup("Connect from new socket") : null;
+        AddSocket(fromNode, familyPrefix);
+        return TryConnect(fromNode, family.IdFor(count + 1), toNode, toPort);
+    }
+
+    private void SetRaw(NodeInstance node, string settingId, object? value, string name)
+    {
+        var had = node.Settings.TryGetValue(settingId, out var old);
+        Do(name, () => node.Settings[settingId] = value, () => { if (had) node.Settings[settingId] = old; else node.Settings.Remove(settingId); });
+    }
+
+    /// <summary>
+    /// Removes one socket the user added (from the node's N panel): its noodle is disconnected, and the sockets after it move up one place
+    /// with their noodles (a node's sockets are numbered). One undo step. Works for a DAS input and for a numbered output (Developer mode).
+    /// </summary>
+    public bool RemoveSocketById(Guid nodeId, string portId)
+    {
+        var node = Require(nodeId);
+        var def = _catalog.Find(node.TypeId);
+        if (def is null) return false;
+        var reader = _catalog.Settings(node);
+
+        var rename = new Dictionary<string, string>();
+        bool inputSide;
+        string settingId; object? value; string label;
+
+        if (def.DynamicInput is { } spec && spec.CurrentIds(reader).Contains(portId))
+        {
+            inputSide = true; settingId = spec.Setting;
+            var ids = spec.CurrentIds(reader).ToList();
+            if (spec.IsKinded)
+            {
+                TryParseKindedOrFail(portId, out var kind, out var number);
+                foreach (var id in ids)
+                    if (DynamicInputSpec.TryParseKinded(id, out var k, out var n) && k == kind && n > number)
+                        rename[id] = DynamicInputSpec.PrefixOf(k) + (n - 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                var left = ids.Where(i => i != portId).Select(i => rename.GetValueOrDefault(i, i)).ToList();
+                value = left.Count == 0 ? DynamicInputSpec.EmptyList : string.Join(",", left);
+            }
+            else
+            {
+                var at = ids.IndexOf(portId);
+                for (var j = at + 1; j < ids.Count; j++) rename[ids[j]] = ids[j - 1];
+                value = SettingValue.Normalize(ids.Count - 1);
+            }
+            label = $"Remove {spec.Noun} socket";
+        }
+        else if (def.OutputFamilies.FirstOrDefault(f => !f.OnlyWhenConnected && f.TryParse(portId, out _)) is { } family)
+        {
+            inputSide = false; settingId = family.CountSetting;
+            family.TryParse(portId, out var number);
+            var count = family.Count(reader);
+            if (number > count) return false;
+            for (var j = number + 1; j <= count; j++) rename[family.IdFor(j)] = family.IdFor(j - 1);
+            value = SettingValue.Normalize(count - 1);
+            label = $"Remove {family.DisplayName.ToLowerInvariant()} socket";
+        }
+        else return false;
+
+        bool Touches(Connection c) => inputSide ? c.ToNode == nodeId : c.FromNode == nodeId;
+        string PortOf(Connection c) => inputSide ? c.ToPort : c.FromPort;
+        var dropped = Workflow.Connections.Where(c => Touches(c) && PortOf(c) == portId).ToList();
+        var moved = Workflow.Connections.Where(c => Touches(c) && rename.ContainsKey(PortOf(c))).ToList();
+        var replacements = moved.Select(c => new Connection
+        {
+            Id = c.Id, FromNode = c.FromNode, ToNode = c.ToNode, Order = c.Order, Waypoints = c.Waypoints,
+            FromPort = inputSide ? c.FromPort : rename[c.FromPort], ToPort = inputSide ? rename[c.ToPort] : c.ToPort,
+        }).ToList();
+
+        var had = node.Settings.TryGetValue(settingId, out var old);
+        Do(label,
+            () =>
+            {
+                foreach (var c in dropped.Concat(moved)) Workflow.RemoveConnection(c.Id);
+                foreach (var c in replacements) Workflow.AddExistingConnection(c);
+                node.Settings[settingId] = value;
+            },
+            () =>
+            {
+                foreach (var c in replacements) Workflow.RemoveConnection(c.Id);
+                foreach (var c in dropped.Concat(moved).OrderBy(c => c.Order)) Workflow.AddExistingConnection(c);
+                if (had) node.Settings[settingId] = old; else node.Settings.Remove(settingId);
+            });
+        return true;
+    }
+
+    private static void TryParseKindedOrFail(string id, out MediaKind kind, out int number)
+    {
+        if (!DynamicInputSpec.TryParseKinded(id, out kind, out number)) throw new ArgumentException($"'{id}' is not a stream socket id.", nameof(id));
     }
 
     // ------------------------------------------------------------------ Blender / Node Wrangler style linking

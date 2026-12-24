@@ -81,7 +81,7 @@ public class TrimNodeTests
         var trim = e.Add(ClipTrim, ("start", "1"), ("end", "3"));
         var export = e.Add(ClipExport, ("path", "out.mp4"));
         e.Link(input, "video", sepV, "streams"); e.Link(input, "audio", sepA, "streams");
-        e.Link(sepV, "stream1", combine, "video"); e.Link(sepA, "stream1", combine, "audio");
+        e.Link(sepV, "stream1", combine, "video1"); e.Link(sepA, "stream1", combine, "audio1");
         e.Link(combine, "clip", trim, "clip"); e.Link(trim, "clip", export, "clip");
         var result = e.Compile(Fx.Provider(CompileFx.Clip("in.mp4", fps: 25)));
         Assert.DoesNotContain(result.Report.Items, d => d.Severity == Severity.Error);

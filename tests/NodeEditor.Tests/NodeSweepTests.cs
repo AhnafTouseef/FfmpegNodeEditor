@@ -27,6 +27,8 @@ public class NodeSweepTests
         var id = Interlocked.Increment(ref _counter);
         var node = e.Add(def.TypeId);
         if (variantKey is not null) e.SetSetting(node.Id, variantKey, variantValue);
+        if (def.TypeId == "output.audio" && variantKey == "codec")        // an audio file type only takes its own codecs: pick the file type that goes with the codec
+            e.SetSetting(node.Id, "container", variantValue switch { "libvorbis" => "ogg", "libopus" => "opus", "flac" => "flac", "ac3" => "ac3", "pcm_s16le" => "wav", "libmp3lame" => "mp3", _ => "m4a" });
         switch (def.TypeId)
         {
             case MediaInput: e.SetSetting(node.Id, "path", Environment.GetEnvironmentVariable("SWEEP_SOURCE") == "noaudio" ? TestMedia.NoAudio() : TestMedia.Multi()); break;
@@ -48,6 +50,7 @@ public class NodeSweepTests
                 _ => "1",
             });
         }
+        if (def.DynamicInput is { IsKinded: false }) e.AddInputSocket(node.Id);      // counted nodes (Concatenate, Mix…) start with one socket; give them a second so they have something to combine
         var settings = Fx.Catalog.Settings(e.Workflow, node);
 
         NodeInstance? Src(string typeId, string second = "") => null;
@@ -131,7 +134,7 @@ public class NodeSweepTests
             OutputHls => "m3u8", SubtitleExtract => "srt", _ => "bin",
         };
         if (typeId == OutputAudio && vk == "codec")
-            ext = vv switch { "libmp3lame" => "mp3", "flac" => "flac", "libopus" => "opus", "libvorbis" => "mka", "pcm_s16le" => "wav", _ => "m4a" };
+            ext = vv switch { "libmp3lame" => "mp3", "flac" => "flac", "libopus" => "opus", "libvorbis" => "ogg", "pcm_s16le" => "wav", _ => "m4a" };
         if (forceExt is not null) ext = forceExt;
         var name = $"sweep{Interlocked.Increment(ref _counter)}.{ext}";
         var path = TestMedia.Path_(name);
@@ -200,6 +203,7 @@ public class NodeSweepTests
             var silentRun = Environment.GetEnvironmentVariable("SWEEP_SOURCE") == "noaudio";
             if (silentRun && (def.TypeId is ClipAudio or ClipCompose or ClipReplaceAudio || NeedsAudio(def))) continue;                                  // needs a live server
             if (ValueNodes.AllIds.Contains(def.TypeId)) continue;     // value nodes are covered elsewhere
+            if (def.TypeId is ExtendedNodeIds.CombineData or ExtendedNodeIds.CombineAttachments) continue;   // the test file has no data/attachment streams; covered in DynamicSocketTests
 
             var node0 = Fx.Catalog.CreateNode(def.TypeId);
             var settings0 = Fx.Catalog.Settings(node0);

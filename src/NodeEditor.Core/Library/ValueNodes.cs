@@ -144,7 +144,8 @@ public static class ValueNodes
         catalog.Register(new NodeDef(JoinId, "Join Strings", NodeCategory.Utility)
         {
             KeywordList = new[] { "concat", "concatenate", "append", "combine", "merge", "text", "string", "join", "add", "file name" },
-            DynamicInputs = s => Enumerable.Range(1, Math.Clamp(s.Int("inputCount"), 1, MaxJoin))
+            DynamicSpec = new DynamicInputSpec { Setting = "inputCount", Max = MaxJoin, IdOf = i => $"text{i}", SocketType = SocketType.Text, Noun = "string" },
+            DynamicInputs = s => Enumerable.Range(1, Math.Clamp(s.Int("inputCount"), 0, MaxJoin))
                 .Select(i => new PortDefinition($"text{i}", $"String {i}", SocketType.Text, Optional: true, DocId: "port/util.join_strings/in/string")
                     { Help = "One piece of text to join. Connect a Text socket; a socket with nothing connected adds nothing." })
                 .ToList(),
@@ -155,18 +156,18 @@ public static class ValueNodes
             SettingList = new[]
             {
                 SettingDefinition.Text("delimiter", "Delimiter", "") with { Socket = true, Help = "What goes between the strings (a space, an underscore, a dash). Leave it empty to run them together." },
-                SettingDefinition.Int("inputCount", "Number of strings", 2, 1, MaxJoin) with { Help = "How many String sockets the node has." },
+                SettingDefinition.Int("inputCount", "Number of strings", 1, 0, MaxJoin) with { Hidden = true, Help = "How many String sockets the node has. Changed by connecting to the dashed socket and by the N panel." },
             },
             ValueEvaluator = s =>
             {
                 var parts = new List<string>();
-                for (var i = 1; i <= Math.Clamp(s.Int("inputCount"), 1, MaxJoin); i++)
+                for (var i = 1; i <= Math.Clamp(s.Int("inputCount"), 0, MaxJoin); i++)
                     if (s.Raw($"text{i}") is string piece) parts.Add(piece);
                 return new Dictionary<string, object?> { ["text"] = string.Join(s.String("delimiter"), parts) };
             },
             HelpText = new NodeHelp(
                 "Joins several strings into one, with an optional delimiter between them.",
-                "A Join Strings node takes the strings connected to its String sockets, in order, and sends them out as one string. The Delimiter goes between every two of them. Use 'Number of strings' to add or remove sockets.",
+                "A Join Strings node takes the strings connected to its String sockets, in order, and sends them out as one string. The Delimiter goes between every two of them. Connect a string to the dashed socket at the bottom to add another; the N panel removes sockets.",
                 "File names, folders and captions are often built from parts (a folder, a project name, a number). This builds them inside the graph, so changing one part changes every result.",
                 "Use it to make a file name from a project name and a time, a path from a folder and a name, or a caption from several values (turn numbers into text with Value to String first)."),
         });

@@ -37,7 +37,23 @@ public static class PortVisibility
             return true;
         }
 
-        return def.ComposeOutputs(settings, Count, Include);
+        var ports = def.ComposeOutputs(settings, Count, Include);
+        if (!studio || info is null) return ports;
+
+        // Studio mode: a stream socket carries the name of the stream it stands for (its language, title and codec) instead of "Audio 2".
+        var named = new List<PortDefinition>(ports.Count);
+        var labelsByKind = new Dictionary<MediaKind, IReadOnlyList<string>>();
+        foreach (var p in ports)
+        {
+            var family = def.OutputFamilies.FirstOrDefault(f => !f.OnlyWhenConnected && f.TryParse(p.Id, out _));
+            if (family is not null && family.TryParse(p.Id, out var n))
+            {
+                if (!labelsByKind.TryGetValue(family.Kind, out var labels)) labelsByKind[family.Kind] = labels = StreamLabels.Labels(info.OfKind(family.Kind).ToList());
+                if (n <= labels.Count) { named.Add(p with { DisplayName = labels[n - 1] }); continue; }
+            }
+            named.Add(p);
+        }
+        return named;
     }
 
     /// <summary>The ids of the output sockets of <paramref name="nodeId"/> that have at least one connection.</summary>

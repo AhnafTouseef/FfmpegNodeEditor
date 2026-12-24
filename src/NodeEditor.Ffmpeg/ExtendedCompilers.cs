@@ -455,8 +455,8 @@ public static class ExtendedCompilers
 
     private static void CompileMix(NodeCompileContext c)
     {
-        var n = c.Settings.Int("inputCount");
-        var inputs = Enumerable.Range(1, n).Select(i => c.Require<DecodedValue>($"samples{i}")).ToList();
+        var inputs = Enumerable.Range(1, 16).Where(i => c.IsConnected($"samples{i}")).Select(i => c.Require<DecodedValue>($"samples{i}")).ToList();
+        var n = inputs.Count;
         var opts = new List<string> { $"inputs={n}", $"duration={c.Settings.String("duration")}" };
         if (c.Settings.OptionalString("weights") is { } w) opts.Add($"weights='{string.Join(' ', w.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))}'");
         if (!c.Settings.Bool("normalize")) opts.Add("normalize=0");
@@ -473,8 +473,8 @@ public static class ExtendedCompilers
 
     private static void CompileAudioJoin(NodeCompileContext c)
     {
-        var n = c.Settings.Int("inputCount");
-        var inputs = Enumerable.Range(1, n).Select(i => c.Require<DecodedValue>($"samples{i}")).ToList();
+        var inputs = Enumerable.Range(1, 32).Where(i => c.IsConnected($"samples{i}")).Select(i => c.Require<DecodedValue>($"samples{i}")).ToList();
+        var n = inputs.Count;
         var rate = c.Settings.Int("sampleRate");
         var pads = new System.Text.StringBuilder();
         foreach (var i in inputs)
@@ -623,7 +623,7 @@ public static class ExtendedCompilers
     {
         var samples = c.Require<DecodedValue>("samples");
         var path = c.Settings.String("path");
-        var spec = EncoderArgs.Audio(c.Settings.String("codec"), c.Settings.OptionalString("bitrate"), Array.Empty<string>());
+        var spec = EncoderArgs.Audio(ContainerRules.ResolveAudioCodec(c.Settings.String("codec"), path), c.Settings.OptionalString("bitrate"), Array.Empty<string>());
         var args = new List<string> { "-map", samples.Ref.AsMapArgument };
         args.AddRange(EncoderArgs.Emit(spec, 0));
         args.Add("-vn");

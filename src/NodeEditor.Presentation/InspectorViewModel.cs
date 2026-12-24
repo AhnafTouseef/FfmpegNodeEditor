@@ -29,7 +29,7 @@ public sealed class SettingViewModel : ObservableObject
         Quick = canvas.Help.Quick(definition.ResolveDocId(node.TypeId), definition.DisplayName);
         DocId = definition.ResolveDocId(node.TypeId);
         if (definition.Choices is not null)
-            Choices = definition.Choices.Select(c => new ChoiceItemViewModel
+            _fixedChoices = definition.Choices.Select(c => new ChoiceItemViewModel
             {
                 Value = c.Value,
                 Label = c.Label,
@@ -72,14 +72,52 @@ public sealed class SettingViewModel : ObservableObject
 
     // Which editor control a view should use. Kept here (not in XAML logic) so every front end agrees.
     public bool IsBool => Kind == SettingKind.Boolean;
-    public bool IsChoice => Kind == SettingKind.Choice;
+    public bool IsChoice => Kind == SettingKind.Choice || _dynamicChoices is not null;
     /// <summary>Gets a Browse button: a file to read, or a folder to save in.</summary>
     public bool IsPath => Kind is SettingKind.Path or SettingKind.Folder;
     public bool IsFolder => Kind == SettingKind.Folder;
     public bool IsText => !IsBool && !IsChoice;
     public string Quick { get; }
     public string DocId { get; }
-    public IReadOnlyList<ChoiceItemViewModel> Choices { get; } = Array.Empty<ChoiceItemViewModel>();
+    private readonly IReadOnlyList<ChoiceItemViewModel> _fixedChoices = Array.Empty<ChoiceItemViewModel>();
+    private IReadOnlyList<ChoiceItemViewModel>? _dynamicChoices;
+    private string _dynamicKey = "";
+    public IReadOnlyList<ChoiceItemViewModel> Choices => _dynamicChoices ?? _fixedChoices;
+
+    /// <summary>Changes whenever the field turns into a dropdown, back into a text box, or gets other options: the node's controls are rebuilt then.</summary>
+    public string ChoiceKey => _dynamicKey;
+
+    /// <summary>The options a field that can become a dropdown offers right now (null: it stays a text box).</summary>
+    internal IReadOnlyList<ChoiceOption>? ComputeDynamicChoices()
+    {
+        if (Definition.ChoicesFrom is not { } from) return null;
+        var media = Definition.ChoicesPort is { } port ? _canvas.InspectedInput(_node, port) : null;
+        return from(new DynamicChoiceContext(_canvas.Catalog.Settings(_canvas.Workflow, _node.Node), media, _canvas.Mode));
+    }
+
+    /// <summary>Works out the dropdown options again. Returns true when the field changed shape, so the node's controls must be rebuilt.</summary>
+    internal bool RefreshDynamicChoices()
+    {
+        if (Definition.ChoicesFrom is null) return false;
+        var options = ComputeDynamicChoices();
+        var current = Reader.Text(Id);
+        string key;
+        List<ChoiceItemViewModel>? items = null;
+        if (options is null) key = "";
+        else
+        {
+            items = options.Select(c => new ChoiceItemViewModel { Value = c.Value, Label = c.Label, Quick = c.Help ?? c.Label }).ToList();
+            // A value that is not among the options (typed earlier, or the file changed) stays visible instead of silently looking empty.
+            if (current.Length > 0 && items.All(c => c.Value != current))
+                items.Insert(0, new ChoiceItemViewModel { Value = current, Label = $"{current}  (not in this file)", Quick = "This value does not match anything in the connected file." });
+            key = string.Join("\u001f", items.Select(c => c.Value + "\u001e" + c.Label));
+        }
+        if (key == _dynamicKey) return false;
+        _dynamicKey = key;
+        _dynamicChoices = items;
+        Raise(nameof(IsChoice)); Raise(nameof(IsText)); Raise(nameof(Choices)); Raise(nameof(SelectedChoice)); Raise(nameof(ChoiceKey));
+        return true;
+    }
 
     public string? Error { get => _error; private set { if (Set(ref _error, value)) Raise(nameof(HasError)); } }
     public bool HasError => _error is not null;
@@ -94,6 +132,7 @@ public sealed class SettingViewModel : ObservableObject
             if (IsBool || IsChoice) return;   // those are edited through BoolValue / SelectedChoice
             var parsed = Parse(value, out var error);
             Error = error;
+            if (error is null && Id == OutputPaths.NameId && parsed is string typed && MoveExtensionToContainer(typed)) return;
             if (error is null) Commit(parsed);
             else Raise();   // snap the box back to the last good value only when the UI re-reads it
         }
@@ -102,6 +141,24 @@ public sealed class SettingViewModel : ObservableObject
     // A view may bind every editor control to every setting and merely hide the unused ones. Controls that
     // do not apply to this kind of setting can then "write back" a default (an empty combo box writes null,
     // an unchecked box writes false). These guards make such write-backs harmless.
+
+    /// <summary>
+    /// An output's file name was typed with an extension (result.mkv): the extension belongs in the Container dropdown, so the name keeps
+    /// only "result" and the container becomes mkv, as one undo step. Returns false when the name has no known extension.
+    /// </summary>
+    private bool MoveExtensionToContainer(string typed)
+    {
+        var def = _node.Definition.FindSetting(OutputPaths.ContainerId);
+        if (def?.Choices is not { Count: > 0 } choices) return false;
+        var (bare, container) = OutputPaths.Resolve(typed, null, choices.Select(o => o.Value), "");
+        if (container.Length == 0 || bare == typed.Trim()) return false;
+        using (_canvas.Editor.BeginGroup("File name"))
+        {
+            _canvas.Editor.SetSetting(_node.Id, OutputPaths.ContainerId, container);
+            Commit(bare);
+        }
+        return true;
+    }
 
     public bool BoolValue
     {
@@ -137,6 +194,29 @@ public sealed class SettingViewModel : ObservableObject
         return Kind == SettingKind.Integer ? Math.Max(perPixel, 0.125) : perPixel;
     }
 
+    /// <summary>What one press of the small arrow buttons adds: 1 for whole numbers, otherwise a tenth, a hundredth… depending on the size of the value.</summary>
+    public double StepSize(double value)
+    {
+        if (Kind == SettingKind.Integer) return 1;
+        if (Min is { } lo && Max is { } hi && hi > lo && hi - lo <= 2) return 0.01;
+        var a = Math.Abs(value);
+        return a < 1 ? 0.01 : a < 10 ? 0.1 : a < 100 ? 1 : 10;
+    }
+
+    /// <summary>The arrow buttons: one step up (+1) or down (-1). Shift makes the step ten times smaller, Ctrl ten times bigger. Stays inside Min and Max.</summary>
+    public void StepBy(int direction, bool fine = false, bool coarse = false)
+    {
+        if (!IsSlidable) return;
+        var now = CurrentNumber;
+        var step = StepSize(now) * (fine ? 0.1 : 1) * (coarse ? 10 : 1);
+        var value = Math.Round(now + direction * step, 6);
+        if (Min is { } lo) value = Math.Max(lo, value);
+        if (Max is { } hi) value = Math.Min(hi, value);
+        Error = null;
+        if (Kind == SettingKind.Integer) Commit((long)Math.Round(value, MidpointRounding.AwayFromZero));
+        else Commit(Math.Round(value, 4));
+    }
+
     /// <summary>Everything changed until the scope is disposed is one undo step (the whole drag).</summary>
     public IDisposable BeginSlide() => _canvas.Editor.BeginGroup($"Drag {Name}");
 
@@ -167,6 +247,15 @@ public sealed class SettingViewModel : ObservableObject
     {
         var current = _canvas.Catalog.Settings(_node.Node).Raw(Id);
         if (Equals(Nodes.SettingsReaderProxy.Canon(current), Nodes.SettingsReaderProxy.Canon(value))) return;
+        if (Definition.ResetsOnChange is { } dependent && _node.Settings.FirstOrDefault(x => x.Id == dependent) is { } sibling)
+        {
+            // The dependent field's old value fitted the old choice; it becomes the first thing the new choice offers.
+            using var group = _canvas.Editor.BeginGroup(Name);
+            _canvas.Editor.SetSetting(_node.Id, Id, value);
+            var first = sibling.ComputeDynamicChoices()?.FirstOrDefault()?.Value;
+            if (first is not null) _canvas.Editor.SetSetting(_node.Id, dependent, first);
+            return;
+        }
         _canvas.Editor.SetSetting(_node.Id, Id, value);
     }
 
@@ -197,7 +286,7 @@ public sealed class SettingViewModel : ObservableObject
     internal void RefreshAvailability()
     {
         if (Definition.ChoiceGroup is "video-codec" or "audio-codec")
-            foreach (var c in Choices) c.Availability = _canvas.Help.EncoderAvailability(c.Value);
+            foreach (var c in Choices.Where(x => x.Value != "auto")) c.Availability = _canvas.Help.EncoderAvailability(c.Value);
     }
 
     public void RefreshValue()
@@ -208,6 +297,18 @@ public sealed class SettingViewModel : ObservableObject
 }
 
 /// <summary>Settings, label, help and problems for the single selected node.</summary>
+/// <summary>One removable (added) socket in the N panel's Sockets list.</summary>
+public sealed class SocketItem
+{
+    private readonly Action _remove;
+    public SocketItem(string portId, string name, string detail, bool isInput, Action remove) { PortId = portId; Name = name; Detail = detail; IsInput = isInput; _remove = remove; }
+    public string PortId { get; }
+    public string Name { get; }
+    public string Detail { get; }
+    public bool IsInput { get; }
+    public void Remove() => _remove();
+}
+
 public sealed class InspectorViewModel : ObservableObject
 {
     private readonly CanvasViewModel _canvas;
@@ -217,6 +318,7 @@ public sealed class InspectorViewModel : ObservableObject
     {
         _canvas = canvas;
         canvas.SelectionChanged += Refresh;
+        canvas.Invalidated += RefreshSockets;
         Refresh();
     }
 
@@ -241,6 +343,23 @@ public sealed class InspectorViewModel : ObservableObject
         set { if (Subject is not null && (Subject.Node.Label ?? "") != value) _canvas.SetLabel(Subject, value); }
     }
 
+    /// <summary>The sockets of the selected node that can be removed (the ones the dynamic add socket made, and Developer mode's numbered outputs).</summary>
+    public IReadOnlyList<SocketItem> Sockets { get; private set; } = Array.Empty<SocketItem>();
+    public bool HasSockets => Sockets.Count > 0;
+    private string _socketsKey = "";
+
+    private void RefreshSockets()
+    {
+        var list = Subject is null ? new List<SocketItem>()
+            : _canvas.RemovableSockets(Subject).Select(r => new SocketItem(r.PortId, r.Name, (r.IsInput ? "input" : "output") + (r.Connected ? ", connected: removing it disconnects the noodle" : ""),
+                r.IsInput, () => _canvas.RemoveSocket(Subject, r.PortId))).ToList();
+        var key = (Subject?.Id.ToString() ?? "") + "|" + string.Join(";", list.Select(i => i.PortId + ":" + i.Name + ":" + i.Detail));
+        if (key == _socketsKey) return;
+        _socketsKey = key;
+        Sockets = list;
+        Raise(nameof(Sockets)); Raise(nameof(HasSockets));
+    }
+
     private void Refresh()
     {
         var selected = _canvas.SelectedNodes;
@@ -256,5 +375,6 @@ public sealed class InspectorViewModel : ObservableObject
         if (!ReferenceEquals(subject, Subject)) { Subject = subject; Raise(nameof(Settings)); }
         Raise(nameof(Title)); Raise(nameof(TypeName)); Raise(nameof(Quick)); Raise(nameof(Detail));
         Raise(nameof(Diagnostics)); Raise(nameof(Label));
+        RefreshSockets();
     }
 }

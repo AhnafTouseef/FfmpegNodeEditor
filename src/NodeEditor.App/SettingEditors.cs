@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
+using Avalonia.VisualTree;
 using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Layout;
@@ -104,9 +106,11 @@ public static class SettingEditors
         IDisposable? scope = null;
         var pressed = false; var sliding = false; double startX = 0, startValue = 0;
         box.Cursor = new Cursor(StandardCursorType.SizeWestEast);
-        ToolTip.SetTip(box, s.Quick + "\nDrag left or right to change the value (Shift: slower, Ctrl: steps). Click to type.");
+        ToolTip.SetTip(box, s.Quick + "\nDrag left or right to change the value (Shift: slower, Ctrl: steps). Click to type. The arrows at the ends step it.");
+        AttachStepButtons(box, s);
         box.AddHandler(InputElement.PointerPressedEvent, (object? _, PointerPressedEventArgs e) =>
         {
+            if (e.Source is Visual src && (src is Button || src.GetVisualAncestors().OfType<Button>().Any())) return;   // the step arrows handle their own clicks
             if (box.IsFocused || !e.GetCurrentPoint(box).Properties.IsLeftButtonPressed || !s.IsSlidable) return;
             pressed = true; sliding = false;
             startX = e.GetPosition(box).X; startValue = s.CurrentNumber;
@@ -136,6 +140,63 @@ public static class SettingEditors
             e.Handled = true;
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel | Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
         box.PointerCaptureLost += (_, _) => { if (pressed) { pressed = false; sliding = false; scope?.Dispose(); scope = null; } };
+    }
+
+    /// <summary>
+    /// Shows a double-sided arrow over the number (the text cursor only while typing) and, while the pointer is over the field or it is
+    /// being edited, small step arrows at both ends: press to change by one step, hold to repeat (Shift: finer, Ctrl: bigger).
+    /// </summary>
+    private static void AttachStepButtons(TextBox box, SettingViewModel s)
+    {
+        RepeatButton Arrow(string glyph, int dir)
+        {
+            var b = new RepeatButton
+            {
+                Content = glyph, Width = 16, Height = ControlHeight - 2, MinHeight = 0, Padding = new Thickness(0), FontSize = 14,
+                Background = Brushes.Transparent, BorderThickness = new Thickness(0), Delay = 400, Interval = 90,
+                HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
+                Cursor = new Cursor(StandardCursorType.Arrow), Focusable = false, Opacity = 0,
+            };
+            ToolTip.SetTip(b, dir > 0 ? "Increase (Shift: finer, Ctrl: bigger)" : "Decrease (Shift: finer, Ctrl: bigger)");
+            var wasFocused = false;
+            b.Click += (_, _) =>
+            {
+                // Pressing an arrow is not a click into the text: if the field was not being edited, it must not start to be.
+                if (!wasFocused && box.IsFocused) TopLevel.GetTopLevel(box)?.FocusManager?.ClearFocus();
+                var m = TopLevel.GetTopLevel(b) is { } top ? _lastModifiers : KeyModifiers.None;
+                s.StepBy(dir, m.HasFlag(KeyModifiers.Shift), m.HasFlag(KeyModifiers.Control));
+            };
+            b.AddHandler(InputElement.PointerPressedEvent, (object? _, PointerPressedEventArgs e) => { _lastModifiers = e.KeyModifiers; wasFocused = box.IsFocused; }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+            return b;
+        }
+        var down = Arrow("‹", -1); var up = Arrow("›", +1);
+        box.InnerLeftContent = down;
+        var unit = box.InnerRightContent as Control;
+        if (unit is null) box.InnerRightContent = up;
+        else
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            row.Children.Add(unit); row.Children.Add(up);
+            box.InnerRightContent = row;
+        }
+        void Show() { var on = box.IsPointerOver || box.IsFocused || down.IsPointerOver || up.IsPointerOver; down.Opacity = up.Opacity = on ? 0.9 : 0; }
+        box.PointerEntered += (_, _) => Show(); box.PointerExited += (_, _) => Show();
+        box.GotFocus += (_, _) => { Show(); SetIBeam(box, true); };
+        box.LostFocus += (_, _) => { Show(); SetIBeam(box, false); };
+
+        // The text inside a TextBox asks for the text cursor itself, so the cursor is set on that part, not only on the box.
+        void Apply() => SetIBeam(box, box.IsFocused);
+        box.TemplateApplied += (_, _) => Apply();
+        box.AttachedToVisualTree += (_, _) => Apply();
+        Apply();
+    }
+
+    private static KeyModifiers _lastModifiers;
+
+    private static void SetIBeam(TextBox box, bool editing)
+    {
+        foreach (var part in box.GetVisualDescendants().OfType<TextPresenter>())
+            part.Cursor = new Cursor(editing ? StandardCursorType.Ibeam : StandardCursorType.SizeWestEast);
     }
 
     private static void Commit(TextBox box, SettingViewModel setting)

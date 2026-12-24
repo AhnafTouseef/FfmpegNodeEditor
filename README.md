@@ -193,6 +193,20 @@ kept, never dropped). You are asked before unsaved changes are thrown away.
 
 **Newer additions** — Number fields slide like Blender (drag sideways on a number, Shift = fine, Ctrl = snap; a click still types). **Trim Clip / Trim Video / Trim Audio** have a ramp slider with two flags and two methods: *Time* and *Normalized 0–1* (frames also on the clip and video versions). **Combine Streams** puts separated video and audio back into a clip. Colour fields have a swatch that opens a colour wheel. The Viewer keeps playing while you edit (the new picture is swapped in without stopping) and plays again from the start once it has ended.
 
+**New in this round** — *Dynamic add socket (DAS)*: nodes that take any number of inputs (Join Strings, Concatenate
+Clips, Audio Mix, Join Audio, the Combine nodes) start with one socket and a dark grey dashed socket below it. Drop a
+noodle on the dashed socket and it becomes a real socket and a new dashed one appears. Disconnecting never removes a
+socket; the properties panel (N) has a *Sockets* list where Remove deletes one (and its noodle). Developer mode does the
+same for numbered outputs. *Combine Streams* nodes (video / audio / subtitle / data / attachments) gather single streams,
+possibly from different files, into one combined socket (the inverse of Separate Streams; use Concatenate Clips to join
+in time). *Combine Streams into Clip* has a socket for every kind of stream a file can hold, plus chapters and metadata.
+*Live analysis*: Measure Volume, Detect Silence and the other inspection nodes show their result inside the node and
+re-measure by themselves a moment after a change (Studio mode, input must be connected). *Containers* are a separate
+dropdown on every export node (default MP4 for video, MP3 for audio). *Stream names*: in Studio mode Separate Streams
+labels its sockets with language, title and codec. *Select Stream* adapts its value box to "Select by" (dropdown from the
+probed file). Audio bitrate is a dropdown. Dropping files on the canvas creates input nodes. Frame members only leave a
+frame with Alt+P. The Viewer starts again from the beginning after every change and plays sound through a WAV stream.
+
 ## Keyboard
 
 Press **F1** (or the **Keys** button) for this list inside the program.
@@ -203,6 +217,8 @@ Press **F1** (or the **Keys** button) for this list inside the program.
 | Space | on the canvas: quick-add popup; when a Viewer is playing and focus is not in a box: play / pause |
 | G | grab: carry the selected nodes with the mouse; click or Enter drops, Esc or right-click puts back |
 | Shift+D | duplicate and carry the copies (Esc removes them again) |
+| Ctrl+Shift+D | the same, and the copies keep the noodles that fed the originals |
+| Ctrl+F | frame the selection; with nothing selected, an empty frame at the cursor (drag nodes into it while carrying them) |
 | Ctrl+C / V | copy, paste |
 | Delete, X | delete |
 | Ctrl+X | delete and reconnect: what fed the node is joined to what it fed |

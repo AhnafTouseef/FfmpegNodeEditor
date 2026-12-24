@@ -22,6 +22,16 @@ public sealed class PortViewModel : ObservableObject
 
     public NodeViewModel Owner { get; }
     public PortDefinition Definition { get; }
+
+    /// <summary>
+    /// The dynamic add socket (DAS): a dashed, dark-grey socket under the last real one. A noodle connected to it makes a real socket there
+    /// (and a new DAS appears below). It is not a real socket: it has no id in the workflow and is never listed, validated or compiled.
+    /// </summary>
+    public bool IsDynamicAdd { get; init; }
+
+    /// <summary>On a DAS output (Developer mode): the stream family a new socket will belong to.</summary>
+    public string? DasFamily { get; init; }
+
     public int Index { get; }
     public bool IsInput { get; }
 
@@ -112,11 +122,8 @@ public sealed class NodeViewModel : ObservableObject
     /// <summary>The rows the sockets use: all of them, or only the connected ones when collapsed.</summary>
     public int PortRows => Collapsed
         ? Math.Max(Inputs.Count(p => p.IsConnected), Outputs.Count(p => p.IsConnected))
-        : Math.Max(Inputs.Count(p => !p.IsFieldSocket), Outputs.Count + (CanAddSocket ? 1 : 0));   // field sockets live on their fields' rows
+        : Math.Max(Inputs.Count(p => !p.IsFieldSocket), Outputs.Count);   // field sockets live on their fields' rows
 
-    /// <summary>Developer mode on a node with numbered stream sockets: a "+" row is drawn under the outputs.</summary>
-    public bool CanAddSocket { get; internal set; }
-    public bool ShowsAddSocket => CanAddSocket && !Collapsed;
     public double Height => Collapsed ? NodeLayout.CollapsedHeightFor(PortRows) : NodeLayout.HeightFor(PortRows, BodyHeight);
 
     /// <summary>Every visible setting, in definition order. The inspector shows this same list, so both always agree.</summary>
@@ -129,13 +136,28 @@ public sealed class NodeViewModel : ObservableObject
 
     /// <summary>The height of the settings area inside the node: ordinary settings, then a heading and (when open) the advanced ones.</summary>
     public double BodyHeight => Collapsed ? 0 :
-        RampHeight + PrimarySettings.Count * NodeLayout.SettingRowHeight
+        RampHeight + ResultHeight + PrimarySettings.Count * NodeLayout.SettingRowHeight
         + (AdvancedSettings.Count > 0 ? NodeLayout.SectionHeight + (AdvancedOpen ? AdvancedSettings.Count * NodeLayout.SettingRowHeight : 0) : 0);
 
     /// <summary>"time" or "normalized" while the node shows its ramp slider; otherwise null.</summary>
     public string? RampMode { get; internal set; }
     public bool HasRamp => !Collapsed && RampMode is not null;
     public double RampHeight => HasRamp ? NodeLayout.RampRowHeight : 0;
+
+    /// <summary>Inspection nodes (Measure Volume, Detect Silence…) show what they found inside the node.</summary>
+    public bool IsInspection => Definition?.Category == NodeCategory.Analysis && Definition.IsSink;
+    public AnalysisState? Analysis { get; private set; }
+    public bool HasResult => !Collapsed && IsInspection;
+    public double ResultHeight => HasResult ? NodeLayout.ResultHeightFor(ResultLineCount) : 0;
+    public int ResultLineCount => Math.Clamp(Analysis?.Lines.Count ?? 1, 1, NodeLayout.MaxResultLines);
+
+    internal void SetAnalysis(AnalysisState state)
+    {
+        var before = ResultHeight;
+        Analysis = state;
+        Raise(nameof(Analysis));
+        if (Math.Abs(before - ResultHeight) > 0.01) RaiseSizeChanged();
+    }
 
     public double BodyTop => NodeLayout.BodyTop(Y, PortRows);
 

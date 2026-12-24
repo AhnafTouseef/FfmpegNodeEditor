@@ -264,7 +264,7 @@ public sealed class PreviewViewModel : ObservableObject, IDisposable
     private static string KeyOf(IReadOnlyList<PreviewPlan> plans) =>
         string.Join("&", plans.Select(p => $"{p.Signature}|{p.EffectiveQuality}|{p.Live?.RangeStart}|{p.Live?.RangeLength}"));
 
-    private async Task<bool> OpenAsync(IReadOnlyList<PreviewPlan> plans, int generation)
+    private async Task<bool> OpenAsync(IReadOnlyList<PreviewPlan> plans, int generation, bool play = true)
     {
         var ffmpeg = _ffmpegPath() ?? FfmpegTools.FindFfmpeg();
         if (ffmpeg is null) { Fail("ffmpeg was not found. Install FFmpeg or set FFMPEG_PATH."); return false; }
@@ -281,11 +281,11 @@ public sealed class PreviewViewModel : ObservableObject, IDisposable
         Raise(nameof(SlotCount)); Raise(nameof(ViewerId));
         Status = plans.Count == 2 ? "Comparing A (left / before) with B (right / after)." : "Playing live: pictures and sound are made as you watch.";
         if (player.AudioNote is { } note) Status += " " + note;
-        await player.PlayAsync();
+        if (play) await player.PlayAsync();
         return true;
     }
 
-    /// <summary>Starts the Viewer(s) again after the graph or a setting changed, keeping the place and whether it was playing.</summary>
+    /// <summary>Evaluates the Viewer(s) again from the start after the graph or a setting changed, keeping whether it was playing.</summary>
     public async Task<bool> RefreshAsync()
     {
         if (_viewerA is not { } a || _player is null) return false;
@@ -301,15 +301,11 @@ public sealed class PreviewViewModel : ObservableObject, IDisposable
             plans.Add(second);
         }
         if (KeyOf(plans) == _playingKey) return true;                       // nothing that matters changed: keep playing undisturbed
-        var ok = await _player.RestartAsync(plans);
-        if (generation != _generation) return false;
-        if (!ok) { Status = "The change could not be played, so the last working view carries on: " + (_player.Error ?? "FFmpeg did not produce a picture."); return false; }
-        Duration = _player.Duration;
-        _playingKey = KeyOf(plans);
-        HasMedia = true;
-        MediaChanged?.Invoke();
-        Status = plans.Count == 2 ? "Comparing A (left / before) with B (right / after)." : "Playing live: pictures and sound are made as you watch.";
-        return true;
+        // Every change that matters starts the view again from the beginning (a node before the Viewer may have changed what the first
+        // second even is, e.g. a Trim), and keeps whether it was playing or paused.
+        var wasPlaying = _player.IsPlaying;
+        Status = "Updating…";
+        return await OpenAsync(plans, generation, wasPlaying);
     }
 
     private void ScheduleRefresh()

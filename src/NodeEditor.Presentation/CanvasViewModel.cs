@@ -1,3 +1,4 @@
+using NodeEditor.Core.Library;
 using System.Collections.ObjectModel;
 using NodeEditor.Core.Graph;
 using NodeEditor.Core.Nodes;
@@ -49,6 +50,9 @@ public sealed partial class CanvasViewModel : ObservableObject
     /// <summary>Raised whenever anything the canvas draws has changed. A renderer just redraws.</summary>
     public event Action? Invalidated;
     private void Invalidate() => Invalidated?.Invoke();
+
+    /// <summary>Redraw after something outside the graph changed what a node shows (an inspection result).</summary>
+    public void Redraw() => Invalidate();
 
     public string Status { get => _status; private set => Set(ref _status, value); }
     /// <summary>The last pair of sockets the user tried to connect and was refused, so "why?" can be answered without asking again.</summary>
@@ -102,6 +106,9 @@ public sealed partial class CanvasViewModel : ObservableObject
         Invalidate();
     }
 
+    /// <summary>The id of the dynamic add socket's stand-in port. No workflow connection ever uses it.</summary>
+    internal const string DasId = "\u0001add";
+
     private void RebuildPortsIfNeeded(NodeViewModel vm)
     {
         if (vm.Definition is null) return;
@@ -114,10 +121,25 @@ public sealed partial class CanvasViewModel : ObservableObject
             ? UpstreamMedia.Find(Workflow, _catalog, p => _media.Get(p), vm.Id, bundle)
             : path is null ? null : _media.Get(path);
         var outputs = PortVisibility.Outputs(vm.Definition, settings, Mode, info, PortVisibility.ConnectedOutputs(Workflow, vm.Id));
-        var canAdd = Mode == WorkflowMode.Export && vm.Definition.OutputFamilies.Any(f => !f.OnlyWhenConnected);
-        var signature = string.Join(";", inputs.Select(p => $"i:{p.Id}:{p.Type.Id}:{p.DisplayName}"))
-                      + "|" + string.Join(";", outputs.Select(p => $"o:{p.Id}:{p.Type.Id}:{p.DisplayName}"))
-                      + (canAdd ? "|+" : "");
+        // Dynamic add sockets: one under the last grown input, and (Developer mode) one under the numbered stream outputs.
+        var spec = vm.Definition.DynamicInput;
+        var inputDas = spec is not null && spec.CurrentIds(settings).Count < spec.Max
+            ? new PortDefinition(DasId, "", spec.DasType, Optional: true) { Help = "Dynamic socket." } : null;
+        var outputFamily = Mode == WorkflowMode.Export
+            ? vm.Definition.OutputFamilies.FirstOrDefault(f => !f.OnlyWhenConnected && f.Count(settings) < PortFamily.Max) : null;
+        var outputDas = outputFamily is null ? null : new PortDefinition(DasId, "", outputFamily.Port(outputFamily.Count(settings) + 1).Type, Optional: true) { Help = "Dynamic socket." };
+        var inputList = inputs.ToList();
+        var dasAt = inputList.Count;
+        if (spec is not null && inputDas is not null)
+        {
+            var grown = spec.CurrentIds(settings).ToHashSet();
+            dasAt = inputList.FindLastIndex(p => grown.Contains(p.Id)) + 1;
+            inputList.Insert(dasAt, inputDas);
+        }
+        var outputList = outputs.ToList();
+        if (outputDas is not null) outputList.Add(outputDas);
+        var signature = string.Join(";", inputList.Select(p => $"i:{p.Id}:{p.Type.Id}:{p.DisplayName}"))
+                      + "|" + string.Join(";", outputList.Select(p => $"o:{p.Id}:{p.Type.Id}:{p.DisplayName}"));
         if (signature == vm.PortSignature) return;
 
         string Tip(PortDefinition p, bool isInput)
@@ -130,9 +152,10 @@ public sealed partial class CanvasViewModel : ObservableObject
             return $"{quick}\n{a.DisplayName}: {(a.Cardinality == NodeEditor.Core.Sockets.Cardinality.Many ? "a collection (combined)" : "an individual item")}{extra}";
         }
 
-        vm.Inputs = inputs.Select((p, i) => new PortViewModel(vm, p, i, true) { Tooltip = Tip(p, true) }).ToList();
-        vm.Outputs = outputs.Select((p, i) => new PortViewModel(vm, p, i, false) { Tooltip = Tip(p, false) }).ToList();
-        vm.CanAddSocket = canAdd;
+        const string DasTip = "Dynamic socket (dashed): connect a noodle here and a new socket is made for it, with a new dashed socket below.\nSockets are removed from the N panel; disconnecting a noodle keeps its socket.";
+        vm.Inputs = inputList.Select((p, i) => new PortViewModel(vm, p, i, true) { Tooltip = p.Id == DasId ? DasTip : Tip(p, true), IsDynamicAdd = p.Id == DasId }).ToList();
+        vm.Outputs = outputList.Select((p, i) => new PortViewModel(vm, p, i, false)
+            { Tooltip = p.Id == DasId ? DasTip : Tip(p, false), IsDynamicAdd = p.Id == DasId, DasFamily = p.Id == DasId ? outputFamily?.Prefix : null }).ToList();
         vm.PortSignature = signature;
     }
 
@@ -342,6 +365,34 @@ public sealed partial class CanvasViewModel : ObservableObject
         return vm;
     }
 
+    private static readonly HashSet<string> ImageExtensions = new(StringComparer.OrdinalIgnoreCase) { ".png", ".jpg", ".jpeg", ".bmp", ".webp", ".tif", ".tiff" };
+    private static readonly HashSet<string> SubtitleExtensions = new(StringComparer.OrdinalIgnoreCase) { ".srt", ".ass", ".ssa", ".vtt" };
+
+    /// <summary>Which input node a dropped file belongs to: a picture, a subtitle file, or (anything else) a media file.</summary>
+    public static string InputNodeFor(string path)
+    {
+        var ext = System.IO.Path.GetExtension(path);
+        return ImageExtensions.Contains(ext) ? ExtendedNodeIds.ImageInput : SubtitleExtensions.Contains(ext) ? ExtendedNodeIds.SubtitleInput : StandardNodeIds.MediaInput;
+    }
+
+    /// <summary>Drag and drop: one input node per file, filled in with its path and stacked downwards from the drop point, as one undo step. The new nodes are selected.</summary>
+    public IReadOnlyList<NodeViewModel> ImportFiles(IEnumerable<string> paths, double x, double y)
+    {
+        var added = new List<NodeViewModel>();
+        using (Editor.BeginGroup("Import media"))
+            foreach (var path in paths)
+            {
+                var node = Editor.AddNode(InputNodeFor(path), x, y);
+                Editor.SetSetting(node.Id, "path", path);
+                var vm = Nodes.FirstOrDefault(n => n.Id == node.Id);
+                if (vm is null) continue;
+                added.Add(vm);
+                y += vm.Height + 30;
+            }
+        SelectNodes(added.Select(n => n.Id).ToList());
+        return added;
+    }
+
     public void DeleteSelection()
     {
         if (_selected.Count == 0 && SelectedFrame is { } frame) { DeleteFrame(frame); return; }
@@ -351,10 +402,10 @@ public sealed partial class CanvasViewModel : ObservableObject
 
     public void DeleteConnection(ConnectionViewModel connection) => Editor.Disconnect(connection.Id);
 
-    public void DuplicateSelection(double offset = 40)
+    public void DuplicateSelection(double offset = 40, bool keepInputLinks = false)
     {
         if (_selected.Count == 0) return;
-        var copies = Editor.Duplicate(_selected.ToList(), offset, offset);
+        var copies = Editor.Duplicate(_selected.ToList(), offset, offset, keepInputLinks);
         _selected.Clear();
         foreach (var c in copies) _selected.Add(c.Id);
         ApplySelection();
@@ -366,11 +417,11 @@ public sealed partial class CanvasViewModel : ObservableObject
     // Moving: a whole drag is one undo step.
 
     /// <summary>Shift+D: copies the selection (exactly on top of it) and starts moving the copies, all as one undo step.</summary>
-    public void BeginDuplicateMove()
+    public void BeginDuplicateMove(bool keepInputLinks = false)
     {
         if (_selected.Count == 0) return;
         _moveScope ??= Editor.BeginGroup("Duplicate nodes");
-        DuplicateSelection(0);
+        DuplicateSelection(0, keepInputLinks);
         BeginMove();
     }
 
@@ -391,10 +442,12 @@ public sealed partial class CanvasViewModel : ObservableObject
         if (from.Owner == to.Owner)
             return new(false, "A node can't be connected to itself.");
 
+        if (from.IsDynamicAdd && to.IsDynamicAdd)
+            return new(false, "Both are dynamic add sockets.", "Connect a real socket to the dashed one.");
         var compat = SocketCompatibility.Check(from.Type, to.Type);
         if (!compat.IsCompatible)
         {
-            if (Editor.FindBridge(from.Owner.Id, from.Id, to.Owner.Id, to.Id) is { } bridge)
+            if (!from.IsDynamicAdd && !to.IsDynamicAdd && Editor.FindBridge(from.Owner.Id, from.Id, to.Owner.Id, to.Id) is { } bridge)
                 return new(true, $"{from.Owner.Title} · {from.Name}  →  {to.Owner.Title} · {to.Name}",
                     $"A '{bridge.DisplayName}' node will be added between them to convert the data.");
             var (message, hint) = Explanations.ForConnection(compat, from.Type, to.Type,
@@ -402,7 +455,7 @@ public sealed partial class CanvasViewModel : ObservableObject
             return new(false, message, hint);
         }
 
-        var incoming = Workflow.IncomingTo(to.Owner.Id, to.Id).ToList();
+        var incoming = to.IsDynamicAdd ? new List<Connection>() : Workflow.IncomingTo(to.Owner.Id, to.Id).ToList();
         if (incoming.Any(c => c.FromNode == from.Owner.Id && c.FromPort == from.Id))
             return new(false, "These two sockets are already connected.");
         if (Workflow.WouldCreateCycle(from.Owner.Id, to.Owner.Id))
@@ -485,7 +538,10 @@ public sealed partial class CanvasViewModel : ObservableObject
             }
             var (from, to) = (draft.Source, target);
             if (!feedback.CanConnect) LastRefused = (from, to);
-            result = Editor.TryConnectWithBridge(from.Owner.Id, from.Id, to.Owner.Id, to.Id, out var bridge);
+            NodeInstance? bridge = null;
+            if (to.IsDynamicAdd) result = Editor.TryConnectNewInput(from.Owner.Id, from.Id, to.Owner.Id);
+            else if (from.IsDynamicAdd && from.DasFamily is { } family) result = Editor.TryConnectNewOutput(from.Owner.Id, family, to.Owner.Id, to.Id);
+            else result = Editor.TryConnectWithBridge(from.Owner.Id, from.Id, to.Owner.Id, to.Id, out bridge);
             Status = result.Success
                 ? feedback.Message + (bridge is null ? "" : $"  (added '{Catalog.Find(bridge.TypeId)?.DisplayName}' between them)")
                 : result.Problem is { } p ? p.Message + (p.Hint is null ? "" : "  " + p.Hint) : "Could not connect.";

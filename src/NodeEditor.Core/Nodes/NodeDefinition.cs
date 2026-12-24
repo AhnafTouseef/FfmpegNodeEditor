@@ -152,6 +152,9 @@ public enum ColorStyle
 
 public sealed record ChoiceOption(string Value, string Label, string? Help = null);
 
+/// <summary>What a setting's dynamic options may depend on: the node's settings and the inspected file (null when it is unknown, as in Developer mode).</summary>
+public sealed record DynamicChoiceContext(SettingsReader Settings, NodeEditor.Media.MediaInfo? Media, WorkflowMode Mode);
+
 /// <summary>Show the setting only while another setting has a given value (UI hint, never affects validity by itself).</summary>
 public sealed record SettingCondition(string SettingId, object Value);
 
@@ -188,6 +191,16 @@ public sealed record SettingDefinition(string Id, string DisplayName, SettingKin
     /// <summary>Quick help for this setting; becomes its documentation entry unless one is written separately.</summary>
     public string? Help { get; init; }
     public string? DetailedHelp { get; init; }
+
+    /// <summary>
+    /// A text field that turns into a dropdown when the options can be worked out: from the node's other settings and the inspected file
+    /// behind the input named by <see cref="ChoicesPort"/>. Returning null leaves it an ordinary text field (nothing to offer yet).
+    /// </summary>
+    public Func<DynamicChoiceContext, IReadOnlyList<ChoiceOption>?>? ChoicesFrom { get; init; }
+    /// <summary>The input whose upstream file <see cref="ChoicesFrom"/> looks at.</summary>
+    public string? ChoicesPort { get; init; }
+    /// <summary>When this setting changes, the setting with this id is set to its first dynamic option (a value that fitted the old choice rarely fits the new one).</summary>
+    public string? ResetsOnChange { get; init; }
 
     public string ResolveDocId(string nodeTypeId) => DocId ?? $"setting/{nodeTypeId}/{Id}";
 
@@ -242,7 +255,23 @@ public sealed record NodeHelp(string Quick, string What, string Why, string When
 /// <summary>An output file is a destination folder plus a file name, joined here. Nodes and the compiler only ever see the joined path.</summary>
 public static class OutputPaths
 {
-    public const string PathId = "path", FolderId = "folder", NameId = "name";
+    public const string PathId = "path", FolderId = "folder", NameId = "name", ContainerId = "container";
+
+    /// <summary>
+    /// Splits a typed file name and the chosen container into the name (no extension) and the container to use. An extension typed in the
+    /// name that is one of the known containers is respected (so projects saved before the dropdown existed, and graphs built in code,
+    /// keep the file they always meant); the editor moves such an extension into the dropdown as soon as it is typed.
+    /// </summary>
+    public static (string Name, string Container) Resolve(string? typedName, string? chosen, IEnumerable<string> known, string fallback)
+    {
+        var name = (typedName ?? "").Trim();
+        var knownSet = new HashSet<string>(known, StringComparer.OrdinalIgnoreCase);
+        var slash = name.LastIndexOfAny(new[] { '/', '\\' });
+        var dot = name.LastIndexOf('.');
+        var ext = dot > slash + 1 && dot < name.Length - 1 ? name[(dot + 1)..] : null;
+        if (ext is not null && knownSet.Contains(ext)) return (name[..dot], ext.ToLowerInvariant());
+        return (name, string.IsNullOrWhiteSpace(chosen) ? fallback : chosen.Trim().ToLowerInvariant());
+    }
 
     public static string Combine(string? folder, string? name)
     {
@@ -285,6 +314,32 @@ public static class OutputPaths
             }
             node.Settings.Remove(PathId);
         }
+        // Outputs that have a Container dropdown: a project saved before it existed carries the extension in the name; move it over.
+        foreach (var node in workflow.Nodes)
+        {
+            var def = catalog.Find(node.TypeId);
+            if (def?.FindSetting(ContainerId) is not { Choices: { Count: > 0 } choices } cdef || def.FindSetting(NameId) is null) continue;
+            if (node.Settings.TryGetValue(ContainerId, out var have) && have is string { Length: > 0 }) continue;
+            if (!node.Settings.TryGetValue(NameId, out var rawName) || rawName is not string { Length: > 0 } typed) continue;
+            var (bare, container) = Resolve(typed, null, choices.Select(o => o.Value), Convert.ToString(cdef.Default, System.Globalization.CultureInfo.InvariantCulture) ?? "");
+            if (bare == typed.Trim()) continue;                  // no known extension in the name: the default container applies
+            node.Settings[NameId] = bare; node.Settings[ContainerId] = container;
+            converted++;
+        }
+        // Combine Streams into Clip used to have fixed "video" and "audio" sockets; they are now the numbered video1 and audio1.
+        foreach (var node in workflow.Nodes)
+        {
+            if (catalog.Find(node.TypeId)?.DynamicInput is not { IsKinded: true }) continue;
+            foreach (var old in workflow.Connections.Where(c => c.ToNode == node.Id && c.ToPort is "video" or "audio").ToList())
+            {
+                workflow.RemoveConnection(old.Id);
+                workflow.AddExistingConnection(new NodeEditor.Core.Graph.Connection
+                {
+                    Id = old.Id, FromNode = old.FromNode, FromPort = old.FromPort, ToNode = old.ToNode, ToPort = old.ToPort + "1", Order = old.Order, Waypoints = old.Waypoints,
+                });
+                converted++;
+            }
+        }
         return converted;
     }
 
@@ -317,7 +372,14 @@ public sealed class SettingsReader
         {
             if (!IsSetRaw(OutputPaths.FolderId) && !IsSetRaw(OutputPaths.NameId) && _values.TryGetValue(OutputPaths.PathId, out var legacy) && legacy is string { Length: > 0 })
                 return legacy;                                   // a project saved before the split: still means the same file
-            var combined = OutputPaths.Combine(String(OutputPaths.FolderId), String(OutputPaths.NameId));
+            var name = String(OutputPaths.NameId);
+            if (_defs.TryGetValue(OutputPaths.ContainerId, out var cdef) && cdef.Choices is { Count: > 0 } && name.Trim().Length > 0)
+            {
+                var chosen = IsSetRaw(OutputPaths.ContainerId) ? String(OutputPaths.ContainerId) : null;
+                var (bare, container) = OutputPaths.Resolve(name, chosen, cdef.Choices.Select(o => o.Value), Convert.ToString(cdef.Default, CultureInfo.InvariantCulture) ?? "");
+                name = bare + "." + container;
+            }
+            var combined = OutputPaths.Combine(String(OutputPaths.FolderId), name);
             return combined.Length == 0 ? null : combined;
         }
         if ((id == OutputPaths.FolderId || id == OutputPaths.NameId) && !IsSetRaw(id)
@@ -405,6 +467,9 @@ public abstract class NodeDefinition
     /// <summary>Numbered per-stream output sockets (empty for most nodes).</summary>
     public virtual IReadOnlyList<PortFamily> OutputFamilies => Array.Empty<PortFamily>();
 
+    /// <summary>Set on nodes whose inputs grow through a dynamic add socket (DAS); null for all others.</summary>
+    public virtual DynamicInputSpec? DynamicInput => null;
+
     /// <summary>
     /// Finds an output by id. A numbered socket the node does not currently list (a project saved with three audio sockets,
     /// opened where the node lists one) is still found, so its connection keeps working.
@@ -487,6 +552,8 @@ public sealed class NodeDef : NodeDefinition
     public IReadOnlyList<PortDefinition> OutputPorts { get; init; } = Array.Empty<PortDefinition>();
     public IReadOnlyList<PortFamily> Families { get; init; } = Array.Empty<PortFamily>();
     public Func<SettingsReader, IReadOnlyList<PortDefinition>>? DynamicInputs { get; init; }
+    /// <summary>Marks the node as growing through a DAS (see <see cref="DynamicInputSpec"/>); <see cref="DynamicInputs"/> still builds the sockets.</summary>
+    public DynamicInputSpec? DynamicSpec { get; init; }
     public IReadOnlyList<SettingDefinition> SettingList { get; init; } = Array.Empty<SettingDefinition>();
     public IReadOnlyList<string> KeywordList { get; init; } = Array.Empty<string>();
     public Action<NodeValidationContext>? Validator { get; init; }
@@ -521,6 +588,7 @@ public sealed class NodeDef : NodeDefinition
         Families.Count == 0 ? OutputPorts : ComposeOutputs(settings, f => f.Count(settings), _ => true);
 
     public override IReadOnlyList<PortFamily> OutputFamilies => Families;
+    public override DynamicInputSpec? DynamicInput => DynamicSpec;
 
     public override IReadOnlyList<PortDefinition> ComposeOutputs(SettingsReader settings, Func<PortFamily, int> countOf, Func<PortDefinition, bool> include)
     {

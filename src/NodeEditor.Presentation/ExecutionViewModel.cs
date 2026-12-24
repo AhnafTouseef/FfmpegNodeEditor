@@ -128,7 +128,7 @@ public sealed class ExecutionViewModel : ObservableObject
                 var command = job.ToCommandLine("ffmpeg", _shell);
                 blocks.Add(new CommandBlock(sink.Id, title, job.IsDraft ? "Needs a folder and a file name" : job.Kind switch
                 {
-                    JobKind.Analysis => "Press Run: measures the media, writes no file, result goes to the Run log",
+                    JobKind.Analysis => "Measures the media, writes no file; the result shows inside the node",
                     JobKind.Stream => "Streams until stopped",
                     _ => job.OutputPath ?? "",
                 }, command, job.IsDraft, false, notes, CodeHighlighter.Tokenize(command, _shell)));

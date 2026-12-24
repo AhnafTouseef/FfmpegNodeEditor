@@ -275,7 +275,10 @@ public class CanvasTests
             foreach (var i in inputs)
             {
                 var predicted = c.Evaluate(o, i);
-                var actual = c.Editor.TryConnectWithBridge(o.Owner.Id, o.Id, i.Owner.Id, i.Id, out _);
+                var actual = i.IsDynamicAdd && !o.IsDynamicAdd ? c.Editor.TryConnectNewInput(o.Owner.Id, o.Id, i.Owner.Id)
+                           : o.IsDynamicAdd && !i.IsDynamicAdd ? (o.DasFamily is null ? new ConnectResult(false) : c.Editor.TryConnectNewOutput(o.Owner.Id, o.DasFamily, i.Owner.Id, i.Id))
+                           : o.IsDynamicAdd || i.IsDynamicAdd ? new ConnectResult(false)
+                           : c.Editor.TryConnectWithBridge(o.Owner.Id, o.Id, i.Owner.Id, i.Id, out _);
                 if (predicted.CanConnect != actual.Success)
                     disagreements.Add($"{o.Owner.TypeName}.{o.Id} -> {i.Owner.TypeName}.{i.Id}: predicted {predicted.CanConnect}, editor {actual.Success}");
                 if (actual.Success) c.Editor.Undo();
@@ -323,9 +326,9 @@ public class CanvasTests
     {
         var c = Ui.NewCanvas();
         var cat = c.Add("clip.concat", 0, 0);
-        var before = cat.Inputs.Count(p => !p.Definition.IsValue);
+        var before = cat.Inputs.Count(p => !p.Definition.IsValue && !p.IsDynamicAdd);
         c.Editor.SetSetting(cat.Id, "inputCount", before + 2);
-        var clips = cat.Inputs.Where(p => !p.Definition.IsValue).ToList();
+        var clips = cat.Inputs.Where(p => !p.Definition.IsValue && !p.IsDynamicAdd).ToList();
         Assert.Equal(before + 2, clips.Count);
         Assert.True(cat.Height > NodeLayout.HeightFor(before));
         Assert.True(clips.Last().Y > clips.First().Y);

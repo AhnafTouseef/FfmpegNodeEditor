@@ -102,9 +102,9 @@ public sealed class NodeSearchViewModel : ObservableObject
         if (node is null || from is null) return node;
 
         // Connect to the first socket that fits; a node dropped on the input side is placed left of the point.
-        var port = (from.IsInput ? node.Outputs : node.Inputs).FirstOrDefault(p => from.IsInput
+        var port = (from.IsInput ? node.Outputs : node.Inputs).FirstOrDefault(p => !p.IsDynamicAdd && (from.IsInput
             ? SocketCompatibility.Check(p.Type, from.Type).IsCompatible
-            : SocketCompatibility.Check(from.Type, p.Type).IsCompatible);
+            : SocketCompatibility.Check(from.Type, p.Type).IsCompatible));
         if (port is not null)
         {
             var (a, b) = from.IsInput ? (port, from) : (from, port);

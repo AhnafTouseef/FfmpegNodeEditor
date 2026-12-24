@@ -124,6 +124,17 @@ public sealed partial class CanvasViewModel
         return Frames.FirstOrDefault(f => f.Id == frame.Id);
     }
 
+    /// <summary>Ctrl+F: a frame around the selected nodes, or, with nothing selected, an empty frame at the cursor to drop nodes into.</summary>
+    public FrameViewModel? CreateFrame(double x, double y, string title = "Frame")
+    {
+        if (_selected.Count > 0) return GroupSelection(title);
+        FrameBox frame;
+        using (Editor.BeginGroup("Add frame")) frame = Editor.AddFrame(title, x - 150, y - 100, 300, 200);
+        var vm = Frames.FirstOrDefault(f => f.Id == frame.Id);
+        if (vm is not null) SelectFrame(vm);
+        return vm;
+    }
+
     public void DeleteFrame(FrameViewModel frame) => Editor.RemoveFrame(frame.Id);
     public void SetFrameTitle(FrameViewModel frame, string title) { if (!string.IsNullOrWhiteSpace(title)) Editor.SetFrameTitle(frame.Id, title.Trim()); }
     public void SetFrameColor(FrameViewModel frame, string color) => Editor.SetFrameColor(frame.Id, color);
@@ -358,58 +369,47 @@ public sealed partial class CanvasViewModel
         return CanvasMenu(x, y);
     }
 
-    // ------------------------------------------------------------------ numbered stream sockets (Developer mode)
+    // ------------------------------------------------------------------ added sockets (DAS) and their removal
 
-    /// <summary>The node whose "+" row is under the point, if any.</summary>
-    public NodeViewModel? AddSocketAt(double x, double y)
+    /// <summary>A socket the user added with a dynamic add socket, which the N panel (or the node menu) can remove.</summary>
+    public sealed record RemovableSocket(string PortId, string Name, bool IsInput, bool Connected);
+
+    /// <summary>
+    /// The sockets of a node that can be removed: the grown inputs of a node with a dynamic add socket and, in Developer mode, the numbered
+    /// stream outputs. A socket the file defines (Studio mode) is not listed: it follows the file.
+    /// </summary>
+    public IReadOnlyList<RemovableSocket> RemovableSockets(NodeViewModel node)
     {
-        foreach (var n in Nodes)
+        var list = new List<RemovableSocket>();
+        if (node.Definition is not { } def) return list;
+        var settings = _catalog.Settings(node.Node);
+        if (def.DynamicInput is { } spec)
         {
-            if (!n.ShowsAddSocket) continue;
-            var (px, py) = NodeLayout.PortAnchor(n.X, n.Y, n.Outputs.Count, false, n.Width);
-            if (Math.Abs(y - py) <= 10 && x >= px - 112 && x <= px + 8) return n;
+            var ports = def.GetInputs(settings).ToDictionary(p => p.Id);
+            foreach (var id in spec.CurrentIds(settings))
+                list.Add(new RemovableSocket(id, ports.TryGetValue(id, out var d) ? d.DisplayName : id, true,
+                    Workflow.IncomingTo(node.Id, id).Any()));
         }
-        return null;
+        if (Mode == WorkflowMode.Export)
+            foreach (var family in def.OutputFamilies.Where(f => !f.OnlyWhenConnected))
+                for (var i = 1; i <= family.Count(settings); i++)
+                    list.Add(new RemovableSocket(family.IdFor(i), family.NameFor(i), false,
+                        Workflow.Connections.Any(c => c.FromNode == node.Id && c.FromPort == family.IdFor(i))));
+        return list;
     }
 
-    /// <summary>Adds a socket (or removes the last unconnected one) of a stream kind on a node. Entries are plain data for the shell.</summary>
-    public IReadOnlyList<MenuEntry> SocketMenu(NodeViewModel node)
+    /// <summary>Removes one added socket: its noodle goes with it and the sockets after it move up.</summary>
+    public void RemoveSocket(NodeViewModel node, string portId)
     {
-        var entries = new List<MenuEntry>();
-        if (node.Definition is not { } def) return entries;
-        var families = def.OutputFamilies.Where(f => !f.OnlyWhenConnected).ToList();     // older, combined-era families are not offered
-        if (families.Count == 0) return entries;
-        var reader = _catalog.Settings(node.Node);
-        foreach (var family in families)
-            entries.Add(new MenuEntry($"Add {family.DisplayName.ToLowerInvariant()} socket", () => AddSocket(node, family)));
-        entries.Add(MenuEntry.Separator);
-        foreach (var family in families)
-        {
-            var count = family.Count(reader);
-            if (count == 0) continue;
-            var last = family.IdFor(count);
-            var free = !Workflow.Connections.Any(c => c.FromNode == node.Id && c.FromPort == last);
-            entries.Add(new MenuEntry($"Remove {family.NameFor(count)}" + (free ? "" : "  (disconnect it first)"), () => RemoveSocket(node, family), free));
-        }
-        return entries;
-    }
-
-    public void AddSocket(NodeViewModel node, PortFamily family)
-    {
-        var id = Editor.AddSocket(node.Id, family.Prefix);
-        Status = id is null ? $"A node cannot have more than {PortFamily.Max} {family.DisplayName.ToLowerInvariant()} sockets." : $"Added {family.NameFor(int.Parse(id[family.Prefix.Length..]))}.";
-    }
-
-    public void RemoveSocket(NodeViewModel node, PortFamily family)
-    {
-        var count = family.Count(_catalog.Settings(node.Node));
-        Status = Editor.RemoveSocket(node.Id, family.Prefix) ? $"Removed {family.NameFor(count)}." : "That socket has a connection. Disconnect it first.";
+        var name = RemovableSockets(node).FirstOrDefault(s => s.PortId == portId)?.Name ?? portId;
+        Status = Editor.RemoveSocketById(node.Id, portId) ? $"Removed {name}." : "That socket cannot be removed.";
     }
 
     private IReadOnlyList<MenuEntry> NodeMenu(NodeViewModel node, double x, double y)
     {
         var many = _selected.Count > 1;
-        var socketItems = !many && node.CanAddSocket ? SocketMenu(node) : Array.Empty<MenuEntry>();
+        var socketItems = many ? new List<MenuEntry>() : RemovableSockets(node)
+            .Select(r => new MenuEntry($"Remove {r.Name}" + (r.Connected ? "  (disconnects its noodle)" : ""), () => RemoveSocket(node, r.PortId))).ToList();
         var items = new List<MenuEntry>
         {
             new(node.Collapsed && !many ? "Expand  (H)" : many && SelectedNodes.All(n => n.Collapsed) ? "Expand  (H)" : "Collapse  (H)", ToggleCollapseSelection),
@@ -442,7 +442,7 @@ public sealed partial class CanvasViewModel
         if (socketItems.Count > 0)
         {
             items.Add(MenuEntry.Separator);
-            items.Add(new("Sockets", null, true, socketItems));
+            items.Add(new("Added sockets", null, true, socketItems));
         }
         return items;
     }

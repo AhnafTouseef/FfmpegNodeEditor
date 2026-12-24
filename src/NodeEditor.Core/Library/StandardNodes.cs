@@ -36,8 +36,15 @@ public static class StandardNodes
         ("aac", "AAC"), ("libopus", "Opus"), ("libmp3lame", "MP3"), ("flac", "FLAC (lossless)"),
         ("libvorbis", "Vorbis"), ("ac3", "Dolby Digital (AC-3)"), ("pcm_s16le", "PCM 16-bit (WAV)")) with { DocId = "setting/shared/audio-codec" };
 
-    private static SettingDefinition AudioBitrate(string id) =>
-        SettingDefinition.Text(id, "Audio bitrate", "192k") with { DocId = "setting/shared/audio-bitrate", Unit = "bits/s (e.g. 192k)" };
+    /// <summary>Audio bitrates people actually pick, as a drop-down. Anything else can still be typed through the Extra FFmpeg arguments.</summary>
+    public static SettingDefinition BitrateChoice(string id, string dflt) =>
+        SettingDefinition.ChoiceH(id, "Audio bitrate", dflt, "Audio",
+            ("64k", "64 kbps", "Small files; fine for speech."), ("96k", "96 kbps", "Speech and low-quality music."),
+            ("128k", "128 kbps", "Acceptable music quality; the streaming standard."), ("160k", "160 kbps", "Good music quality."),
+            ("192k", "192 kbps", "High quality; a safe default."), ("256k", "256 kbps", "Very high quality."), ("320k", "320 kbps", "The highest MP3 quality; large files."))
+        with { DocId = "setting/shared/audio-bitrate" };
+
+    private static SettingDefinition AudioBitrate(string id) => BitrateChoice(id, "192k");
 
     private static SettingDefinition ExtraArgs() =>
         SettingDefinition.Text("extraArgs", "Extra FFmpeg arguments", "") with { DocId = "setting/shared/extra-args", Advanced = true };
@@ -45,8 +52,23 @@ public static class StandardNodes
     /// <summary>Where an output goes: the folder to save in and the file name. They are joined into the path the compiler uses.</summary>
     internal static SettingDefinition OutFolder() =>
         SettingDefinition.Folder("folder", "Folder") with { Socket = true, Help = "The folder the result is saved in. It is created when the job runs if it does not exist." };
-    internal static SettingDefinition OutName(string help = "The file name including its extension, such as result.mp4. The extension picks the format.") =>
+    internal static SettingDefinition OutName(string help = "The file name without its extension, such as result. The Container choice next to it adds the extension and picks the format.") =>
         SettingDefinition.Text("name", "File name", "") with { Socket = true, Help = help };
+
+    /// <summary>The file format of an output, chosen from a list instead of typed after the name.</summary>
+    internal static SettingDefinition OutContainer(string group, string dflt, params (string Value, string Label, string Help)[] options) =>
+        SettingDefinition.ChoiceH("container", "Container", dflt, group, options) with { Help = "The file format the result is written as. It becomes the file's extension." };
+
+    private static readonly (string, string, string)[] VideoContainers =
+    {
+        ("mp4", "MP4", "Plays almost everywhere: phones, browsers, TVs. The usual choice."),
+        ("mkv", "MKV (Matroska)", "Holds nearly any codec, many audio tracks and subtitles."),
+        ("mov", "MOV (QuickTime)", "Apple and editing-software friendly."),
+        ("webm", "WebM", "For the web: VP8/VP9/AV1 video with Opus or Vorbis audio."),
+        ("avi", "AVI", "Old format, widely readable."),
+        ("ts", "TS (MPEG transport stream)", "Broadcast and streaming segments."),
+    };
+    internal static (string, string, string)[] VideoContainerChoices => VideoContainers;
     private static SettingDefinition Overwrite() => SettingDefinition.Bool("overwrite", "Overwrite existing file", true) with { DocId = "setting/shared/overwrite" };
     private static SettingDefinition FastStart() => SettingDefinition.Bool("faststart", "Fast start (MP4/MOV)", true) with { DocId = "setting/shared/faststart", Advanced = true };
 
@@ -182,13 +204,14 @@ public static class StandardNodes
         catalog.Register(new NodeDef(ClipConcat, "Concatenate Clips", NodeCategory.ClipEditing)
         {
             KeywordList = new[] { "join", "append", "sequence", "merge", "combine", "one after another" },
-            DynamicInputs = s => Enumerable.Range(1, Math.Clamp(s.Int("inputCount"), 1, 64))
-                .Select(i => new PortDefinition($"clip{i}", $"Clip {i}", SocketType.Clip, DocId: "port/clip.concat/in/clip"))
+            DynamicSpec = new DynamicInputSpec { Setting = "inputCount", Max = 32, IdOf = i => $"clip{i}", SocketType = SocketType.Clip, Noun = "clip" },
+            DynamicInputs = s => Enumerable.Range(1, Math.Clamp(s.Int("inputCount"), 0, 32))
+                .Select(i => new PortDefinition($"clip{i}", $"Clip {i}", SocketType.Clip, Optional: true, DocId: "port/clip.concat/in/clip"))
                 .ToList(),
             OutputPorts = new[] { new PortDefinition("clip", "Clip", SocketType.Clip) },
             SettingList = new[]
             {
-                SettingDefinition.Int("inputCount", "Number of clips", 2, 2, 32),
+                SettingDefinition.Int("inputCount", "Number of clips", 1, 0, 32) with { Hidden = true },
                 SettingDefinition.Bool("normalize", "Match clips to a common format", true),
                 SettingDefinition.Int("width", "Target width (0 = first clip)", 0, 0, 16384) with { Advanced = true, Unit = "px" },
                 SettingDefinition.Int("height", "Target height (0 = first clip)", 0, 0, 16384) with { Advanced = true, Unit = "px" },
@@ -206,7 +229,7 @@ public static class StandardNodes
             InputPorts = new[] { new PortDefinition("clip", "Clip", SocketType.Clip) },
             SettingList = new[]
             {
-                OutFolder(), OutName(), Overwrite(),
+                OutFolder(), OutName(), OutContainer("container-video", "mp4", VideoContainers), Overwrite(),
                 VideoCodec("videoCodec"), Quality(), Preset(), PixelFormat(),
                 AudioCodec("audioCodec"), AudioBitrate("audioBitrate"),
                 FastStart(), ExtraArgs(),
@@ -223,7 +246,15 @@ public static class StandardNodes
                 new PortDefinition("chapters", "Chapters", SocketType.Chapters, Optional: true),
                 new PortDefinition("metadata", "Metadata", SocketType.Metadata, Optional: true),
             },
-            SettingList = new[] { OutFolder(), OutName(), Overwrite(), FastStart(), ExtraArgs() },
+            SettingList = new[]
+            {
+                OutFolder(), OutName(),
+                OutContainer("container-mux", "mp4", VideoContainers.Concat(new[]
+                {
+                    ("mka", "MKA (Matroska audio)", "Audio only, any codec."), ("m4a", "M4A (audio)", "Audio only, AAC family."),
+                }).ToArray()),
+                Overwrite(), FastStart(), ExtraArgs(),
+            },
             Validator = ValidateMux,
         });
 
@@ -292,11 +323,39 @@ public static class StandardNodes
             SettingDefinition.Choice("mode", "Select by", StreamSelector.Position, "stream-select-mode",
                 (StreamSelector.Position, "Track number"), (StreamSelector.Index, "Stream index"),
                 (StreamSelector.Language, "Language"), (StreamSelector.Title, "Title"), (StreamSelector.Default, "Default flag"))
-                with { DocId = "setting/stream.select/mode" },
-            SettingDefinition.Text("value", "Value", "1") with { DocId = "setting/stream.select/value" },
+                with { DocId = "setting/stream.select/mode", ResetsOnChange = "value" },
+            SettingDefinition.Text("value", "Value", "1") with { DocId = "setting/stream.select/value", ChoicesPort = "collection", ChoicesFrom = ctx => SelectorChoices(ctx, kind) },
         },
         Validator = ctx => ValidateSelector(ctx, kind),
     };
+
+    /// <summary>
+    /// The value field of Select Stream follows "Select by": the tracks of the file with their names, the stream indices, the languages the
+    /// file has, or its titles. Without an inspected file only the languages can be offered (a list of common ones). Null: keep a text box.
+    /// </summary>
+    internal static IReadOnlyList<ChoiceOption>? SelectorChoices(DynamicChoiceContext ctx, MediaKind kind)
+    {
+        var mode = ctx.Settings.String("mode");
+        var streams = ctx.Media?.OfKind(kind).ToList();
+        switch (mode)
+        {
+            case StreamSelector.Position when streams is { Count: > 0 }:
+                return streams.Select((s, i) => new ChoiceOption((i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), $"{i + 1} · {StreamLabels.Label(s)}")).ToList();
+            case StreamSelector.Index when streams is { Count: > 0 }:
+                return streams.Select(s => new ChoiceOption(s.Index.ToString(System.Globalization.CultureInfo.InvariantCulture), $"{s.Index} · {StreamLabels.Label(s)}")).ToList();
+            case StreamSelector.Language when streams is { Count: > 0 }:
+                return streams.Where(s => !string.IsNullOrWhiteSpace(s.Language)).Select(s => s.Language!.Trim()).Distinct(StringComparer.OrdinalIgnoreCase)
+                    .Select(code => new ChoiceOption(code, StreamLabels.LanguageName(code) is { } n && n != code ? $"{n} ({code})" : code)).ToList()
+                    is { Count: > 0 } found ? found : null;
+            case StreamSelector.Language:
+                return StreamLabels.CommonLanguages.Select(c => new ChoiceOption(c.Code, $"{c.Name} ({c.Code})")).ToList();
+            case StreamSelector.Title when streams is { Count: > 0 }:
+                return streams.Where(s => !string.IsNullOrWhiteSpace(s.Title)).Select(s => s.Title!.Trim()).Distinct(StringComparer.OrdinalIgnoreCase)
+                    .Select(t => new ChoiceOption(t, t)).ToList() is { Count: > 0 } titles ? titles : null;
+            default:
+                return null;
+        }
+    }
 
     private static void ValidateMediaInput(NodeValidationContext ctx)
     {
@@ -392,9 +451,9 @@ public static class StandardNodes
 
     private static void ValidateConcat(NodeValidationContext ctx)
     {
-        var count = ctx.Settings.Int("inputCount");
-        if (count is < 2 or > 32)
-            ctx.Error("SETTING_INVALID", "Concatenate needs between 2 and 32 clips.", null, "inputCount");
+        var connected = Enumerable.Range(1, 32).Count(i => ctx.IsConnected($"clip{i}"));
+        if (connected < 2)
+            ctx.Error("NOTHING_CONNECTED", "Concatenate needs at least two clips.", "Connect clips to the sockets; the dashed socket at the bottom adds another.", "clip1");
 
         int w = ctx.Settings.Int("width"), h = ctx.Settings.Int("height");
         if ((w > 0) != (h > 0))

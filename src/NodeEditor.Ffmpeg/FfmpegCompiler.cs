@@ -126,7 +126,7 @@ public sealed class FfmpegCompiler
             var reader = SettingsReader.For(node, def);
             if (reader.OptionalString(OutputPaths.PathId) is not null) continue;      // a complete destination: nothing to stand in for
             if (reader.OptionalString(OutputPaths.FolderId) is null) node.Settings[OutputPaths.FolderId] = "<OUTPUT_FOLDER>";
-            if (reader.OptionalString(OutputPaths.NameId) is null) node.Settings[OutputPaths.NameId] = "<OUTPUT_NAME>" + DefaultExtension(node.TypeId);
+            if (reader.OptionalString(OutputPaths.NameId) is null) node.Settings[OutputPaths.NameId] = "<OUTPUT_NAME>" + (def.FindSetting(OutputPaths.ContainerId) is null ? DefaultExtension(node.TypeId) : "");
             drafted.Add(node.Id);
         }
         return copy;

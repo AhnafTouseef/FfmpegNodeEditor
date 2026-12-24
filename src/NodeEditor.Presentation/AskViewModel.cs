@@ -131,8 +131,8 @@ public sealed class AskViewModel : ObservableObject
 
     private void RefreshPorts()
     {
-        var outs = _canvas.Nodes.SelectMany(n => n.Outputs).ToList();
-        var ins = _canvas.Nodes.SelectMany(n => n.Inputs).ToList();
+        var outs = _canvas.Nodes.SelectMany(n => n.Outputs).Where(p => !p.IsDynamicAdd).ToList();
+        var ins = _canvas.Nodes.SelectMany(n => n.Inputs).Where(p => !p.IsDynamicAdd).ToList();
         if (!outs.SequenceEqual(OutputPorts)) { OutputPorts.Clear(); foreach (var p in outs) OutputPorts.Add(p); }
         if (!ins.SequenceEqual(InputPorts)) { InputPorts.Clear(); foreach (var p in ins) InputPorts.Add(p); }
         if (_canvas.LastRefused is { } last && (_out is null || !OutputPorts.Contains(_out)))

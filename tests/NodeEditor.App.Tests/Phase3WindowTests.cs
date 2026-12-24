@@ -263,7 +263,9 @@ internal static class Phase3WindowTests
         Check(frame.Right > rightBefore + 80 && frame.Right >= trim.Right, "the frame stretches while a node is dragged inside it");
         Shot(window, Path.Combine(shots, "52-frame-fit.png"));
         Drag(Screen(trim.X + 90, trim.Y + 12), Screen(trim.X + 90 + 700, trim.Y + 12 + 330));
-        Check(!c.Workflow.Frames.Single().Members.Contains(trim.Id), "dragging a node far out of the frame takes it out");
+        Check(c.Workflow.Frames.Single().Members.Contains(trim.Id), "dragging a member far away never takes it out of the frame");
+        c.SelectNodes(new[] { trim.Id }); c.RemoveSelectionFromFrames(); Render();
+        Check(!c.Workflow.Frames.Single().Members.Contains(trim.Id), "Alt+P (remove from frame) takes it out");
         c.Undo(); c.Undo(); Render();
         c.Undo(); Render();    // the frame and the first move
         foreach (var f in c.Frames.ToList()) c.Editor.RemoveFrame(f.Id);

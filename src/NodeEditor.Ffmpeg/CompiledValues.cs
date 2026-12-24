@@ -35,13 +35,24 @@ public sealed record ClipFormat(
 public abstract record CompiledValue;
 
 /// <summary>A whole clip: its picture and sound as decoded-capable references plus what is known about their format.</summary>
-public sealed record ClipValue(MediaRef? Video, MediaRef? Audio, ClipFormat Format) : CompiledValue;
+public sealed record ClipValue(MediaRef? Video, MediaRef? Audio, ClipFormat Format) : CompiledValue
+{
+    /// <summary>Streams beyond the first video and audio (more tracks, subtitles, data, attachments, chapters, tags) made by Combine Streams into Clip. Only Export Clip writes them.</summary>
+    public ClipExtras? Extras { get; init; }
+}
+
+/// <summary>Everything a combined clip carries besides its picture and sound.</summary>
+public sealed record ClipExtras(IReadOnlyList<EncodedStreamValue> Streams, ChaptersValue? Chapters, MetadataValue? Metadata);
 
 /// <summary>
 /// The streams of one kind in an input file. <paramref name="Known"/> holds the real streams when the
 /// file was inspected, otherwise it is null and selections are expressed symbolically.
 /// </summary>
-public sealed record StreamCollectionValue(int InputIndex, MediaKind Kind, IReadOnlyList<StreamInfo>? Known) : CompiledValue;
+public sealed record StreamCollectionValue(int InputIndex, MediaKind Kind, IReadOnlyList<StreamInfo>? Known) : CompiledValue
+{
+    /// <summary>Set by the Combine Streams nodes: single streams (possibly from different files) gathered in socket order. InputIndex is -1 then.</summary>
+    public IReadOnlyList<EncodedStreamValue>? Members { get; init; }
+}
 
 /// <summary>How a stream is written to the output: <c>-c:v:0 libx264 -crf:v:0 20 ...</c>.</summary>
 public sealed record EncoderSpec(MediaKind Kind, IReadOnlyList<KeyValuePair<string, string>> Options, IReadOnlyList<string> ExtraArguments);

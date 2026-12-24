@@ -72,6 +72,29 @@ internal static class SliderWindowTests
         window.MouseDown(CentreOf(freq), MouseButton.Left); window.MouseUp(CentreOf(freq), MouseButton.Left); Render();
         Check(freq.IsFocused, "a plain click (no movement) lets you type the value");
         window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null); Render();
+
+        // ---- step arrows and the cursor
+        {
+            var down = (Button)freq.InnerLeftContent!;
+            var up = freq.InnerRightContent as Button ?? ((Panel)freq.InnerRightContent!).Children.OfType<Button>().First();
+            canvas.Focus(); Render();                                  // leave the field, so it is not being edited
+            Check(freq.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.TextPresenter>().All(t => t.Cursor?.ToString() == new Cursor(StandardCursorType.SizeWestEast).ToString()),
+                "over a number field the cursor is the double-sided arrow, not the text cursor");
+            window.MouseMove(new Point(0, 0)); Render();
+            Check(up.Opacity == 0 && down.Opacity == 0, "the step arrows are hidden until the pointer is over the field");
+            window.MouseMove(CentreOf(freq)); Render();
+            Check(up.Opacity > 0 && down.Opacity > 0, "hovering the field shows the step arrows at both ends");
+            var n0 = setting.CurrentNumber; var u0 = c.Editor.UndoCount;
+            window.MouseMove(CentreOf(up)); Render();
+            window.MouseDown(CentreOf(up), MouseButton.Left); window.MouseUp(CentreOf(up), MouseButton.Left); Render();
+            Check(setting.CurrentNumber > n0 && !freq.IsFocused, $"the right arrow raises the value by a step ({n0} -> {setting.CurrentNumber}) without starting to type");
+            var n1 = setting.CurrentNumber;
+            window.MouseDown(CentreOf(down), MouseButton.Left); window.MouseUp(CentreOf(down), MouseButton.Left); Render();
+            Check(Math.Abs(setting.CurrentNumber - n0) < 1e-6 && setting.CurrentNumber < n1, "and the left arrow lowers it again");
+            setting.StepBy(1, fine: true); var fine = setting.CurrentNumber - n0; setting.StepBy(-1, fine: true);
+            setting.StepBy(1, coarse: true); var coarse = setting.CurrentNumber - n0; setting.StepBy(-1, coarse: true);
+            Check(fine > 0 && coarse > fine * 50, "Shift makes the step finer and Ctrl bigger");
+        }
         var s2 = new SettingViewModelProbe(setting);
         Check(s2.StaysInsideRange(), "a drag never goes outside the field's minimum and maximum");
 

@@ -44,7 +44,7 @@ public sealed class NodeValidationContext
             if (code == "PATH_REQUIRED")
             {
                 message = folderMissing ? "No destination folder has been chosen." : "No output name has been given.";
-                hint = folderMissing ? "Choose the folder the result should be saved in." : "Type a file name with its extension, such as result.mp4.";
+                hint = folderMissing ? "Choose the folder the result should be saved in." : "Type a file name, such as result. The Container choice adds the extension.";
             }
             settingId = folderMissing ? OutputPaths.FolderId : OutputPaths.NameId;
         }

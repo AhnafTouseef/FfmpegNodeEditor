@@ -438,6 +438,11 @@ public sealed partial class MainWindow : Window
         await dialog.ShowDialog(this);
     }
 
+    private void OnRemoveSocket(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is SocketItem item) item.Remove();
+    }
+
     private void OnBrowsePath(object? sender, RoutedEventArgs e)
     {
         if ((sender as Control)?.DataContext is SettingViewModel setting) _ = BrowseAsync(setting);

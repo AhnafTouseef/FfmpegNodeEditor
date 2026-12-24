@@ -106,6 +106,8 @@ public class AudioNodeTests
     {
         var e = Fx.NewEditor(WorkflowMode.Export);
         var mix = e.Add(AudioMix, ("weights", "1 2 3"));
+        var a = e.Add(ToneSource); var b = e.Add(ToneSource);
+        e.Link(a, "samples", mix, "samples1"); e.Link(b, "samples", mix, "samples2");
         Assert.Contains(e.Validate().Items, d => d.Message.Contains("2 inputs but 3 volumes"));
     }
 }

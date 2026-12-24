@@ -63,9 +63,8 @@ public class StreamSocketTests
     {
         var c = Ui.NewCanvas(WorkflowMode.Export);
         var n = c.Add(MediaInput, 100, 100);
-        Assert.False(n.ShowsAddSocket);
-        Assert.Null(c.AddSocketAt(n.Right - 20, n.Y + 60));
-        Assert.Empty(c.SocketMenu(n));
+        Assert.DoesNotContain(n.Outputs, p => p.IsDynamicAdd);                            // no dashed socket either
+        Assert.Empty(c.RemovableSockets(n));
         Assert.Equal(new[] { "clip", "video", "audio", "subtitle", "data", "attachments", "chapters", "metadata" }, n.Outputs.Select(p => p.Id).ToArray());
         Assert.All(n.Outputs.Where(p => p.Id != "clip" && p.Id != "chapters" && p.Id != "metadata"), p => Assert.Equal(NodeEditor.Core.Sockets.Cardinality.Many, p.Type.Cardinality));
     }
@@ -130,21 +129,16 @@ public class StreamSocketTests
     }
 
     [Fact]
-    public void The_canvas_offers_the_plus_on_a_separator_only_in_developer_mode()
+    public void The_canvas_offers_a_dashed_socket_on_a_separator_only_in_developer_mode()
     {
         var c = Ui.NewCanvas(WorkflowMode.Local);
         var n = c.Add(SeparateAudio, 100, 100);
-        Assert.False(n.ShowsAddSocket);
+        Assert.DoesNotContain(n.Outputs, p => p.IsDynamicAdd);
         c.Mode = WorkflowMode.Export;
-        Assert.True(n.ShowsAddSocket);
-        var rows = n.PortRows;
-        var add = c.SocketMenu(n).First(m => m.Header == "Add audio socket");
-        add.Invoke!();
-        Assert.Contains(n.Outputs, p => p.Id == "stream2");
-        Assert.Equal(rows + 1, n.PortRows);                                               // the node grew by one row
-        Assert.Contains(c.SocketMenu(n), m => m.Header.StartsWith("Remove Audio 2"));
+        Assert.True(n.Outputs[^1].IsDynamicAdd);
+        Assert.Equal(new[] { "stream1" }, n.Outputs.Where(p => !p.IsDynamicAdd).Select(p => p.Id).ToArray());   // one socket and a DAS
         c.Mode = WorkflowMode.Local;
-        Assert.False(n.ShowsAddSocket);
+        Assert.DoesNotContain(n.Outputs, p => p.IsDynamicAdd);
     }
 
     [Fact]
@@ -166,7 +160,6 @@ public class StreamSocketTests
         Assert.Contains(sep.Outputs, p => p.Id == "stream2");                             // the wired socket stays, so the wire is not lost
         Assert.DoesNotContain(sep.Outputs, p => p.Id == "stream3");
         Assert.Contains(c.Report.Items, d => d.Code == "STREAM_SOCKET_MISSING" && d.NodeId == sep.Id);
-        Assert.False(sep.CanAddSocket);
     }
 
     // ------------------------------------------------------------------ old projects

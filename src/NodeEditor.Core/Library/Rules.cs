@@ -142,6 +142,17 @@ public static class ContainerRules
         new ContainerInfo("opus", "opus", "Ogg Opus", AudioOnly: true, AudioCodecs: new HashSet<string> { "opus" }),
     }.ToDictionary(c => c.Extension, StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>"Automatic" means the codec that belongs with the file type; anything else is used as chosen.</summary>
+    public static string ResolveAudioCodec(string? choice, string path)
+    {
+        if (!string.IsNullOrEmpty(choice) && choice != "auto") return choice;
+        return ExtensionOf(path) switch
+        {
+            "mp3" => "libmp3lame", "flac" => "flac", "wav" => "pcm_s16le", "opus" => "libopus",
+            "ogg" or "oga" => "libvorbis", "ac3" => "ac3", _ => "aac",
+        };
+    }
+
     public static string? ExtensionOf(string path)
     {
         var ext = Path.GetExtension(path ?? "").TrimStart('.');

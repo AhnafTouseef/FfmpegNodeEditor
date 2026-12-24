@@ -76,9 +76,9 @@ public sealed partial class CanvasViewModel
     private static (string In, string Out)? FindInsertPorts(NodeViewModel node, ConnectionViewModel c)
     {
         var from = c.From!; var to = c.To!;
-        var input = node.Inputs.Where(p => p.IsShown && SocketCompatibility.Check(from.Type, p.Type).IsCompatible)
+        var input = node.Inputs.Where(p => p.IsShown && !p.IsDynamicAdd && SocketCompatibility.Check(from.Type, p.Type).IsCompatible)
             .OrderBy(p => p.Type.Equals(from.Type) ? 0 : 1).FirstOrDefault();
-        var output = node.Outputs.Where(p => p.IsShown && SocketCompatibility.Check(p.Type, to.Type).IsCompatible)
+        var output = node.Outputs.Where(p => p.IsShown && !p.IsDynamicAdd && SocketCompatibility.Check(p.Type, to.Type).IsCompatible)
             .OrderBy(p => p.Type.Equals(to.Type) ? 0 : 1).FirstOrDefault();
         return input is null || output is null ? null : (input.Id, output.Id);
     }
@@ -93,7 +93,7 @@ public sealed partial class CanvasViewModel
     public PortViewModel? ConnectTargetOnNode(PortViewModel source, double x, double y)
     {
         if (NodeAt(x, y) is not { } node || node == source.Owner) return null;
-        var candidates = (source.IsInput ? node.Outputs : node.Inputs).Where(p => p.IsShown && Evaluate(source, p).CanConnect).ToList();
+        var candidates = (source.IsInput ? node.Outputs : node.Inputs).Where(p => p.IsShown && !p.IsDynamicAdd && Evaluate(source, p).CanConnect).ToList();
         return candidates.FirstOrDefault(p => p.IsInput && !Workflow.IncomingTo(node.Id, p.Id).Any()) ?? candidates.FirstOrDefault();
     }
 

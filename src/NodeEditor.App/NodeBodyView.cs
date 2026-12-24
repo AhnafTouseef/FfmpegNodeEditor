@@ -44,8 +44,8 @@ public sealed class NodeBodyView : Border
     /// <summary>Rebuilds the controls when the list of settings or the Advanced section changed.</summary>
     public void Sync()
     {
-        string Key(SettingViewModel s) => s.IsDriven ? s.Id + "=" + s.DrivenText : s.Id;     // a field fed by a socket shows what arrives
-        var signature = string.Join(",", _node.PrimarySettings.Select(Key)) + "|" + string.Join(",", _node.AdvancedSettings.Select(Key)) + "|" + _node.AdvancedOpen + "|" + _node.RampMode;
+        string Key(SettingViewModel s) => (s.IsDriven ? s.Id + "=" + s.DrivenText : s.Id) + (s.ChoiceKey.Length > 0 ? "?" + s.ChoiceKey : "");     // a field fed by a socket shows what arrives
+        var signature = string.Join(",", _node.PrimarySettings.Select(Key)) + "|" + string.Join(",", _node.AdvancedSettings.Select(Key)) + "|" + _node.AdvancedOpen + "|" + _node.RampMode + "|" + ResultKey();
         if (signature == _signature) { _ramp?.Refresh(); return; }
         _signature = signature;
         Detach();
@@ -60,6 +60,38 @@ public sealed class NodeBodyView : Border
 
     private RampControl? _ramp;
     public RampControl? Ramp => _ramp;
+
+    private string ResultKey() => !_node.HasResult ? "" : _node.Analysis is { } a ? a.Phase + a.Title + string.Join("\n", a.Lines.Take(NodeLayout.MaxResultLines)) : "none";
+
+    /// <summary>The box at the bottom of an inspection node: what was found, or why nothing is shown yet.</summary>
+    private Control ResultPanel()
+    {
+        var a = _node.Analysis;
+        var phase = a?.Phase ?? AnalysisPhase.Waiting;
+        var accent = phase switch { AnalysisPhase.Ready => "#4CC38A", AnalysisPhase.Measuring => "#E5C07B", AnalysisPhase.Failed => "#F07178", _ => "#8D8F9B" };
+        var lines = a?.Lines ?? new[] { "Connect something to measure." };
+        var panel = new StackPanel { Spacing = 0 };
+        panel.Children.Add(new TextBlock
+        {
+            Name = "ResultTitle", Text = (phase == AnalysisPhase.Measuring ? "⏳ " : phase == AnalysisPhase.Ready ? "● " : "○ ") + (a?.Title ?? "Result"),
+            FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = new SolidColorBrush(Color.Parse(accent)), Height = NodeLayout.ResultHeaderHeight,
+            VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(0, 5, 0, 0),
+        });
+        foreach (var line in lines.Take(NodeLayout.MaxResultLines))
+            panel.Children.Add(new TextBlock
+            {
+                Text = line, FontSize = 11.5, Height = NodeLayout.ResultLineHeight, TextTrimming = TextTrimming.CharacterEllipsis,
+                Foreground = new SolidColorBrush(Color.Parse(phase == AnalysisPhase.Measuring ? "#8D8F9B" : "#D6DEEB")),
+            });
+        var box = new Border
+        {
+            Name = "AnalysisResult", Margin = new Thickness(FieldMargin - 4, 0, 6, 0), Padding = new Thickness(8, 0, 6, 0), Height = _node.ResultHeight - 4,
+            CornerRadius = new CornerRadius(5), Background = new SolidColorBrush(Color.Parse("#1B1E26")), BorderBrush = new SolidColorBrush(Color.Parse("#2F3541")),
+            BorderThickness = new Thickness(1), Child = panel, VerticalAlignment = VerticalAlignment.Top,
+        };
+        ToolTip.SetTip(box, "What this node measured. It updates by itself a moment after you change the graph.");
+        return new Border { Height = _node.ResultHeight, Padding = new Thickness(0, 2, 0, 0), Child = box };
+    }
 
     private Control Build()
     {
@@ -82,6 +114,7 @@ public sealed class NodeBodyView : Border
             stack.Children.Add(toggle);
             if (_node.AdvancedOpen) foreach (var s in _node.AdvancedSettings) stack.Children.Add(Row(s));
         }
+        if (_node.HasResult) stack.Children.Add(ResultPanel());
         return stack;
     }
 

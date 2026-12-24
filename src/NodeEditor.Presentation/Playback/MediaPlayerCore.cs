@@ -755,6 +755,18 @@ public sealed class MediaPlayerCore : IDisposable
         finally { StopSound(session); }
     }
 
+    /// <summary>A 16-bit PCM WAV header whose lengths say "unknown / keep going", for streaming into ffplay.</summary>
+    internal static byte[] WavHeader(int sampleRate, int channels)
+    {
+        using var ms = new MemoryStream();
+        using var w = new BinaryWriter(ms);
+        w.Write("RIFF"u8.ToArray()); w.Write(0xFFFFFFFFu); w.Write("WAVE"u8.ToArray());
+        w.Write("fmt "u8.ToArray()); w.Write(16u); w.Write((ushort)1); w.Write((ushort)channels);
+        w.Write((uint)sampleRate); w.Write((uint)(sampleRate * channels * 2)); w.Write((ushort)(channels * 2)); w.Write((ushort)16);
+        w.Write("data"u8.ToArray()); w.Write(0xFFFFFFFFu);
+        return ms.ToArray();
+    }
+
     private Process? StartFfplay(Session session)
     {
         try
@@ -763,11 +775,14 @@ public sealed class MediaPlayerCore : IDisposable
             {
                 UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true, RedirectStandardInput = true,
             };
-            foreach (var a in new[] { "-nodisp", "-autoexit", "-nostats", "-hide_banner", "-loglevel", "error", "-f", "s16le",
-                "-ar", LiveGraph.SampleRate.ToString(CultureInfo.InvariantCulture), "-ac", LiveGraph.Channels.ToString(CultureInfo.InvariantCulture),
+            foreach (var a in new[] { "-nodisp", "-autoexit", "-nostats", "-hide_banner", "-loglevel", "error", "-f", "wav",
                 "-volume", Math.Clamp(Volume, 0, 100).ToString(CultureInfo.InvariantCulture), "-i", "pipe:0" })
                 psi.ArgumentList.Add(a);
             var process = Process.Start(psi)!;
+            // The sound goes in as an endless WAV: its header carries the rate and channels, so no ffplay option that differs between FFmpeg
+            // versions (-ar/-ac/-channels/-ch_layout) is needed and any ffplay can play it.
+            try { var header = WavHeader(LiveGraph.SampleRate, LiveGraph.Channels); process.StandardInput.BaseStream.Write(header, 0, header.Length); process.StandardInput.BaseStream.Flush(); }
+            catch (IOException) { }
             ChildProcesses.Track(process);
             lock (session.Processes) session.Processes.Add(process);
             // keep what ffplay says, so a failure can be shown in words instead of as silence

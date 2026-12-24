@@ -114,7 +114,7 @@ public sealed partial class CanvasViewModel
     private PortViewModel? ViewablePort(NodeViewModel node, PortViewModel? preferred, Guid? viewer)
     {
         if (preferred is { IsInput: false } p && SocketCompatibility.Check(p.Type, SocketType.Anything).IsCompatible) return p;
-        var candidates = node.Outputs.Where(o => SocketCompatibility.Check(o.Type, SocketType.Anything).IsCompatible)
+        var candidates = node.Outputs.Where(o => !o.IsDynamicAdd && SocketCompatibility.Check(o.Type, SocketType.Anything).IsCompatible)
             .OrderBy(o => o.Type.Form switch { DataForm.Clip => 0, DataForm.Decoded => 1, _ => 2 }).ThenBy(o => o.Index).ToList();
         if (candidates.Count == 0) return null;
         // Looking at the same node again moves on to its next output, as Node Wrangler does.

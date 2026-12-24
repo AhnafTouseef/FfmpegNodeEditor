@@ -43,6 +43,7 @@ public sealed partial class CanvasViewModel
         }
 
         foreach (var s in vm.Settings) s.SetDriven(driven?.Contains(s.Id) == true);
+        foreach (var s in vm.Settings) if (s.RefreshDynamicChoices()) vm.RaiseSizeChanged();     // a field that became a dropdown (or back) is rebuilt
 
         // Tell the editors to re-read only when something about this node's values actually changed.
         var stamp = string.Join("|", vm.Node.Settings.OrderBy(kv => kv.Key, StringComparer.Ordinal)
@@ -53,6 +54,10 @@ public sealed partial class CanvasViewModel
             foreach (var s in vm.Settings) s.RefreshValue();
         }
     }
+
+    /// <summary>The inspected file behind one input of a node (found through any nodes in between), or null when there is none or it was not inspected.</summary>
+    internal NodeEditor.Media.MediaInfo? InspectedInput(NodeViewModel node, string portId) =>
+        UpstreamMedia.Find(Workflow, _catalog, p => _media.Get(p), node.Id, portId);
 
     private static bool SettingApplies(SettingDefinition setting, SettingsReader reader, WorkflowMode mode)
     {

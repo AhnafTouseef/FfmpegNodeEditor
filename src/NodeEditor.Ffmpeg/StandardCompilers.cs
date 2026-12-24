@@ -27,6 +27,8 @@ public static class StandardCompilers
         r.Register(ExtendedNodeIds.VideoTrim, CompileTrimVideo);
         r.Register(ExtendedNodeIds.AudioTrim, CompileTrimAudio);
         r.Register(ExtendedNodeIds.ClipFromStreams, CompileClipFromStreams);
+        foreach (var id in new[] { ExtendedNodeIds.CombineVideo, ExtendedNodeIds.CombineAudio, ExtendedNodeIds.CombineSubtitle, ExtendedNodeIds.CombineData, ExtendedNodeIds.CombineAttachments })
+            r.Register(id, CompileCombiner);
         r.Register(ClipConcat, CompileConcat);
         r.Register(ClipExport, CompileExport);
         r.Register(OutputMux, CompileMux);
@@ -110,6 +112,16 @@ public static class StandardCompilers
         var mode = c.Settings.String("mode");
         var value = c.Settings.String("value");
 
+        if (collection.Members is { } members)
+        {
+            if (mode != StreamSelector.Position)
+                throw c.Fail("Streams gathered by a Combine Streams node can only be picked by their position.", "Set 'Select by' to track number.");
+            if (!int.TryParse(value, out var n) || n < 1 || n > members.Count)
+                throw c.Fail($"There is no stream number {value}; the combined socket holds {members.Count}.");
+            c.SetOutput("stream", members[n - 1]);
+            return;
+        }
+
         string spec; string? codec = null;
         if (collection.Known is not null)
         {
@@ -132,7 +144,11 @@ public static class StandardCompilers
     {
         var bundle = c.Require<StreamCollectionValue>("streams");
         var family = c.Definition.OutputFamilies[0];
-        if (bundle.Known is { } known)
+        if (bundle.Members is { } members)
+        {
+            for (var i = 0; i < members.Count && i < PortFamily.Max; i++) c.SetOutput(family.IdFor(i + 1), members[i]);
+        }
+        else if (bundle.Known is { } known)
         {
             for (var i = 0; i < known.Count && i < PortFamily.Max; i++)
                 c.SetOutput(family.IdFor(i + 1), new EncodedStreamValue(new MediaRef($"{bundle.InputIndex}:{known[i].Index}", false), bundle.Kind, null, known[i].CodecName));
@@ -354,15 +370,32 @@ public static class StandardCompilers
             samples.Format is null ? null : samples.Format with { Duration = TrimmedLength(window, samples.Format.Duration) }));
     }
 
-    /// <summary>Combine Streams: one video stream and one audio stream (as Separate Streams hands them out) become a clip again.</summary>
+    /// <summary>Combine Video/Audio/Subtitle/... Streams: the connected single streams become one combined socket, in socket order.</summary>
+    private static void CompileCombiner(NodeCompileContext c)
+    {
+        var kind = c.Definition.GetOutputs(c.Settings)[0].Type.Media;
+        var members = new List<EncodedStreamValue>();
+        for (var i = 1; i <= 32; i++)
+        {
+            if (!c.IsConnected($"stream{i}")) continue;
+            members.Add(c.Require<EncodedStreamValue>($"stream{i}"));
+        }
+        if (members.Count == 0) throw c.Fail("Nothing is connected to this node.", "Connect at least one stream.");
+        c.SetOutput("streams", new StreamCollectionValue(-1, kind, null) { Members = members });
+    }
+
+    /// <summary>Combine Streams into Clip: single streams of any kind become a clip again.</summary>
     internal static void CompileClipFromStreams(NodeCompileContext c)
     {
-        var video = c.Input("video") as EncodedStreamValue;
-        var audio = c.Input("audio") as EncodedStreamValue;
-        if (video is null && audio is null) throw c.Fail("Nothing is connected to this node.", "Connect a video stream, an audio stream or both.");
+        var spec = NodeEditor.Core.Library.ExtendedNodes.ClipStreamSockets;
+        var connected = spec.Ids(c.Settings).Where(c.IsConnected).Select(id => (Id: id, Stream: c.Require<EncodedStreamValue>(id))).ToList();
+        if (connected.Count == 0) throw c.Fail("Nothing is connected to this node.", "Connect at least one stream.");
+
+        var video = connected.FirstOrDefault(x => x.Stream.Kind == MediaKind.Video).Stream;
+        var audio = connected.FirstOrDefault(x => x.Stream.Kind == MediaKind.Audio).Stream;
         foreach (var s in new[] { video, audio })
             if (s?.Encoder is not null)
-                throw c.Fail("This stream comes out of an Encode node, so it cannot be turned back into a clip without writing a temporary file.",
+                throw c.Fail("The first video and audio streams come out of an Encode node, so they cannot be turned back into a clip without writing a temporary file.",
                     "Connect the original stream (from Separate Streams or Select Stream) instead.");
 
         StreamInfo? Find(EncodedStreamValue? s, MediaKind kind, out MediaInfo? whole)
@@ -382,15 +415,22 @@ public static class StandardCompilers
         var a = Find(audio, MediaKind.Audio, out var aInfo);
         var length = new[] { vInfo?.DurationSeconds, aInfo?.DurationSeconds }.Where(d => d is > 0).Select(d => d!.Value).DefaultIfEmpty().Max();
         var format = new ClipFormat(v?.Width, v?.Height, v?.FrameRate, v?.FrameRateText, v?.SampleAspectRatio, a?.SampleRate, a?.Channels, length > 0 ? length : null);
-        c.SetOutput("clip", new ClipValue(video?.Source, audio?.Source, format));
+
+        var extras = connected.Select(x => x.Stream).Where(s => !ReferenceEquals(s, video) && !ReferenceEquals(s, audio)).ToList();
+        var chapters = c.Input("chapters") as ChaptersValue;
+        var metadata = c.Input("metadata") as MetadataValue;
+        var clip = new ClipValue(video?.Source, audio?.Source, format);
+        if (extras.Count > 0 || chapters is not null || metadata is not null) clip = clip with { Extras = new ClipExtras(extras, chapters, metadata) };
+        c.SetOutput("clip", clip);
     }
 
     // ====================================================================== concat
 
     private static void CompileConcat(NodeCompileContext c)
     {
-        var count = c.Settings.Int("inputCount");
-        var clips = Enumerable.Range(1, count).Select(i => c.Require<ClipValue>($"clip{i}")).ToList();
+        // Only the connected sockets take part: a socket the user added and then disconnected is simply skipped.
+        var clips = Enumerable.Range(1, 32).Where(i => c.IsConnected($"clip{i}")).Select(i => c.Require<ClipValue>($"clip{i}")).ToList();
+        var count = clips.Count;
 
         var anyVideo = clips.Any(x => x.Video is not null);
         var anyAudio = clips.Any(x => x.Audio is not null);
@@ -507,6 +547,29 @@ public static class StandardCompilers
         var outputStreams = new List<(MediaRef, MediaKind, int, bool)>();
         if (clip.Video is not null) outputStreams.Add((clip.Video, MediaKind.Video, 0, true));
         if (clip.Audio is not null) outputStreams.Add((clip.Audio, MediaKind.Audio, 0, true));
+
+        // Streams that travel with the clip (made by Combine Streams into Clip): copied as they are, or written with their own encoder.
+        if (clip.Extras is { } extras)
+        {
+            var perKind = new Dictionary<MediaKind, int> { [MediaKind.Video] = clip.Video is null ? 0 : 1, [MediaKind.Audio] = clip.Audio is null ? 0 : 1 };
+            foreach (var stream in extras.Streams)
+            {
+                perKind.TryGetValue(stream.Kind, out var index);
+                if (stream.Kind == MediaKind.Subtitle && container is not null)
+                {
+                    var codec = stream.Encoder is null ? stream.KnownCodec : stream.Encoder.Options.FirstOrDefault(kv => kv.Key == "c").Value;
+                    if (ContainerRules.SubtitleProblem(container, codec) is { } problem)
+                        throw c.Fail(problem, "Put a Convert Subtitles node before Combine Streams into Clip, or change the output file extension.");
+                }
+                args.Add("-map"); args.Add(stream.Source.AsMapArgument);
+                if (stream.Encoder is null) { args.Add($"-c:{stream.Kind.Letter()}:{index}"); args.Add("copy"); }
+                else { args.AddRange(EncoderArgs.Emit(EncoderArgs.ForContainer(stream.Encoder, extension), index)); args.AddRange(stream.Encoder.ExtraArguments); }
+                outputStreams.Add((stream.Source, stream.Kind, index, true));
+                perKind[stream.Kind] = index + 1;
+            }
+            if (extras.Chapters is { } ch) { args.Add("-map_chapters"); args.Add(ch.InputIndex.ToString(CultureInfo.InvariantCulture)); }
+            if (extras.Metadata is { } md) { args.Add("-map_metadata:g"); args.Add(md.InputIndex.ToString(CultureInfo.InvariantCulture)); }
+        }
         args.AddRange(EncoderArgs.StreamMetadata(outputStreams)!);
 
         if (c.Settings.Bool("faststart") && container is { SupportsFastStart: true })
@@ -533,6 +596,9 @@ public static class StandardCompilers
             {
                 case EncodedStreamValue s:
                     items.Add((s, false));
+                    break;
+                case StreamCollectionValue { Members: { } members }:
+                    foreach (var m in members) items.Add((m, false));
                     break;
                 case StreamCollectionValue { Known: { } known } coll:
                     foreach (var s in known)

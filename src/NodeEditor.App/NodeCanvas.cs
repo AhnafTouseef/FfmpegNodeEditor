@@ -1,3 +1,4 @@
+using Avalonia.Platform.Storage;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
@@ -110,12 +111,12 @@ public sealed class NodeCanvas : Control
     private List<Guid> _grabSelection = new();
 
     /// <summary>G: carries the selected nodes with the mouse. A click puts them down; Esc or a right-click puts them back as if nothing happened.</summary>
-    public void StartGrab(bool duplicateFirst = false)
+    public void StartGrab(bool duplicateFirst = false, bool keepInputLinks = false)
     {
         if (_vm is null || _vm.SelectedNodes.Count == 0 || _gesture != Gesture.None) return;
         _grabUndoMark = _vm.Editor.UndoCount;
         _grabSelection = _vm.SelectedNodes.Select(n => n.Id).ToList();
-        if (duplicateFirst) _vm.BeginDuplicateMove();           // the copies start exactly on the originals, as in Blender
+        if (duplicateFirst) _vm.BeginDuplicateMove(keepInputLinks);           // the copies start exactly on the originals, as in Blender
         else _vm.BeginMove();
         _gesture = Gesture.Grab; _moveStart = _pointerCanvas; _moved = true;
         Redraw();
@@ -153,14 +154,28 @@ public sealed class NodeCanvas : Control
 
     private void OnDragOver(object? sender, DragEventArgs e)
     {
-        e.DragEffects = e.Data.Contains(DragFormat) ? DragDropEffects.Copy : DragDropEffects.None;
+        e.DragEffects = e.Data.Contains(DragFormat) || e.Data.Contains(DataFormats.Files) ? DragDropEffects.Copy : DragDropEffects.None;
         e.Handled = true;
     }
 
     private void OnDrop(object? sender, DragEventArgs e)
     {
         if (e.Data.Get(DragFormat) is string id) DropNode(id, e.GetPosition(this));
+        else if (e.Data.GetFiles() is { } files)
+        {
+            // Files from the file manager: each becomes the right input node, filled in, at the drop point.
+            var paths = files.Select(f => f.TryGetLocalPath()).Where(p => !string.IsNullOrEmpty(p)).Select(p => p!).ToList();
+            if (paths.Count > 0) DropFiles(paths, e.GetPosition(this));
+        }
         e.Handled = true;
+    }
+
+    /// <summary>Imports media files dropped at a screen position (see <see cref="CanvasViewModel.ImportFiles"/>).</summary>
+    public void DropFiles(IReadOnlyList<string> paths, Point screen)
+    {
+        if (_vm is null) return;
+        var p = ToCanvas(screen);
+        _vm.ImportFiles(paths, p.X - NodeLayout.Width / 2, p.Y - NodeLayout.HeaderHeight / 2);
     }
 
     /// <summary>Adds a node type (or a saved group) so it is centred on a screen position. Used by dropping from the palette.</summary>
@@ -301,7 +316,8 @@ public sealed class NodeCanvas : Control
             }
             if (_gesture == Gesture.Band)
                 context.DrawRectangle(new SolidColorBrush(Color.FromArgb(30, 90, 169, 255)), new Pen(new SolidColorBrush(Color.Parse("#5AA9FF")), 1 / _scale),
-                    new Rect(_bandStart, _bandEnd));
+                    new Rect(new Point(Math.Min(_bandStart.X, _bandEnd.X), Math.Min(_bandStart.Y, _bandEnd.Y)),
+                             new Point(Math.Max(_bandStart.X, _bandEnd.X), Math.Max(_bandStart.Y, _bandEnd.Y))));   // dragging left or up gives a negative size; draw it the right way round
         }
         if (_vm.ShowMinimap) DrawMinimap(context);
     }
@@ -550,7 +566,6 @@ public sealed class NodeCanvas : Control
         foreach (var p in n.Inputs) if (p.IsShown) DrawPort(context, p, n);
         foreach (var p in n.Outputs) if (p.IsShown) DrawPort(context, p, n);
         if (n.IsMuted) DrawMutedLinks(context, n);
-        if (n.ShowsAddSocket) DrawAddSocket(context, n);
 
         // Resize grips: shown on the selected node and on the edge being hovered.
         foreach (var side in new[] { CanvasViewModel.EdgeSide.Left, CanvasViewModel.EdgeSide.Right })
@@ -600,21 +615,25 @@ public sealed class NodeCanvas : Control
         context.DrawRectangle(null, pen, new Rect(centre.X - w / 2, centre.Y - h / 2, w, h), w / 2, w / 2);
     }
 
-    /// <summary>The "+" row under a Developer-mode node's outputs: the button that adds another stream socket.</summary>
-    private void DrawAddSocket(DrawingContext context, NodeViewModel n)
+    /// <summary>The dynamic add socket: dark grey with a dashed outline. A noodle dropped on it makes a real socket there.</summary>
+    private void DrawDynamicAdd(DrawingContext context, PortViewModel p)
     {
-        var (px, py) = NodeLayout.PortAnchor(n.X, n.Y, n.Outputs.Count, false, n.Width);
-        var rect = new Rect(px - 106, py - 9, 96, 18);
-        var hot = _hoverAddSocket == n;
-        context.DrawRectangle(new SolidColorBrush(Color.Parse(hot ? "#464955" : "#3A3C45")), new Pen(new SolidColorBrush(Color.Parse(hot ? "#7C8090" : "#50525E")), 1), rect, 9, 9);
-        var label = Text("+  Add socket", 11, new SolidColorBrush(Color.Parse("#D5D6DC")));
-        context.DrawText(label, new Point(rect.X + (rect.Width - label.Width) / 2, rect.Y + (rect.Height - label.Height) / 2));
+        var dim = p.DragState == PortDragState.Incompatible;
+        var hover = ReferenceEquals(_hoverPort, p);
+        var compatible = p.DragState == PortDragState.Compatible;
+        var centre = new Point(p.X, p.Y);
+        var radius = NodeLayout.PortRadius + (compatible || hover ? 1.5 : 0);
+        if (compatible) context.DrawEllipse(null, new Pen(new SolidColorBrush(Good), 2), centre, radius + 5, radius + 5);
+        var fill = Color.Parse(dim ? "#2B2C33" : hover || compatible ? "#4A4D59" : "#3B3D47");
+        var line = Color.Parse(dim ? "#4A4C56" : compatible ? "#6CD28B" : hover ? "#D5D6DC" : "#9A9DAA");
+        var pen = new Pen(new SolidColorBrush(line), 1.5, new DashStyle(new double[] { 2.2, 1.8 }, 0));
+        context.DrawEllipse(new SolidColorBrush(fill), pen, centre, radius, radius);
     }
 
-    private NodeViewModel? _hoverAddSocket;
 
     private void DrawPort(DrawingContext context, PortViewModel p, NodeViewModel owner)
     {
+        if (p.IsDynamicAdd) { DrawDynamicAdd(context, p); return; }
         var a = p.Appearance;
         var colour = SocketColor(a);
         var dim = p.DragState == PortDragState.Incompatible;
@@ -749,13 +768,6 @@ public sealed class NodeCanvas : Control
             else if (_vm.CollapseArrowAt(p.X, p.Y) is { } arrowNode)
             {
                 _vm.ToggleCollapse(arrowNode);
-                e.Handled = true;
-                return;
-            }
-            else if (_vm.AddSocketAt(p.X, p.Y) is { } addNode)
-            {
-                if (!addNode.IsSelected) _vm.Select(addNode);
-                OpenMenu(screen, _vm.SocketMenu(addNode));
                 e.Handled = true;
                 return;
             }
@@ -900,6 +912,7 @@ public sealed class NodeCanvas : Control
                 if (_resizeNode is not null) _vm.ResizeTo(_resizeNode, _resizeSide, p.X);
                 break;
             case Gesture.Connect:
+                if (ToolTip.GetTip(this) is not null) { ToolTip.SetIsOpen(this, false); ToolTip.SetTip(this, null); _hoverPort = null; }   // no tips while a noodle is carried: they would cover the notes
                 if (!_connectMoved && (Math.Abs(p.X - _connectDown.X) + Math.Abs(p.Y - _connectDown.Y)) * _scale > 5) _connectMoved = true;
                 _vm.UpdateConnection(p.X, p.Y, _vm.PortAt(p.X, p.Y));
                 break;
@@ -982,6 +995,8 @@ public sealed class NodeCanvas : Control
             case Key.A when e.KeyModifiers == KeyModifiers.Alt: _vm.ClearSelection(); e.Handled = true; break;
             case Key.H when e.KeyModifiers == KeyModifiers.None: _vm.ToggleCollapseSelection(); e.Handled = true; break;
             case Key.D when e.KeyModifiers == KeyModifiers.Shift: StartGrab(duplicateFirst: true); e.Handled = true; break;
+            case Key.D when e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift): StartGrab(duplicateFirst: true, keepInputLinks: true); e.Handled = true; break;
+            case Key.F when e.KeyModifiers == KeyModifiers.Control: { var f = _vm.CreateFrame(_pointerCanvas.X, _pointerCanvas.Y); if (f is not null) _vm.RequestRename(f); e.Handled = true; break; }
             case Key.G when e.KeyModifiers == KeyModifiers.None: StartGrab(); e.Handled = true; break;
             case Key.M when e.KeyModifiers == KeyModifiers.None: _vm.ToggleMuteSelection(); e.Handled = true; break;
             case Key.F when e.KeyModifiers == KeyModifiers.None: _vm.LinkSelection(false); e.Handled = true; break;
@@ -1024,18 +1039,16 @@ public sealed class NodeCanvas : Control
     {
         string? tip = null;
         var port = _vm?.PortAt(canvasPoint.X, canvasPoint.Y);
-        var add = port is null ? _vm?.AddSocketAt(canvasPoint.X, canvasPoint.Y) : null;
-        var edge = port is null && add is null ? _vm?.EdgeAt(canvasPoint.X, canvasPoint.Y, Math.Max(NodeLayout.EdgeGrab, 6 / _scale)) : null;
+        var edge = port is null ? _vm?.EdgeAt(canvasPoint.X, canvasPoint.Y, Math.Max(NodeLayout.EdgeGrab, 6 / _scale)) : null;
         if (port is not null) tip = port.Tooltip;
-        else if (add is not null) tip = "Add a socket for another stream this file will have. Developer mode lets you declare streams of a file that is not on this machine.";
         else if (edge is { } e) tip = "Drag to change this node's width. Double-click to reset it.";
         else if (_vm?.NodeAt(canvasPoint.X, canvasPoint.Y) is { } node)
             tip = node.Quick + (node.Diagnostics.Count > 0 ? "\n\n" + node.DiagnosticSummary : "");
         ToolTip.SetTip(this, tip);
 
-        var changed = !ReferenceEquals(_hoverPort, port) || !Equals(_hoverEdge, edge) || !ReferenceEquals(_hoverAddSocket, add);
-        _hoverPort = port; _hoverEdge = edge; _hoverAddSocket = add;
-        Cursor = edge is not null ? new Cursor(StandardCursorType.SizeWestEast) : add is not null ? new Cursor(StandardCursorType.Hand) : null;
+        var changed = !ReferenceEquals(_hoverPort, port) || !Equals(_hoverEdge, edge);
+        _hoverPort = port; _hoverEdge = edge;
+        Cursor = edge is not null ? new Cursor(StandardCursorType.SizeWestEast) : null;
         if (changed) Redraw();
     }
 

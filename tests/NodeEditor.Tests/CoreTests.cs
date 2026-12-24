@@ -31,9 +31,23 @@ public static class Fx
 
     public static Connection Link(this WorkflowEditor e, NodeInstance from, string fromPort, NodeInstance to, string toPort)
     {
+        GrowFor(e, from, fromPort, to, toPort);
         var r = e.TryConnect(from.Id, fromPort, to.Id, toPort);
         Assert.True(r.Success, r.Problem?.ToString());
         return r.Connection!;
+    }
+
+    /// <summary>Connecting to a socket a node does not have yet does what the dashed socket does: the socket is made first.</summary>
+    private static void GrowFor(WorkflowEditor e, NodeInstance from, string fromPort, NodeInstance to, string toPort)
+    {
+        var def = Catalog.Find(to.TypeId);
+        if (def?.DynamicInput is not { } spec) return;
+        for (var guard = 0; guard < spec.Max; guard++)
+        {
+            if (def.GetInputs(Catalog.Settings(to)).Any(p => p.Id == toPort)) return;
+            var kind = NodeEditor.Core.Nodes.DynamicInputSpec.TryParseKinded(toPort, out var k, out _) ? k : (NodeEditor.Media.MediaKind?)null;
+            if (e.AddInputSocket(to.Id, kind) is null) return;
+        }
     }
 
     public static ValidationReport Validate(this WorkflowEditor e, IMediaInfoProvider? media = null, FfmpegCapabilities? caps = null) =>

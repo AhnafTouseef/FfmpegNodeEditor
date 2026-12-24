@@ -20,6 +20,11 @@ public static class ExtendedNodeIds
     public const string ClipAudio = "clip.audio";
     public const string ClipCompose = "clip.compose";
     public const string ClipFromStreams = "clip.from_streams";
+    public const string CombineVideo = "stream.combine_video";
+    public const string CombineAudio = "stream.combine_audio";
+    public const string CombineSubtitle = "stream.combine_subtitle";
+    public const string CombineData = "stream.combine_data";
+    public const string CombineAttachments = "stream.combine_attachments";
     public const string ClipReplaceAudio = "clip.replace_audio";
     public const string ClipSpeed = "clip.speed";
     public const string ClipTransition = "clip.transition";
@@ -83,6 +88,13 @@ public static class ExtendedNodeIds
 /// </summary>
 public static class ExtendedNodes
 {
+    /// <summary>The growing stream sockets of Combine Streams into Clip.</summary>
+    public static readonly DynamicInputSpec ClipStreamSockets = new()
+    {
+        Setting = "sockets", Max = 24, Noun = "stream", DefaultList = "video1,audio1",
+        Kinds = new[] { MediaKind.Video, MediaKind.Audio, MediaKind.Subtitle, MediaKind.Data, MediaKind.Attachment },
+    };
+
     // ---------- shared ports ----------
     private static PortDefinition FramesIn(string id = "frames", string name = "Frames", string? help = null) =>
         new(id, name, SocketType.DecodedVideo, DocId: help is null ? "port/shared/frames-in" : null)
@@ -144,8 +156,55 @@ public static class ExtendedNodes
     private static SettingDefinition ExtraS() => SettingDefinition.Text("extraArgs", "Extra FFmpeg arguments", "") with
     { DocId = "setting/shared/extra-args", Advanced = true, Help = "Advanced: extra options added to the command as written. Not checked by the editor." };
 
+    /// <summary>The way back from Separate Streams: single streams gathered into one combined socket, one node per kind.</summary>
+    private static void RegisterCombiners(NodeCatalog c)
+    {
+        foreach (var (id, name, kind) in new[]
+        {
+            (ExtendedNodeIds.CombineVideo, "Combine Video Streams", MediaKind.Video),
+            (ExtendedNodeIds.CombineAudio, "Combine Audio Streams", MediaKind.Audio),
+            (ExtendedNodeIds.CombineSubtitle, "Combine Subtitle Streams", MediaKind.Subtitle),
+            (ExtendedNodeIds.CombineData, "Combine Data Streams", MediaKind.Data),
+            (ExtendedNodeIds.CombineAttachments, "Combine Attachments", MediaKind.Attachment),
+        })
+        {
+            var noun = kind.Noun();
+            var plural = kind == MediaKind.Attachment ? "attachments" : $"{noun} streams";
+            var single = kind == MediaKind.Attachment ? "attachment" : $"{noun} stream";
+            var title = DynamicInputSpec.TitleOf(kind);
+            c.Register(new NodeDef(id, name, NodeCategory.StreamManagement)
+            {
+                KeywordList = new[] { "combine", "merge", "gather", "collect", "bundle", "join", "streams", noun },
+                DynamicSpec = new DynamicInputSpec { Setting = "inputCount", Max = 32, IdOf = i => $"stream{i}", SocketType = SocketType.Stream(kind), Noun = single },
+                DynamicInputs = s => Enumerable.Range(1, Math.Clamp(s.Int("inputCount"), 0, 32))
+                    .Select(i => new PortDefinition($"stream{i}", $"{title} {i}", SocketType.Stream(kind), Optional: true, DocId: $"port/{id}/in/stream")
+                    { Help = $"One {single} to add to the combined {plural}." }).ToList(),
+                OutputPorts = new[]
+                {
+                    new PortDefinition("streams", char.ToUpperInvariant(plural[0]) + plural[1..], SocketType.Collection(kind), DocId: $"port/{id}/out/streams")
+                    { Help = $"All the connected {plural}, in socket order, as one combined socket." },
+                },
+                SettingList = new[]
+                {
+                    SettingDefinition.Int("inputCount", $"Number of {plural}", 1, 0, 32) with { Hidden = true, Help = "How many sockets the node has. Changed by connecting to the dashed socket and by the N panel." },
+                },
+                HelpText = new NodeHelp($"Gathers single {plural} into one combined socket.",
+                    $"The opposite of Separate {char.ToUpperInvariant(plural[0])}{plural[1..]}: every {single} you connect is added to one bundle, in socket order, so a single wire carries them to a Mux Streams node, a Select Stream node or another Separate node. The streams may come from different files.",
+                    $"Several {plural} from different inputs usually have to be written together; the bundle keeps them in one place and one order.",
+                    $"Connect a {single} to the first socket, then to the dashed socket underneath to add another one. The N panel removes sockets.")
+                { Limitations = new[] { "The streams are gathered, not joined end to end: for that, use Concatenate Clips on whole clips.", "At least one stream must be connected." } },
+                Validator = ctx =>
+                {
+                    if (!Enumerable.Range(1, 32).Any(i => ctx.IsConnected($"stream{i}")))
+                        ctx.Error("NOTHING_CONNECTED", $"Connect at least one {single}.", "The dashed socket at the bottom adds another one.", "stream1");
+                },
+            });
+        }
+    }
+
     public static void Register(NodeCatalog catalog)
     {
+        RegisterCombiners(catalog);
         RegisterSources(catalog);
         RegisterBridges(catalog);
         RegisterVideo(catalog);
@@ -313,25 +372,33 @@ public static class ExtendedNodes
                 "Place it after a Media Input whenever you want to adjust, mix or replace the audio.")
             { Limitations = new[] { "Fails if the clip has no audio." } },
         });
-        c.Register(new NodeDef(ExtendedNodeIds.ClipFromStreams, "Combine Streams", NodeCategory.StreamManagement)
+        c.Register(new NodeDef(ExtendedNodeIds.ClipFromStreams, "Combine Streams into Clip", NodeCategory.StreamManagement)
         {
             Bridge = true,
-            KeywordList = new[] { "combine", "merge", "back to clip", "join picture and sound", "bridge", "assemble", "streams to clip", "mux" },
-            InputPorts = new[]
+            KeywordList = new[] { "combine", "merge", "back to clip", "join picture and sound", "bridge", "assemble", "streams to clip", "mux", "subtitle", "attachment", "chapters" },
+            DynamicSpec = ClipStreamSockets,
+            DynamicInputs = s => ClipStreamSockets.KindedPorts(s)
+                .Concat(new[]
+                {
+                    new PortDefinition("chapters", "Chapters", SocketType.Chapters, Optional: true) { Help = "The chapter list to keep, from a Media Input (optional)." },
+                    new PortDefinition("metadata", "Metadata", SocketType.Metadata, Optional: true) { Help = "The file's title, artist and other tags to keep, from a Media Input (optional)." },
+                }).ToList(),
+            OutputPorts = new[] { ClipOut("clip", "Clip", "A clip made of the connected streams.") with { DocId = "port/clip.from_streams/out/clip" } },
+            SettingList = new[]
             {
-                new PortDefinition("video", "Video stream", SocketType.Stream(MediaKind.Video), Optional: true) { Help = "One video stream, for example one of the sockets of Separate Video Streams (optional)." },
-                new PortDefinition("audio", "Audio stream", SocketType.Stream(MediaKind.Audio), Optional: true) { Help = "One audio stream, for example one of the sockets of Separate Audio Streams (optional)." },
+                SettingDefinition.Text("sockets", "Stream sockets", "video1,audio1") with { Hidden = true, Help = "The stream sockets of the node, in order. Changed by connecting to the dashed socket and by the N panel." },
             },
-            OutputPorts = new[] { ClipOut("clip", "Clip", "A clip made of the connected video and audio streams.") with { DocId = "port/clip.from_streams/out/clip" } },
             HelpText = new NodeHelp("Puts separated streams back together into a clip.",
-                "Takes one video stream and one audio stream (the single-stream sockets that Separate Streams or Select Stream give) and makes a clip of them, so clip nodes such as Trim Clip, Concatenate and Export Clip can work on them again.",
-                "Splitting a file into streams is a way out of the clip; this is the way back in.",
-                "Use it after picking the streams you want to keep, for example the second audio track together with the video.")
-            { Limitations = new[] { "At least one of the two sockets must be connected.", "Streams that already went through an Encode node cannot be used: connect the original stream." } },
+                "Takes single streams (the sockets Separate Streams or Select Stream give): video, audio, subtitle, data and attachment, plus chapters and metadata, and makes a clip of them. The first video and the first audio stream are the clip's picture and sound, so Trim Clip, Concatenate and the other clip nodes can work on them again. Every further stream travels with the clip to Export Clip, which copies it into the file.",
+                "Splitting a file into streams is a way out of the clip; this is the way back in, with every kind of stream a video file can hold.",
+                "Start with one video and one audio socket. Connect a stream to the dashed socket at the bottom to add another one of any kind; the N panel removes sockets.")
+            { Limitations = new[] { "At least one stream must be connected.", "The first video and first audio stream must be the original streams (not the output of an Encode node).",
+                "Extra audio, video, subtitle, data and attachment streams are only carried to Export Clip: clip nodes that change the picture or sound (Trim, Concatenate...) leave them out." } },
             Validator = ctx =>
             {
-                if (!ctx.IsConnected("video") && !ctx.IsConnected("audio"))
-                    ctx.Error("NOTHING_CONNECTED", "Connect a video stream, an audio stream or both.", null, portId: "video");
+                var any = ClipStreamSockets.Ids(ctx.Settings).Any(ctx.IsConnected);
+                if (!any)
+                    ctx.Error("NOTHING_CONNECTED", "Connect at least one stream.", "Connect a stream to a socket; the dashed socket at the bottom adds another one.", portId: ClipStreamSockets.Ids(ctx.Settings).FirstOrDefault());
             },
         });
         c.Register(new NodeDef(ExtendedNodeIds.ClipCompose, "Clip From Frames and Samples", NodeCategory.StreamManagement)
@@ -780,12 +847,13 @@ public static class ExtendedNodes
         c.Register(new NodeDef(ExtendedNodeIds.AudioMix, "Audio Mix", NodeCategory.AudioProcessing)
         {
             KeywordList = new[] { "mix", "combine", "layer", "music and voice", "amix", "sum", "overlay audio", "multiple sources" },
-            DynamicInputs = s => Enumerable.Range(1, Math.Clamp(s.Int("inputCount"), 2, 16))
-                .Select(i => SamplesIn($"samples{i}", $"Audio {i}", "One of the sounds that are mixed together.") with { DocId = "port/audio.mix/in/samples" }).ToList(),
+            DynamicSpec = new DynamicInputSpec { Setting = "inputCount", Max = 16, IdOf = i => $"samples{i}", SocketType = SocketType.DecodedAudio, Noun = "audio" },
+            DynamicInputs = s => Enumerable.Range(1, Math.Clamp(s.Int("inputCount"), 0, 16))
+                .Select(i => SamplesIn($"samples{i}", $"Audio {i}", "One of the sounds that are mixed together.") with { Optional = true, DocId = "port/audio.mix/in/samples" }).ToList(),
             OutputPorts = new[] { SamplesOut("samples", "Mix", "All inputs played at the same time as one sound.") with { DocId = "port/audio.mix/out/samples" } },
             SettingList = new[]
             {
-                SettingDefinition.Int("inputCount", "Number of inputs", 2, 2, 16) with { Help = "How many sounds are mixed. The node gets one input for each." },
+                SettingDefinition.Int("inputCount", "Number of inputs", 1, 0, 16) with { Hidden = true, Help = "How many sounds are mixed. The node gets one input for each." },
                 SettingDefinition.Text("weights", "Volume of each input", "") with { Help = "Optional relative volumes, one per input, e.g. 1 0.3 for voice at full and music at 30%. Empty means equal." },
                 SettingDefinition.ChoiceH("duration", "Length", "longest", "mix-duration",
                     ("longest", "Longest input", "The mix lasts until the last input ends; shorter ones go silent."),
@@ -801,10 +869,10 @@ public static class ExtendedNodes
               FfmpegOptions = new[] { "amix=inputs=N:duration=longest:weights='1 0.5':normalize=0" } },
             Validator = ctx =>
             {
-                var n = ctx.Settings.Int("inputCount");
-                if (n is < 2 or > 16) ctx.Error("SETTING_INVALID", "Audio Mix needs between 2 and 16 inputs.", null, "inputCount");
+                var n = Enumerable.Range(1, 16).Count(i => ctx.IsConnected($"samples{i}"));
+                if (n < 1) ctx.Error("NOTHING_CONNECTED", "Connect at least one sound to mix.", "The dashed socket at the bottom adds another input.", "samples1");
                 var w = ctx.Settings.OptionalString("weights");
-                if (w is null) return;
+                if (w is null || n < 1) return;
                 var parts = w.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
                 if (parts.Any(p => !double.TryParse(p, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out _)))
                     ctx.Error("SETTING_INVALID", "Volumes must be numbers separated by spaces.", "Example for two inputs: 1 0.4", "weights");
@@ -816,16 +884,22 @@ public static class ExtendedNodes
         c.Register(new NodeDef(ExtendedNodeIds.AudioJoin, "Join Audio", NodeCategory.AudioProcessing)
         {
             KeywordList = new[] { "concatenate audio", "append", "sequence", "one after another", "playlist", "combine tracks" },
-            DynamicInputs = s => Enumerable.Range(1, Math.Clamp(s.Int("inputCount"), 2, 32))
-                .Select(i => SamplesIn($"samples{i}", $"Audio {i}", "One of the sounds that are played one after another.") with { DocId = "port/audio.join/in/samples" }).ToList(),
+            DynamicSpec = new DynamicInputSpec { Setting = "inputCount", Max = 32, IdOf = i => $"samples{i}", SocketType = SocketType.DecodedAudio, Noun = "audio" },
+            DynamicInputs = s => Enumerable.Range(1, Math.Clamp(s.Int("inputCount"), 0, 32))
+                .Select(i => SamplesIn($"samples{i}", $"Audio {i}", "One of the sounds that are played one after another.") with { Optional = true, DocId = "port/audio.join/in/samples" }).ToList(),
             OutputPorts = new[] { SamplesOut("samples", "Joined", "The sounds one after another.") with { DocId = "port/audio.join/out/samples" } },
             SettingList = new[]
             {
-                SettingDefinition.Int("inputCount", "Number of inputs", 2, 2, 32) with { Help = "How many sounds are joined." },
+                SettingDefinition.Int("inputCount", "Number of inputs", 1, 0, 32) with { Hidden = true, Help = "How many sounds are joined." },
                 SampleRate(48000),
             },
             HelpText = new NodeHelp("Plays audio pieces one after another.", "The inputs are converted to one sample rate and stereo, then placed end to end.",
                 "Voice-over takes, music segments and sound-effect sequences are built by joining audio without any picture.", "Use it for audio-only projects; for clips with picture use Concatenate Clips."),
+            Validator = ctx =>
+            {
+                if (!Enumerable.Range(1, 32).Any(i => ctx.IsConnected($"samples{i}")))
+                    ctx.Error("NOTHING_CONNECTED", "Connect at least one sound to join.", "The dashed socket at the bottom adds another input.", "samples1");
+            },
         });
 
         c.Register(AFx(ExtendedNodeIds.AudioChannels, "Channel Layout", new[] { "mono", "stereo", "swap channels", "left", "right", "downmix", "pan" },
@@ -917,7 +991,14 @@ public static class ExtendedNodes
             Sink = true,
             KeywordList = new[] { "save subtitles", "export subtitles", "srt", "ass", "vtt", "rip", "convert" },
             InputPorts = new[] { new PortDefinition("subtitle", "Subtitle stream", SocketType.Stream(MediaKind.Subtitle), DocId: "port/subtitle.extract/in/subtitle") { Help = "The subtitle track to save." } },
-            SettingList = new[] { StandardNodes.OutFolder(), OutName("File name for the subtitles. The extension picks the format: .srt, .ass or .vtt."), OverwriteS() },
+            SettingList = new[]
+            {
+                StandardNodes.OutFolder(), OutName("File name for the subtitles, without the extension."),
+                StandardNodes.OutContainer("container-subtitle", "srt",
+                    ("srt", "SRT (SubRip)", "The simplest and most widely supported text subtitles."), ("ass", "ASS (Advanced SubStation)", "Keeps styling, positions and fonts."),
+                    ("vtt", "VTT (WebVTT)", "For web players and HTML5 video.")),
+                OverwriteS(),
+            },
             HelpText = new NodeHelp("Saves a subtitle track to its own file and converts it to the format of the file extension.",
                 "Reads the chosen track and writes it as SubRip (.srt), Advanced SubStation (.ass) or WebVTT (.vtt).",
                 "Subtitles inside a video are not editable or shareable. A separate file can be translated, corrected or used elsewhere.",
@@ -977,7 +1058,11 @@ public static class ExtendedNodes
             InputPorts = new[] { FramesIn("frames", "Frames", "The video to take pictures from.") with { DocId = "port/output.image/in/frames" } },
             SettingList = new[]
             {
-                StandardNodes.OutFolder(), OutName("File name for the image. For a sequence include %04d in the name, e.g. frame_%04d.png."), OverwriteS(),
+                StandardNodes.OutFolder(), OutName("File name for the image, without the extension. For a sequence include %04d in the name, e.g. frame_%04d."),
+                StandardNodes.OutContainer("container-image", "png",
+                    ("png", "PNG", "Lossless, supports transparency."), ("jpg", "JPG", "Small files, no transparency."), ("webp", "WebP", "Small files, modern browsers."),
+                    ("bmp", "BMP", "Uncompressed."), ("tiff", "TIFF", "Lossless, for print and editing.")),
+                OverwriteS(),
                 SettingDefinition.ChoiceH("mode", "Take", "single", "image-mode",
                     ("single", "One frame", "A single picture at the chosen time."),
                     ("interval", "One frame every N seconds", "A numbered sequence of pictures.")) with { Help = "One picture or a sequence." },
@@ -1009,12 +1094,18 @@ public static class ExtendedNodes
             InputPorts = new[] { SamplesIn("samples", "Samples", "The sound to write.") with { DocId = "port/output.audio/in/samples" } },
             SettingList = new[]
             {
-                StandardNodes.OutFolder(), OutName("File name for the audio file (.mp3, .m4a, .flac, .wav, .opus, .ogg)."), OverwriteS(),
-                SettingDefinition.ChoiceH("codec", "Audio codec", "aac", "audio-codec",
+                StandardNodes.OutFolder(), OutName("File name for the audio file, without the extension."),
+                StandardNodes.OutContainer("container-audio", "mp3",
+                    ("mp3", "MP3", "Plays everywhere. The usual choice for music and podcasts."), ("m4a", "M4A (AAC)", "Better quality than MP3 at the same size; Apple friendly."),
+                    ("wav", "WAV", "Uncompressed, large."), ("flac", "FLAC", "Lossless compression."), ("opus", "Opus", "Best quality at low bitrates."),
+                    ("ogg", "OGG (Vorbis)", "Open format."), ("ac3", "AC-3 (Dolby Digital)", "Surround-capable consumer format.")),
+                OverwriteS(),
+                SettingDefinition.ChoiceH("codec", "Audio codec", "auto", "audio-codec",
+                    ("auto", "Automatic", "The codec that goes with the container: MP3 for .mp3, AAC for .m4a, FLAC for .flac and so on."),
                     ("aac", "AAC", "The safe, widely supported choice."), ("libopus", "Opus", "Best quality at low bitrates."), ("libmp3lame", "MP3", "Plays everywhere, older technology."),
                     ("flac", "FLAC (lossless)", "Perfect copy, large files."), ("libvorbis", "Vorbis", "Open format in Ogg containers."), ("ac3", "Dolby Digital (AC-3)", "Surround-capable consumer format."),
                     ("pcm_s16le", "PCM 16-bit (WAV)", "Uncompressed audio.")) with { DocId = "setting/shared/audio-codec", Help = "How audio is compressed." },
-                SettingDefinition.Text("bitrate", "Audio bitrate", "192k") with { DocId = "setting/shared/audio-bitrate", Help = "Bits per second for audio, such as 128k or 192k. Ignored by lossless codecs." },
+                StandardNodes.BitrateChoice("bitrate", "192k") with { Help = "Bits per second for audio, such as 128k or 192k. Ignored by lossless codecs." },
             },
             HelpText = new NodeHelp("Writes audio only: a music file, podcast episode or the soundtrack of a video.",
                 "The connected samples are encoded with the chosen codec and written to an audio file.",
@@ -1027,7 +1118,7 @@ public static class ExtendedNodes
                 var container = ContainerRules.ForPath(path);
                 if (container is null && ContainerRules.ExtensionOf(path) is not ("ogg" or "oga" or "mka" or "ac3"))
                     ctx.Warning("CONTAINER_UNKNOWN", $"'{path}' is not an audio format this tool knows.", null, "path");
-                var codec = ctx.Settings.String("codec");
+                var codec = ContainerRules.ResolveAudioCodec(ctx.Settings.String("codec"), path);
                 ctx.RequireEncoder(codec, "codec");
                 if (container is not null)
                     foreach (var p in ContainerRules.AudioCodecProblems(container, codec))
@@ -1042,7 +1133,7 @@ public static class ExtendedNodes
             InputPorts = new[] { FramesIn("frames", "Frames", "The video to turn into an animation.") with { DocId = "port/output.gif/in/frames" } },
             SettingList = new[]
             {
-                StandardNodes.OutFolder(), OutName("File name for the GIF, ending in .gif."), OverwriteS(),
+                StandardNodes.OutFolder(), OutName("File name for the GIF, without the extension."), StandardNodes.OutContainer("container-gif", "gif", ("gif", "GIF", "Animated picture.")), OverwriteS(),
                 SettingDefinition.Int("width", "Width", 480, 16, 4096) with { Unit = "px", Help = "GIFs get large quickly; 320-480 is typical. Height follows the aspect ratio." },
                 Fps(12) with { Help = "Frames per second. 10-15 keeps files small." },
                 SettingDefinition.Bool("loop", "Loop forever", true) with { Help = "Replays endlessly. Off plays once." },
@@ -1069,7 +1160,7 @@ public static class ExtendedNodes
             {
                 SettingDefinition.Text("url", "Address", "rtmp://localhost/live/stream") with { Socket = true, Help = "Where to send: rtmp://..., rtmps://..., srt://..., udp://..., rtp://... or rtsp://..." },
                 SettingDefinition.Number("videoBitrate", "Video bitrate", 3000, 100, 100000) with { Unit = "kbit/s", Help = "Streaming uses a fixed bitrate so the connection is not overloaded." },
-                SettingDefinition.Text("audioBitrate", "Audio bitrate", "128k") with { DocId = "setting/shared/audio-bitrate", Help = "Bits per second for audio, such as 128k." },
+                StandardNodes.BitrateChoice("audioBitrate", "128k") with { Help = "Bits per second for audio, such as 128k." },
                 SettingDefinition.Int("keyframeSeconds", "Keyframe every", 2, 1, 10) with { Unit = "s", Help = "Streaming services usually require a keyframe every 2 seconds." },
                 SettingDefinition.Bool("realtime", "Send at normal speed", true) with { Help = "Reads the media at playback speed instead of as fast as possible; needed for files, not for live inputs." },
                 ExtraS(),
@@ -1099,7 +1190,7 @@ public static class ExtendedNodes
             InputPorts = new[] { ClipIn("clip", "Clip", "What to package for web streaming.") with { DocId = "port/output.hls/in/clip" } },
             SettingList = new[]
             {
-                StandardNodes.OutFolder(), OutName("Playlist file name, ending in .m3u8. Segment files are written next to it."), OverwriteS(),
+                StandardNodes.OutFolder(), OutName("Playlist file name, without the extension. Segment files are written next to it."), StandardNodes.OutContainer("container-hls", "m3u8", ("m3u8", "M3U8 playlist", "HTTP Live Streaming playlist.")), OverwriteS(),
                 SettingDefinition.Int("segmentSeconds", "Segment length", 4, 1, 30) with { Unit = "s", Help = "Duration of each piece. 4-6 seconds is typical." },
                 SettingDefinition.Int("quality", "Quality (CRF)", 23, 0, 51) with { Help = "Lower is better quality and bigger files." },
             },
@@ -1132,7 +1223,7 @@ public static class ExtendedNodes
         {
             Sink = true, KeywordList = keys, SettingList = settings,
             // Every inspection node works the same way, so say it on all of them: nothing happens until Run, and the answer lands in the Run log.
-            HelpText = help with { What = help.What + " Nothing is written: press Run, FFmpeg reads the input once, and the result appears in the Run log tab (the panel switches to it for you)." },
+            HelpText = help with { What = help.What + " Nothing is written and there is nothing to run: the result appears inside the node and updates by itself a moment after you change the graph (Studio mode)." },
             InputPorts = new[] { audio ? SamplesIn("samples", "Samples", "The audio to measure.") with { DocId = "port/shared/analyze-audio-in" }
                                        : FramesIn("frames", "Frames", "The video to measure.") with { DocId = "port/shared/analyze-video-in" } },
         };

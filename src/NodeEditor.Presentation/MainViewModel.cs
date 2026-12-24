@@ -117,6 +117,9 @@ public sealed class MainViewModel : ObservableObject
     public Playback.PreviewViewModel Preview { get => _preview; private set => Set(ref _preview, value); }
     public Action<Action> UiInvoke { get; set; } = a => a();
 
+    /// <summary>Keeps the result inside every inspection node up to date (Studio mode).</summary>
+    public LiveAnalysis LiveAnalysis { get; private set; } = null!;
+
     public RelayCommand UndoCommand { get; }
     public RelayCommand RedoCommand { get; }
     public RelayCommand DeleteCommand { get; }
@@ -240,6 +243,9 @@ public sealed class MainViewModel : ObservableObject
         };
         Preview = new Playback.PreviewViewModel(canvas, _media, () => Execution.FfmpegPath) { UiInvoke = a => UiInvoke(a) };
         oldPreview?.Dispose();
+        var oldAnalysis = LiveAnalysis;
+        LiveAnalysis = new LiveAnalysis(canvas, _media, () => Execution.FfmpegPath) { UiInvoke = a => UiInvoke(a) };
+        oldAnalysis?.Dispose();
         Search = new NodeSearchViewModel(canvas, Help, Templates);
         AddMenu = new AddMenuViewModel(canvas, Palette);
         Ask = new AskViewModel(canvas, () => Execution.FfmpegPath);
@@ -250,11 +256,13 @@ public sealed class MainViewModel : ObservableObject
         canvas.SaveTemplateRequested += ids =>
             Prompt.Open("Name for this reusable group", "My group", name => { if (canvas.SaveSelectionAsTemplate(name)) Message = $"Saved the group '{name}'. Find it under My groups."; });
         _savedRevision = workflow.Revision;
+        LiveAnalysis.Schedule();                          // inspection nodes in a project that was just opened measure themselves
 
         canvas.Editor.Changed += () =>
         {
             StartViewerOnNewConnection(canvas);
             ScheduleViewerRefresh(canvas);
+            LiveAnalysis.Schedule();
             UndoCommand.RaiseCanExecuteChanged(); RedoCommand.RaiseCanExecuteChanged();
             Raise(nameof(IsDirty)); Raise(nameof(WindowTitle));
         };

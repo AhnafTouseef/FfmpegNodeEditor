@@ -36,14 +36,9 @@ public sealed partial class CanvasViewModel
         _moveFrameRects = Workflow.Frames.ToDictionary(f => f.Id, f => (f.X, f.Y, f.Width, f.Height));
     }
 
-    private bool IsLeavingItsFrame(FrameBox frame, NodeInstance node)
-    {
-        if (_moveScope is null || !_selected.Contains(node.Id) || !_moveFrameRects.TryGetValue(frame.Id, out var r)) return false;
-        var vm = Nodes.FirstOrDefault(n => n.Id == node.Id);
-        if (vm is null) return false;
-        double cx = vm.X + vm.Width / 2, cy = vm.Y + vm.Height / 2;
-        return !(cx >= r.X && cx <= r.X + r.W && cy >= r.Y && cy <= r.Y + r.H);
-    }
+    // A member never leaves its frame just because it is dragged (or dragged fast): the frame grows to keep it. Taking a node out is
+    // explicit: Alt+P or "Take out of its frame".
+    private bool IsLeavingItsFrame(FrameBox frame, NodeInstance node) => false;
 
     /// <summary>
     /// Fits every frame that has members to the bounding box of those nodes plus padding. A member being dragged out of its frame
@@ -69,8 +64,8 @@ public sealed partial class CanvasViewModel
     }
 
     /// <summary>
-    /// When a drag of nodes ends: a node whose centre is inside a frame becomes a member of it; a member dragged out of its frame
-    /// stops being one. Part of the move's undo step.
+    /// When a drag or carry of nodes ends: a node that is not in a frame yet and whose centre is over one becomes a member of it.
+    /// Nodes that are already members stay members. Part of the move's undo step.
     /// </summary>
     private void AssignFrameMembership()
     {
@@ -82,8 +77,7 @@ public sealed partial class CanvasViewModel
             if (node is null) continue;
             double cx = node.X + node.Width / 2, cy = node.Y + node.Height / 2;
             var current = Workflow.Frames.FirstOrDefault(f => f.Members.Contains(id));
-            if (current is not null && _moveFrameRects.TryGetValue(current.Id, out var r) && cx >= r.X && cx <= r.X + r.W && cy >= r.Y && cy <= r.Y + r.H)
-                continue;                                         // still inside its own frame
+            if (current is not null) continue;                    // already a member: stays one, however it was moved
             // Frames drawn later are on top; the first one under the node's centre takes it.
             FrameBox? target = null;
             for (var i = Workflow.Frames.Count - 1; i >= 0; i--)
@@ -93,7 +87,7 @@ public sealed partial class CanvasViewModel
                 { if (cx >= fr.X && cx <= fr.X + fr.W && cy >= fr.Y && cy <= fr.Y + fr.H) { target = f; break; } }
                 else if (f.ContainsPoint(cx, cy)) { target = f; break; }
             }
-            if (target?.Id != current?.Id) Editor.SetFrameMembership(new[] { id }, target?.Id);
+            if (target is not null) Editor.SetFrameMembership(new[] { id }, target.Id);
         }
         _moveFrameRects.Clear();
     }

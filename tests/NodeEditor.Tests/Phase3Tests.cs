@@ -161,7 +161,7 @@ public class FrameFitTests
     }
 
     [Fact]
-    public void Dragging_a_node_into_a_frame_joins_it_and_dragging_it_out_leaves()
+    public void Dragging_a_node_into_a_frame_joins_it_and_dragging_it_away_does_not_unparent_it()
     {
         var (c, a, b, f) = Grouped();
         var extra = c.Add(ClipTrim, 1500, 100);
@@ -174,10 +174,14 @@ public class FrameFitTests
 
         c.Select(extra);
         c.BeginMove();
-        c.MoveBy(2000, 600);                                            // far away
+        c.MoveBy(2000, 600);                                            // far away, however fast
         c.EndMove();
+        Assert.Contains(extra.Id, c.Workflow.Frames.Single().Members);   // still a member: only Alt+P / "Take out of its frame" removes it
+        Assert.True(f.Right >= extra.Right);                             // the frame grows to keep it
+
+        c.Select(extra);
+        c.RemoveSelectionFromFrames();
         Assert.DoesNotContain(extra.Id, c.Workflow.Frames.Single().Members);
-        Assert.True(f.Right < extra.X);                                  // the frame has not been stretched to chase it
     }
 
     [Fact]
