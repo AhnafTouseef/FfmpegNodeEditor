@@ -23,7 +23,7 @@ public class FuzzySearchTests
     [Fact]
     public void The_start_of_a_name_beats_everything_else()
     {
-        Assert.Equal("Trim Clip", Top("trim"));
+        Assert.Equal("Trim", Top("trim"));
         Assert.Equal("Math", Top("math"));
         Assert.Equal("Time Convert", Top("time conv"));
         Assert.Equal("String", Top("string"));
@@ -40,9 +40,9 @@ public class FuzzySearchTests
     public void The_start_of_any_word_in_a_name_counts()
     {
         var hits = Names("clip", 40);
-        Assert.Contains("Trim Clip", hits);
-        var cl = Fx.Catalog.SearchRanked("cl").First(r => r.Item.DisplayName == "Trim Clip");
-        Assert.Equal(new[] { 5, 6 }, cl.NamePositions.ToArray());            // the "Cl" of "Clip"
+        Assert.Contains("Export Clip", hits);
+        var cl = Fx.Catalog.SearchRanked("cl").First(r => r.Item.DisplayName == "Export Clip");
+        Assert.Equal(new[] { 7, 8 }, cl.NamePositions.ToArray());            // the "Cl" of "Clip"
     }
 
     [Fact]
@@ -58,13 +58,12 @@ public class FuzzySearchTests
     public void Initials_of_the_words_in_a_name_find_it()
     {
         Assert.Contains("Time Convert", Names("tco", 8));
-        Assert.Contains("Trim Clip", Names("tcl", 8));
     }
 
     [Fact]
     public void A_typo_or_two_still_finds_the_node()
     {
-        Assert.Equal("Trim Clip", Top("tirm"));                       // two letters swapped
+        Assert.Equal("Trim", Top("tirm"));                       // two letters swapped
         Assert.Contains("Time Convert", Names("convrt", 5));          // a letter missing
         Assert.Contains("Time Convert", Names("converrt", 5));        // an extra letter
         Assert.Contains("Math", Names("maht", 3));
@@ -134,7 +133,7 @@ public class AddMenuSearchTests
         m.Type("t"); m.Type("r"); m.Type("i"); m.Type("m");
         Assert.True(m.IsSearching);
         Assert.Equal("trim", m.Query);
-        Assert.Equal("Trim Clip", m.Results[0].Item.Name);
+        Assert.Equal("Trim", m.Results[0].Item.Name);
         Assert.Equal(0, m.SelectedResult);
         Assert.Equal(new[] { 0, 1, 2, 3 }, m.Results[0].Positions.ToArray());
     }
@@ -160,7 +159,7 @@ public class AddMenuSearchTests
         var m = NewMain().AddMenu;
         m.Open(0, 0, 0, 0);
         m.Type("trimx");
-        Assert.Equal("Trim Clip", m.Results[0].Item.Name);
+        Assert.Equal("Trim", m.Results[0].Item.Name);
         m.Backspace();
         Assert.Equal("trim", m.Query);
         for (var i = 0; i < 4; i++) m.Backspace();

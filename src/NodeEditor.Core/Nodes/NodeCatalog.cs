@@ -54,5 +54,8 @@ public sealed class NodeCatalog
     /// <summary>The node's settings with anything connected to a Number or Text socket applied: this is what validation and compilation use.</summary>
     public SettingsReader Settings(Workflow workflow, NodeInstance node) => Values.ValueGraph.Reader(workflow, this, node);
 
+    /// <summary>The settings with numbers that only the compiler knows (see <see cref="Values.ValueGraph.Reader"/>) filled in.</summary>
+    public SettingsReader Settings(Workflow workflow, NodeInstance node, IReadOnlyDictionary<(Guid Node, string Port), object?> runtime) => Values.ValueGraph.Reader(workflow, this, node, runtime);
+
     public static NodeCatalog CreateStandard() => Library.StandardNodes.RegisterAll(new NodeCatalog());
 }

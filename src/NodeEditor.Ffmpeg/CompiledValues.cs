@@ -52,6 +52,9 @@ public sealed record StreamCollectionValue(int InputIndex, MediaKind Kind, IRead
 {
     /// <summary>Set by the Combine Streams nodes: single streams (possibly from different files) gathered in socket order. InputIndex is -1 then.</summary>
     public IReadOnlyList<EncodedStreamValue>? Members { get; init; }
+
+    /// <summary>The length of the whole file; handed to the single streams picked from this collection.</summary>
+    public double? ContainerDuration { get; init; }
 }
 
 /// <summary>How a stream is written to the output: <c>-c:v:0 libx264 -crf:v:0 20 ...</c>.</summary>
@@ -64,16 +67,22 @@ public sealed record EncodedStreamValue(MediaRef Source, MediaKind Kind, Encoder
     /// <summary>What the inspected file says about this very stream (size, frame rate, sample rate…). Null when the file was not inspected. Decode copies it into the decoded value so later nodes know the frame rate.</summary>
     public StreamInfo? Info { get; init; }
 
+    /// <summary>The length of the whole file, used when the stream itself does not say how long it is (MKV and WebM streams usually do not).</summary>
+    public double? ContainerDuration { get; init; }
+
     /// <summary>The format a decoded copy of this stream carries.</summary>
     public ClipFormat? DecodedFormat() => Info is not { } i ? null
-        : Kind == MediaKind.Video ? new ClipFormat(i.Width, i.Height, i.FrameRate, i.FrameRateText, i.SampleAspectRatio, null, null, i.DurationSeconds)
-        : Kind == MediaKind.Audio ? new ClipFormat(null, null, null, null, null, i.SampleRate, i.Channels, i.DurationSeconds)
+        : Kind == MediaKind.Video ? new ClipFormat(i.Width, i.Height, i.FrameRate, i.FrameRateText, i.SampleAspectRatio, null, null, i.DurationSeconds ?? ContainerDuration)
+        : Kind == MediaKind.Audio ? new ClipFormat(null, null, null, null, null, i.SampleRate, i.Channels, i.DurationSeconds ?? ContainerDuration)
         : null;
 }
 
 /// <summary>Raw frames or samples, ready for filtering or encoding.</summary>
 /// <param name="Format">What is known about the frames or samples (size, frame rate, sample rate, duration), carried along so later nodes can adapt to it.</param>
 public sealed record DecodedValue(MediaRef Ref, MediaKind Kind, ClipFormat? Format = null) : CompiledValue;
+
+/// <summary>A plain number a node worked out while compiling (the Trim node's start and end time), for Number sockets.</summary>
+public sealed record NumberValue(double Value) : CompiledValue;
 
 public sealed record ChaptersValue(int InputIndex) : CompiledValue;
 public sealed record MetadataValue(int InputIndex) : CompiledValue;

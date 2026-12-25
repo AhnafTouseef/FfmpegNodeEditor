@@ -55,6 +55,13 @@ public static class ShortcutCatalog
             new("Ctrl+J or Ctrl+G", "Put the selected nodes in a frame"),
             new("Alt+P", "Take the selected nodes out of their frame"),
         }),
+        new("Player (click the picture first)", new Shortcut[]
+        {
+            new("Space or K", "Play / pause"), new("J / L", "Back / forward 10 seconds"), new("Left / Right", "Back / forward 1 second (Shift: 10 seconds, Ctrl: one frame)"),
+            new(", and .", "Back / forward one frame"), new("0 or Home / End", "Jump to the start / the end"), new("1 … 9", "Jump to 10 % … 90 % of the length"),
+            new("Up / Down", "Volume up / down"), new("M", "Mute / unmute"), new("F", "Full screen on / off"),
+            new("Ctrl+C", "Copy the current time in seconds (Ctrl+Shift+C: as a timecode)"),
+        }),
         new("View", new Shortcut[]
         {
             new("Home", "Fit everything in the window"),

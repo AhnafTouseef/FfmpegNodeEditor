@@ -180,7 +180,7 @@ public static class ExtendedCompilers
         var path = c.Settings.String("path");
         var index = c.Session.RegisterInput(path);
         var info = c.Probe(path);
-        c.SetOutput("subtitle", new StreamCollectionValue(index, MediaKind.Subtitle, info?.OfKind(MediaKind.Subtitle).ToList()));
+        c.SetOutput("subtitle", new StreamCollectionValue(index, MediaKind.Subtitle, info?.OfKind(MediaKind.Subtitle).ToList()) { ContainerDuration = info?.DurationSeconds });
         StandardCompilers.EmitStreamSockets(c, index, info);
     }
 

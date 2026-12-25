@@ -1,4 +1,5 @@
 using NodeEditor.Core.Nodes;
+using NodeEditor.Core.Sockets;
 using NodeEditor.Core.Validation;
 using NodeEditor.Media;
 
@@ -35,6 +36,42 @@ public static class TrimSettings
             list.Add(SettingDefinition.Int("endFrame", "End frame (exclusive)", null, 1) with { Socket = true, VisibleWhen = new SettingCondition("unit", "frames"), Help = "The frame after the last one to keep." });
         }
         return list.ToArray();
+    }
+
+    /// <summary>The settings of the one Trim node: "Trim what" first, then the shared ones (frame numbers are not offered for sound).</summary>
+    public static SettingDefinition[] BuildUnified()
+    {
+        var shared = Build(frames: true, duration: true);
+        var list = new List<SettingDefinition>
+        {
+            SettingDefinition.ChoiceH("target", "Trim what", "clip", "trim-target",
+                ("clip", "Clip (picture and sound)", "Cut a whole clip: picture and sound together."),
+                ("video", "Video frames", "Cut the decoded picture alone; the sockets become frames."),
+                ("audio", "Audio samples", "Cut the decoded sound alone; the sockets become samples.")) with
+            { Help = "What the node cuts. The input and output sockets change to match; connections that no longer fit are removed.", ChangesSockets = true },
+        };
+        foreach (var s in shared)
+        {
+            if (s.Id != "unit") { list.Add(s); continue; }
+            list.Add(s with
+            {
+                ChoicesFrom = ctx => ctx.Settings.OptionalString("target") == "audio"
+                    ? s.Choices!.Where(o => o.Value != "frames").ToList()
+                    : null,
+            });
+        }
+        return list.ToArray();
+    }
+
+    public static void ValidateUnified(NodeValidationContext ctx)
+    {
+        var target = ctx.Settings.OptionalString("target") ?? "clip";
+        if (target == "audio" && (ctx.Settings.OptionalString("unit") ?? "time") == "frames")
+        {
+            ctx.Error("TRIM_FRAMES_AUDIO", "Sound has no frame numbers, so it cannot be cut by frame.", "Set 'Trim by' to Time or Normalized, or trim the video frames instead.", "unit");
+            return;
+        }
+        Validate(ctx, frames: target != "audio", duration: true);
     }
 
     public static void Validate(NodeValidationContext ctx, bool frames, bool duration)
@@ -80,5 +117,32 @@ public static class TrimSettings
                 "Set an end time later than the start, or clear it to keep everything to the end.", "end");
         else if (durS is { } d && d <= 0)
             ctx.Error("TRIM_RANGE", "The duration must be longer than 0 seconds.", null, "duration");
+    }
+}
+
+/// <summary>The sockets of the Trim node for each thing it can trim.</summary>
+public static class TrimSockets
+{
+    public static PortDefinition Input(string target) => target switch
+    {
+        "video" => new PortDefinition("frames", "Frames", SocketType.DecodedVideo) { Help = "The decoded picture to cut." },
+        "audio" => new PortDefinition("samples", "Samples", SocketType.DecodedAudio) { Help = "The decoded sound to cut." },
+        _ => new PortDefinition("clip", "Clip", SocketType.Clip) { Help = "The clip to cut." },
+    };
+
+    public static IReadOnlyList<PortDefinition> Outputs(string target)
+    {
+        var main = target switch
+        {
+            "video" => new PortDefinition("frames", "Frames", SocketType.DecodedVideo) { Help = "The kept frames; they start at time 0." },
+            "audio" => new PortDefinition("samples", "Samples", SocketType.DecodedAudio) { Help = "The kept sound; it starts at time 0." },
+            _ => new PortDefinition("clip", "Clip", SocketType.Clip) { Help = "The kept part; it starts at time 0." },
+        };
+        return new[]
+        {
+            main,
+            new PortDefinition("startTime", "Start time", SocketType.Number) { Help = "Where the kept part begins in the input, in seconds. In Normalized mode this is the fraction times the length." },
+            new PortDefinition("endTime", "End time", SocketType.Number) { Help = "Where the kept part ends in the input, in seconds (the full length when nothing is cut off the end)." },
+        };
     }
 }

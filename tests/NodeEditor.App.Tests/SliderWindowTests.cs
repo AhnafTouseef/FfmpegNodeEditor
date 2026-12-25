@@ -42,7 +42,7 @@ internal static class SliderWindowTests
 
         Console.WriteLine("Number fields slide, trim ramp");
         c.Mode = WorkflowMode.Local; Render();
-        var tone = c.AddNode("source.tone", 0, 40)!; var trim = c.AddNode("audio.trim", 460, 40)!;
+        var tone = c.AddNode("source.tone", 0, 40)!; var trim = c.AddNode("clip.trim", 460, 40)!; c.Editor.SetSetting(trim.Id, "target", "audio");
         Render();
         var from = tone.Outputs.First(p => p.Id == "samples"); c.BeginConnection(from, from.X, from.Y); c.CompleteConnection(trim.Inputs.First(p => p.Id == "samples")); Render();
         canvas.ZoomToFit(); Render();
@@ -71,7 +71,24 @@ internal static class SliderWindowTests
         Pause();
         window.MouseDown(CentreOf(freq), MouseButton.Left); window.MouseUp(CentreOf(freq), MouseButton.Left); Render();
         Check(freq.IsFocused, "a plain click (no movement) lets you type the value");
-        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null); Render();
+
+        // ---- keys inside a text box belong to the text, not to the graph
+        {
+            c.Select(tone); Render();
+            window.MouseDown(CentreOf(freq), MouseButton.Left); window.MouseUp(CentreOf(freq), MouseButton.Left); Render();
+            freq.Text = "440"; freq.Focus(); Render();
+            window.KeyPress(Key.A, RawInputModifiers.Control, PhysicalKey.A, "a"); Render();
+            Check(c.SelectedNodes.Count == 1, $"Ctrl+A inside a text box does not select every node ({c.SelectedNodes.Count} selected)");
+            Check(freq.SelectedText == "440", $"…it selects the text ('{freq.SelectedText}')");
+            var nodesBefore = c.Nodes.Count;
+            window.KeyPress(Key.Delete, RawInputModifiers.None, PhysicalKey.Delete, null); Render();
+            Check(c.Nodes.Count == nodesBefore, "Delete inside a text box edits the text and leaves the nodes alone");
+            window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null); Render();
+            canvas.Focus(); Render();
+            window.KeyPress(Key.A, RawInputModifiers.Control, PhysicalKey.A, "a"); Render();
+            Check(c.SelectedNodes.Count == c.Nodes.Count, $"on the canvas Ctrl+A still selects every node ({c.SelectedNodes.Count} of {c.Nodes.Count})");
+            c.Select(tone); Render();
+        }
 
         // ---- step arrows and the cursor
         {
@@ -104,6 +121,13 @@ internal static class SliderWindowTests
         var ramp = body.Ramp;
         Check(ramp is not null && ramp.State is { Enabled: true } && Math.Abs((ramp.State.Length ?? 0) - 10) < 0.01, $"the Trim Audio node shows a ramp that knows the length ({ramp?.State?.Length})");
         Check(trim.Height > 150, $"the node grew to hold the ramp ({trim.Height:0})");
+        {
+            Check(trim.RampWave && ramp!.Height == trim.RampHeight && trim.RampHeight > NodeLayout.RampRowHeight, $"the ramp of an audio Trim is tall enough for a waveform ({ramp?.Height:0})");
+            var read = vm.LiveWaveforms.RefreshAsync();
+            for (var i = 0; i < 400 && !read.IsCompleted; i++) { Render(); Thread.Sleep(30); }
+            Render();
+            Check(trim.Wave is { Phase: WavePhase.Ready } w && Math.Abs(w.Wave!.Seconds - 10) < 0.3, $"the waveform of the tone is read ({trim.Wave?.Phase}, {trim.Wave?.Wave?.Seconds:0.0} s)");
+        }
         Shot(window, Path.Combine(shots, "50-trim-ramp.png"));
         var startField = trim.Inputs.FirstOrDefault(p => p.Id == "start");
         Check(startField is not null && startField.Y > trim.BodyTop + NodeLayout.RampRowHeight, "the field sockets sit below the ramp");

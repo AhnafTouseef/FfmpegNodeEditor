@@ -119,6 +119,7 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>Keeps the result inside every inspection node up to date (Studio mode).</summary>
     public LiveAnalysis LiveAnalysis { get; private set; } = null!;
+    public LiveWaveforms LiveWaveforms { get; private set; } = null!;
 
     public RelayCommand UndoCommand { get; }
     public RelayCommand RedoCommand { get; }
@@ -246,6 +247,9 @@ public sealed class MainViewModel : ObservableObject
         var oldAnalysis = LiveAnalysis;
         LiveAnalysis = new LiveAnalysis(canvas, _media, () => Execution.FfmpegPath) { UiInvoke = a => UiInvoke(a) };
         oldAnalysis?.Dispose();
+        var oldWaves = LiveWaveforms;
+        LiveWaveforms = new LiveWaveforms(canvas, _media, () => Execution.FfmpegPath) { UiInvoke = a => UiInvoke(a) };
+        oldWaves?.Dispose();
         Search = new NodeSearchViewModel(canvas, Help, Templates);
         AddMenu = new AddMenuViewModel(canvas, Palette);
         Ask = new AskViewModel(canvas, () => Execution.FfmpegPath);
@@ -257,12 +261,14 @@ public sealed class MainViewModel : ObservableObject
             Prompt.Open("Name for this reusable group", "My group", name => { if (canvas.SaveSelectionAsTemplate(name)) Message = $"Saved the group '{name}'. Find it under My groups."; });
         _savedRevision = workflow.Revision;
         LiveAnalysis.Schedule();                          // inspection nodes in a project that was just opened measure themselves
+        LiveWaveforms.Schedule();
 
         canvas.Editor.Changed += () =>
         {
             StartViewerOnNewConnection(canvas);
             ScheduleViewerRefresh(canvas);
             LiveAnalysis.Schedule();
+            LiveWaveforms.Schedule();
             UndoCommand.RaiseCanExecuteChanged(); RedoCommand.RaiseCanExecuteChanged();
             Raise(nameof(IsDirty)); Raise(nameof(WindowTitle));
         };

@@ -59,7 +59,7 @@ public class AudioNodeTests
         var tone = e.Add(ToneSource, ("duration", 4));
         var mono = e.Add(AudioChannels, ("mode", "mono"));
         var hp = e.Add(AudioFrequency, ("type", "highpass"), ("frequency", 120));
-        var trim = e.Add(AudioTrim, ("start", "1"), ("end", "3"));
+        var trim = e.Add(ClipTrim, ("target", "audio"), ("start", "1"), ("end", "3"));
         var norm = e.Add(AudioNormalize);
         var custom = e.Add(AudioCustom, ("filter", "acompressor"));
         e.Link(tone, "samples", mono, "samples"); e.Link(mono, "samples", hp, "samples"); e.Link(hp, "samples", trim, "samples");

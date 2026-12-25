@@ -16,11 +16,11 @@ public sealed record ValueProblem(Guid NodeId, string Code, string Message, stri
 public static class ValueGraph
 {
     /// <summary>The node's settings as they are right now: what is typed, except where a Number or Text socket has a value connected.</summary>
-    public static SettingsReader Reader(Workflow workflow, NodeCatalog catalog, NodeInstance node)
+    public static SettingsReader Reader(Workflow workflow, NodeCatalog catalog, NodeInstance node, IReadOnlyDictionary<(Guid Node, string Port), object?>? runtime = null)
     {
         var def = catalog.Find(node.TypeId);
         if (def is null || !workflow.IncomingTo(node.Id).Any()) return SettingsReader.For(node, def);
-        var overrides = new Evaluator(workflow, catalog).Overrides(node, def, null);
+        var overrides = new Evaluator(workflow, catalog, runtime).Overrides(node, def, null);
         if (overrides.Count == 0) return SettingsReader.For(node, def);
         var merged = new Dictionary<string, object?>(node.Settings);
         foreach (var (id, value) in overrides) merged[id] = value;
@@ -73,8 +73,10 @@ public static class ValueGraph
         private readonly NodeCatalog _catalog;
         private readonly Dictionary<Guid, Result> _memo = new();
         private readonly HashSet<Guid> _active = new();
+        private readonly IReadOnlyDictionary<(Guid Node, string Port), object?>? _runtime;
 
-        public Evaluator(Workflow wf, NodeCatalog catalog) { _wf = wf; _catalog = catalog; }
+        /// <param name="runtime">Numbers that only the compiler can know (the Trim node's start and end time), keyed by the output they come from.</param>
+        public Evaluator(Workflow wf, NodeCatalog catalog, IReadOnlyDictionary<(Guid Node, string Port), object?>? runtime = null) { _wf = wf; _catalog = catalog; _runtime = runtime; }
 
         public Result Eval(NodeInstance node)
         {
@@ -116,6 +118,8 @@ public static class ValueGraph
                 var from = _wf.FindNode(c.FromNode);
                 if (from is null) continue;
                 var upstream = Eval(from);
+                if (upstream.Values is null && _runtime is not null && _runtime.TryGetValue((c.FromNode, c.FromPort), out var known) && known is not null)
+                    upstream = new Result(new Dictionary<string, object?> { [c.FromPort] = known }, null);
                 if (upstream.Problem is not null)
                 {
                     // Reported on the node that failed; this node simply cannot use the value yet.

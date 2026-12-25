@@ -186,7 +186,56 @@ internal static class PreviewWindowTests
         Await(preview.SeekAsync(0.2)); Render();
         Shot(full, Path.Combine(shots, "13-preview-window.png"));
         Check(fullVideo.Bounds.Width > 500, "the separate preview window shows the same picture at a larger size");
-        full.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        full.Activate(); fullVideo.Focus(); Render();
+
+        // The player's keys, and copying the time.
+        {
+            void Press(Key k, RawInputModifiers m = RawInputModifiers.None, PhysicalKey pk = PhysicalKey.None, string? text = null) { full.KeyPress(k, m, pk, text); Render(); }
+            Await(preview.SeekAsync(2)); Render();
+            Press(Key.L, pk: PhysicalKey.L, text: "l");
+            Check(Until(() => Math.Abs(preview.Position - 12) < 0.5, 8000), $"L jumps 10 seconds forward ({preview.Position:0.0})");
+            Press(Key.J, pk: PhysicalKey.J, text: "j");
+            Check(Until(() => Math.Abs(preview.Position - 2) < 0.5, 8000), $"J jumps 10 seconds back ({preview.Position:0.0})");
+            Press(Key.Right, pk: PhysicalKey.ArrowRight);
+            Check(Until(() => Math.Abs(preview.Position - 3) < 0.5, 8000), $"Right arrow: one second forward ({preview.Position:0.0})");
+            Press(Key.Right, RawInputModifiers.Shift, PhysicalKey.ArrowRight);
+            Check(Until(() => Math.Abs(preview.Position - 13) < 0.5, 8000), $"Shift+Right: ten seconds forward ({preview.Position:0.0})");
+            Press(Key.Left, RawInputModifiers.Shift, PhysicalKey.ArrowLeft);
+            Check(Until(() => Math.Abs(preview.Position - 3) < 0.5, 8000), $"Shift+Left: ten seconds back ({preview.Position:0.0})");
+            Press(Key.D5, pk: PhysicalKey.Digit5, text: "5");
+            Check(Until(() => Math.Abs(preview.PositionFraction - 0.5) < 0.01, 8000), $"5 jumps to the middle ({preview.PositionFraction:0.00})");
+            var beforeStep = preview.Position;
+            Press(Key.OemPeriod, pk: PhysicalKey.Period, text: ".");
+            Check(Until(() => preview.Position > before && preview.Position - before < 0.2, 8000), $". steps one frame ({preview.Position - before:0.000})");
+            Press(Key.Home, pk: PhysicalKey.Home);
+            Check(Until(() => preview.Position < 0.5, 8000), "Home goes back to the start");
+            Press(Key.End, pk: PhysicalKey.End);
+            Check(Until(() => preview.Position > preview.Duration - 1, 8000), "End goes to the end");
+            var volume = preview.Volume;
+            Press(Key.Down, pk: PhysicalKey.ArrowDown);
+            Check(preview.Volume == Math.Max(0, volume - 5), $"Down lowers the volume ({volume} -> {preview.Volume})");
+            Press(Key.Up, pk: PhysicalKey.ArrowUp);
+            Check(preview.Volume == volume, "Up raises it again");
+            var muted = preview.Muted;
+            Press(Key.M, pk: PhysicalKey.M, text: "m");
+            Check(preview.Muted != muted, "M mutes and un-mutes");
+            Press(Key.M, pk: PhysicalKey.M, text: "m");
+            Check(preview.Muted == muted, "…and back");
+            preview.Pause(); Await(preview.SeekAsync(8.25)); Render();
+            var at = preview.Position;                                   // lands on a frame, so a hair off 8.25
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            Check(preview.TimeText(PreviewViewModel.TimeCopy.Seconds) == at.ToString("0.###", inv), $"the time copies as seconds ({preview.TimeText(PreviewViewModel.TimeCopy.Seconds)})");
+            Check(preview.TimeText(PreviewViewModel.TimeCopy.Timecode) == PreviewViewModel.Timecode(at) && preview.TimeText(PreviewViewModel.TimeCopy.Timecode).StartsWith("00:00:08."), $"…and as a timecode ({preview.TimeText(PreviewViewModel.TimeCopy.Timecode)})");
+            Check(preview.TimeText(PreviewViewModel.TimeCopy.FrameNumber) == Math.Round(at * 25).ToString("0", inv), $"…and as a frame number ({preview.TimeText(PreviewViewModel.TimeCopy.FrameNumber)})");
+            Check(PreviewViewModel.Timecode(3723.5) == "01:02:03.500", "an hour is written with hours");
+            Check(preview.TimeText(PreviewViewModel.TimeCopy.Duration) == preview.Duration.ToString("0.###", inv), $"the length copies too ({preview.TimeText(PreviewViewModel.TimeCopy.Duration)})");
+            var shown = preview.TimeText(PreviewViewModel.TimeCopy.Seconds);
+            Press(Key.C, RawInputModifiers.Control, PhysicalKey.C, "c");
+            var clip = full.Clipboard is { } cb ? cb.GetTextAsync().GetAwaiter().GetResult() : null;
+            Check(clip is null || (double.TryParse(clip, System.Globalization.NumberStyles.Float, inv, out var copied) && Math.Abs(copied - double.Parse(shown, inv)) < 0.5), $"Ctrl+C puts the time on the clipboard ({clip}, shown {shown})");
+        }
+
+        full.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null); Render();
         Check(!full.IsVisible, "Escape closes the preview window");
 
         // Deleting one of the two compared Viewers stops the comparison too.

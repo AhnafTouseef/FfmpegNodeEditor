@@ -326,6 +326,38 @@ public sealed class PreviewViewModel : ObservableObject, IDisposable
     public async Task StepAsync(int frames) { if (_player is null || !HasMedia) return; await _player.StepAsync(frames); UiInvoke(() => Position = _player.Position); }
     public async Task SeekAsync(double seconds) { if (_player is null || !HasMedia) return; await _player.SeekAsync(seconds); UiInvoke(() => Position = _player.Position); }
     public Task SeekFractionAsync(double fraction) => SeekAsync(fraction * Duration);
+
+    /// <summary>Jumps forwards or backwards by <paramref name="seconds"/>, staying inside the picture's length.</summary>
+    public Task SeekByAsync(double seconds) =>
+        SeekAsync(Math.Clamp(Position + seconds, 0, Duration > 0 ? Duration : double.MaxValue));
+
+    public Task SeekToEndAsync() => Duration > 0 ? SeekAsync(Math.Max(0, Duration - FrameSeconds)) : Task.CompletedTask;
+
+    /// <summary>How long one frame lasts, from the frame rate of what is playing (25 fps when that is not known).</summary>
+    public double FrameSeconds => Player?.FrameDuration ?? 1.0 / 25;
+
+    /// <summary>Volume up or down by a step, clamped to 0–100; moving it up from silence also un-mutes.</summary>
+    public void AdjustVolume(int delta) { Volume += delta; if (delta > 0 && Muted) Muted = false; }
+
+    /// <summary>How a time is written when it is copied.</summary>
+    public enum TimeCopy { Seconds, Timecode, FrameNumber, Duration, Both }
+
+    /// <summary>The current time (or the length) written for pasting into a field of a Trim node or anywhere else.</summary>
+    public string TimeText(TimeCopy kind) => kind switch
+    {
+        TimeCopy.Seconds => Position.ToString("0.###", CultureInfo.InvariantCulture),
+        TimeCopy.Timecode => Timecode(Position),
+        TimeCopy.FrameNumber => Math.Round(Position / FrameSeconds).ToString("0", CultureInfo.InvariantCulture),
+        TimeCopy.Duration => Duration.ToString("0.###", CultureInfo.InvariantCulture),
+        _ => PositionText,
+    };
+
+    /// <summary>HH:MM:SS.mmm, which every time field of the editor accepts.</summary>
+    public static string Timecode(double seconds)
+    {
+        var t = TimeSpan.FromSeconds(Math.Max(0, seconds));
+        return $"{(int)t.TotalHours:00}:{t.Minutes:00}:{t.Seconds:00}.{t.Milliseconds:000}";
+    }
     public void Pause() => _player?.Pause();
 
     public void Dispose()

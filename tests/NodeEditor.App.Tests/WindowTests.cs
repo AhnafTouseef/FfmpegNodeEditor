@@ -107,7 +107,7 @@ internal static class WindowTests
         vm.Canvas.Select(trim);
         Render();
         var textBlocks = window.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text ?? "").ToList();
-        Check(textBlocks.Contains("Trim Clip"), "inspector shows the selected node's name");
+        Check(textBlocks.Contains("Trim"), "inspector shows the selected node's name");
         Check(textBlocks.Any(t => t.Contains("part of a clip")), "inspector shows the node's quick explanation");
         Check(textBlocks.Contains("Start"), "inspector lists its settings");
 

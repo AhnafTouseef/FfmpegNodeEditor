@@ -105,6 +105,7 @@ public sealed partial class MainWindow : Window
         };
         if (_seekWired) return;
         _seekWired = true;
+        WirePositionLabel();
         video.Clicked += () => _ = _vm.Preview.TogglePlayAsync();
         video.DoubleClicked += OpenFullScreenPreview;
         seek.AddHandler(PointerPressedEvent, (_, _) => _seekDragging = true, RoutingStrategies.Tunnel);
@@ -113,6 +114,40 @@ public sealed partial class MainWindow : Window
             _seekDragging = false;
             if (_vm.Preview.HasMedia) await _vm.Preview.SeekFractionAsync(seek.Value);
         }, RoutingStrategies.Tunnel);
+    }
+
+    /// <summary>The time next to the seek bar can be selected and copied, and its context menu copies it in the forms a Trim field takes.</summary>
+    private void WirePositionLabel()
+    {
+        if (this.FindControl<SelectableTextBlock>("PositionLabel") is not { } label) return;
+        async Task CopyAsync(string text) { if (Clipboard is { } clip && text.Length > 0) await clip.SetTextAsync(text); }
+        MenuItem Item(string header, Func<string> text) { var m = new MenuItem { Header = header }; m.Click += async (_, _) => await CopyAsync(text()); return m; }
+        var copySelection = new MenuItem { Header = "Copy selected text" };
+        copySelection.Click += (_, _) => label.Copy();
+        label.ContextMenu = new ContextMenu
+        {
+            ItemsSource = new object[]
+            {
+                copySelection,
+                new Separator(),
+                Item("Copy current time (seconds)", () => _vm.Preview.TimeText(PreviewViewModel.TimeCopy.Seconds)),
+                Item("Copy current time (timecode)", () => _vm.Preview.TimeText(PreviewViewModel.TimeCopy.Timecode)),
+                Item("Copy current frame number", () => _vm.Preview.TimeText(PreviewViewModel.TimeCopy.FrameNumber)),
+                Item("Copy length (seconds)", () => _vm.Preview.TimeText(PreviewViewModel.TimeCopy.Duration)),
+                Item("Copy time / length", () => _vm.Preview.TimeText(PreviewViewModel.TimeCopy.Both)),
+            },
+        };
+    }
+
+    /// <summary>
+    /// Player keys, active while the picture has the keyboard (click it): Space or K play/pause, J and L jump 10 s back or forward, the arrows
+    /// 1 s (Shift 10 s, Ctrl one frame), comma and period one frame, 0 or Home the start, End the end, 1–9 jump to 10–90 %, Up and Down the volume,
+    /// M mutes, F opens full screen, Ctrl+C copies the current time, Ctrl+Shift+C as a timecode.
+    /// </summary>
+    internal async Task<bool> HandlePlayerKeyAsync(KeyEventArgs e)
+    {
+        if (FocusManager?.GetFocusedElement() is not VideoView) return false;
+        return await PlayerKeys.HandleAsync(_vm.Preview, e, this, OpenFullScreenPreview);
     }
 
     private void ShowPreviewTab()
@@ -128,9 +163,34 @@ public sealed partial class MainWindow : Window
 
     private void OnPreviewFullScreen(object? sender, RoutedEventArgs e) => OpenFullScreenPreview();
 
+    /// <summary>True while the keyboard belongs to something that edits text: then Ctrl+A, Ctrl+Z, Delete and the like are for that text, not for the graph.</summary>
+    private bool TypingInText(KeyEventArgs e) =>
+        e.Source is TextBox || FocusManager?.GetFocusedElement() is TextBox;
+
+    /// <summary>The graph's editing keys, which only apply when no text box is being typed in.</summary>
+    private bool HandleGraphKey(KeyEventArgs e)
+    {
+        if (e.Handled || TypingInText(e)) return false;
+        var m = e.KeyModifiers;
+        switch (e.Key)
+        {
+            case Key.Z when m == KeyModifiers.Control: _vm.UndoCommand.Execute(null); break;
+            case Key.Y when m == KeyModifiers.Control: _vm.RedoCommand.Execute(null); break;
+            case Key.Z when m == (KeyModifiers.Control | KeyModifiers.Shift): _vm.RedoCommand.Execute(null); break;
+            case Key.D when m == KeyModifiers.Control: _vm.DuplicateCommand.Execute(null); break;
+            case Key.A when m == KeyModifiers.Control: _vm.SelectAllCommand.Execute(null); break;
+            case Key.Delete when m == KeyModifiers.None: _vm.DeleteCommand.Execute(null); break;
+            default: return false;
+        }
+        e.Handled = true;
+        return true;
+    }
+
     protected override async void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
+        if (HandleGraphKey(e)) return;
+        if (await HandlePlayerKeyAsync(e)) return;
         if (!e.Handled && _vm.Preview.HasMedia && e.Source is not (TextBox or ComboBox or Slider))
         {
             switch (e.Key)

@@ -507,7 +507,7 @@ public class InspectorTests
         inspector.Label = "Intro cut";
         Assert.Equal("Intro cut", b.Title);
         inspector.Label = "";
-        Assert.Equal("Trim Clip", b.Title);
+        Assert.Equal("Trim", b.Title);
     }
 }
 

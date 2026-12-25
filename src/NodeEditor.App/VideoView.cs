@@ -24,6 +24,8 @@ public sealed class VideoView : Control
     public event Action? DoubleClicked;
     public event Action? Clicked;
 
+    public VideoView() { Focusable = true; }
+
     public bool HasPicture => _bitmaps[0] is not null;
     public bool HasSecondPicture => _bitmaps[1] is not null;
 
@@ -141,6 +143,7 @@ public sealed class VideoView : Control
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
+        Focus();                       // the player's keys (J K L, arrows, 0-9, M, F…) work while the picture has the keyboard
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
         if (e.ClickCount == 2) { DoubleClicked?.Invoke(); return; }
         if (_vm is { CompareMode: CompareMode.Split } && _bitmaps[1] is not null)

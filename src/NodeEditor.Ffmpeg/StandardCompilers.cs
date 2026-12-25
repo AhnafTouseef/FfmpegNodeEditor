@@ -23,9 +23,7 @@ public static class StandardCompilers
         r.Register(AudioVolume, CompileVolume);
         r.Register(EncodeVideo, CompileEncodeVideo);
         r.Register(EncodeAudio, CompileEncodeAudio);
-        r.Register(ClipTrim, CompileTrim);
-        r.Register(ExtendedNodeIds.VideoTrim, CompileTrimVideo);
-        r.Register(ExtendedNodeIds.AudioTrim, CompileTrimAudio);
+        r.Register(ClipTrim, CompileTrimUnified);
         r.Register(ExtendedNodeIds.ClipFromStreams, CompileClipFromStreams);
         foreach (var id in new[] { ExtendedNodeIds.CombineVideo, ExtendedNodeIds.CombineAudio, ExtendedNodeIds.CombineSubtitle, ExtendedNodeIds.CombineData, ExtendedNodeIds.CombineAttachments })
             r.Register(id, CompileCombiner);
@@ -73,11 +71,11 @@ public static class StandardCompilers
 
         c.SetOutput("clip", new ClipValue(video, audio, format));
         EmitStreamSockets(c, index, info);
-        c.SetOutput("video", new StreamCollectionValue(index, MediaKind.Video, info?.OfKind(MediaKind.Video).ToList()));
-        c.SetOutput("audio", new StreamCollectionValue(index, MediaKind.Audio, info?.OfKind(MediaKind.Audio).ToList()));
-        c.SetOutput("subtitle", new StreamCollectionValue(index, MediaKind.Subtitle, info?.OfKind(MediaKind.Subtitle).ToList()));
-        c.SetOutput("data", new StreamCollectionValue(index, MediaKind.Data, info?.OfKind(MediaKind.Data).ToList()));
-        c.SetOutput("attachments", new StreamCollectionValue(index, MediaKind.Attachment, info?.OfKind(MediaKind.Attachment).ToList()));
+        c.SetOutput("video", new StreamCollectionValue(index, MediaKind.Video, info?.OfKind(MediaKind.Video).ToList()) { ContainerDuration = info?.DurationSeconds });
+        c.SetOutput("audio", new StreamCollectionValue(index, MediaKind.Audio, info?.OfKind(MediaKind.Audio).ToList()) { ContainerDuration = info?.DurationSeconds });
+        c.SetOutput("subtitle", new StreamCollectionValue(index, MediaKind.Subtitle, info?.OfKind(MediaKind.Subtitle).ToList()) { ContainerDuration = info?.DurationSeconds });
+        c.SetOutput("data", new StreamCollectionValue(index, MediaKind.Data, info?.OfKind(MediaKind.Data).ToList()) { ContainerDuration = info?.DurationSeconds });
+        c.SetOutput("attachments", new StreamCollectionValue(index, MediaKind.Attachment, info?.OfKind(MediaKind.Attachment).ToList()) { ContainerDuration = info?.DurationSeconds });
         c.SetOutput("chapters", new ChaptersValue(index));
         c.SetOutput("metadata", new MetadataValue(index));
     }
@@ -94,7 +92,7 @@ public static class StandardCompilers
             {
                 var streams = info.OfKind(f.Kind).ToList();
                 for (var i = 0; i < streams.Count && i < PortFamily.Max; i++)
-                    c.SetOutput(f.IdFor(i + 1), new EncodedStreamValue(new MediaRef($"{inputIndex}:{streams[i].Index}", false), f.Kind, null, streams[i].CodecName) { Info = streams[i] });
+                    c.SetOutput(f.IdFor(i + 1), new EncodedStreamValue(new MediaRef($"{inputIndex}:{streams[i].Index}", false), f.Kind, null, streams[i].CodecName) { Info = streams[i], ContainerDuration = info.DurationSeconds });
             }
             else
             {
@@ -136,7 +134,7 @@ public static class StandardCompilers
                            ?? throw c.Fail(problem ?? "This selection cannot be used without inspecting the file.");
             spec = $"{collection.InputIndex}:{symbolic}";
         }
-        c.SetOutput("stream", new EncodedStreamValue(new MediaRef(spec, false), collection.Kind, null, codec) { Info = chosenInfo });
+        c.SetOutput("stream", new EncodedStreamValue(new MediaRef(spec, false), collection.Kind, null, codec) { Info = chosenInfo, ContainerDuration = collection.ContainerDuration });
     }
 
     /// <summary>One value per numbered socket: the Nth stream of the bundle. With the file inspected they are its real streams.</summary>
@@ -151,7 +149,7 @@ public static class StandardCompilers
         else if (bundle.Known is { } known)
         {
             for (var i = 0; i < known.Count && i < PortFamily.Max; i++)
-                c.SetOutput(family.IdFor(i + 1), new EncodedStreamValue(new MediaRef($"{bundle.InputIndex}:{known[i].Index}", false), bundle.Kind, null, known[i].CodecName) { Info = known[i] });
+                c.SetOutput(family.IdFor(i + 1), new EncodedStreamValue(new MediaRef($"{bundle.InputIndex}:{known[i].Index}", false), bundle.Kind, null, known[i].CodecName) { Info = known[i], ContainerDuration = bundle.ContainerDuration });
         }
         else
         {
@@ -277,9 +275,38 @@ public static class StandardCompilers
         return Math.Max(0, Math.Min(to.Value, length ?? to.Value) - from);
     }
 
-    private static void CompileTrim(NodeCompileContext c)
+    /// <summary>What a trim saw arriving: how long it is and its frame rate, when known.</summary>
+    internal readonly record struct TrimInput(double? Length, double? Fps);
+
+    /// <summary>The one Trim node: cuts a clip, the decoded frames or the decoded samples (Trim what), and reports the kept range in seconds.</summary>
+    private static void CompileTrimUnified(NodeCompileContext c)
+    {
+        var target = c.Settings.OptionalString("target") ?? "clip";
+        var seen = target switch { "video" => CompileTrimVideo(c), "audio" => CompileTrimAudio(c), _ => CompileTrim(c) };
+
+        double? start = null, end = null;
+        if (c.Settings.OptionalString("unit") == "frames" && target != "audio")
+        {
+            if (seen.Fps is { } fps && fps > 0)
+            {
+                start = c.Settings.Int("startFrame") / fps;
+                end = c.Settings.OptionalInt("endFrame") is { } ef ? ef / fps : seen.Length;
+            }
+        }
+        else
+        {
+            var window = ResolveTrim(c, seen.Length);
+            if (window.Whole) { start = 0; end = seen.Length; }
+            else if (!window.Placeholder) { start = window.Start ?? 0; end = window.End ?? seen.Length; }
+        }
+        if (start is { } s) c.SetOutput("startTime", new NumberValue(Math.Round(s, 6)));
+        if (end is { } e) c.SetOutput("endTime", new NumberValue(Math.Round(e, 6)));
+    }
+
+    private static TrimInput CompileTrim(NodeCompileContext c)
     {
         var clip = c.Require<ClipValue>("clip");
+        var seen = new TrimInput(clip.Format.Duration, clip.Format.Fps);
 
         string? videoArgs, audioArgs;
         double? newDuration;
@@ -287,7 +314,7 @@ public static class StandardCompilers
         {
             var start = c.Settings.Int("startFrame");
             var end = c.Settings.OptionalInt("endFrame");
-            if (start == 0 && end is null) { c.SetOutput("clip", clip); return; }
+            if (start == 0 && end is null) { c.SetOutput("clip", clip); return seen; }
 
             var vParts = new List<string>();
             if (start > 0) vParts.Add($"start_frame={start}");
@@ -311,7 +338,7 @@ public static class StandardCompilers
         else
         {
             var window = ResolveTrim(c, clip.Format.Duration);
-            if (window.Whole) { c.SetOutput("clip", clip); return; }
+            if (window.Whole) { c.SetOutput("clip", clip); return seen; }
             videoArgs = audioArgs = TrimArguments(window);
             newDuration = TrimmedLength(window, clip.Format.Duration);
         }
@@ -330,18 +357,20 @@ public static class StandardCompilers
             audio = audio.Derive(label);
         }
         c.SetOutput("clip", new ClipValue(video, audio, clip.Format with { Duration = newDuration }));
+        return seen;
     }
 
-    /// <summary>Trim Video: the same cut as Trim Clip, on the decoded frames alone.</summary>
-    internal static void CompileTrimVideo(NodeCompileContext c)
+    /// <summary>Trim of video frames: the same cut as for a clip, on the decoded frames alone.</summary>
+    internal static TrimInput CompileTrimVideo(NodeCompileContext c)
     {
         var frames = c.Require<DecodedValue>("frames");
+        var seen = new TrimInput(frames.Format?.Duration, frames.Format?.Fps);
         string args; double? length;
         if (c.Settings.String("unit") == "frames")
         {
             var start = c.Settings.Int("startFrame");
             var end = c.Settings.OptionalInt("endFrame");
-            if (start == 0 && end is null) { c.SetOutput("frames", frames); return; }
+            if (start == 0 && end is null) { c.SetOutput("frames", frames); return seen; }
             var parts = new List<string>();
             if (start > 0) parts.Add($"start_frame={start}");
             if (end is { } e) parts.Add($"end_frame={e}");
@@ -350,24 +379,27 @@ public static class StandardCompilers
         else
         {
             var window = ResolveTrim(c, frames.Format?.Duration);
-            if (window.Whole) { c.SetOutput("frames", frames); return; }
+            if (window.Whole) { c.SetOutput("frames", frames); return seen; }
             args = TrimArguments(window); length = TrimmedLength(window, frames.Format?.Duration);
         }
         var label = c.Session.NewLabel("v");
         c.Session.AddFilter($"{frames.Ref.AsFilterInput}trim={args},setpts=PTS-STARTPTS[{label}]");
         c.SetOutput("frames", new DecodedValue(frames.Ref.Derive(label), MediaKind.Video, frames.Format is null ? null : frames.Format with { Duration = length }));
+        return seen;
     }
 
-    /// <summary>Trim Audio: the same cut as Trim Clip, on the decoded samples alone.</summary>
-    internal static void CompileTrimAudio(NodeCompileContext c)
+    /// <summary>Trim of audio samples: the same cut as for a clip, on the decoded samples alone.</summary>
+    internal static TrimInput CompileTrimAudio(NodeCompileContext c)
     {
         var samples = c.Require<DecodedValue>("samples");
+        var seen = new TrimInput(samples.Format?.Duration, null);
         var window = ResolveTrim(c, samples.Format?.Duration);
-        if (window.Whole) { c.SetOutput("samples", samples); return; }
+        if (window.Whole) { c.SetOutput("samples", samples); return seen; }
         var label = c.Session.NewLabel("a");
         c.Session.AddFilter($"{samples.Ref.AsFilterInput}atrim={TrimArguments(window)},asetpts=PTS-STARTPTS[{label}]");
         c.SetOutput("samples", new DecodedValue(samples.Ref.Derive(label), MediaKind.Audio,
             samples.Format is null ? null : samples.Format with { Duration = TrimmedLength(window, samples.Format.Duration) }));
+        return seen;
     }
 
     /// <summary>Combine Video/Audio/Subtitle/... Streams: the connected single streams become one combined socket, in socket order.</summary>
@@ -602,7 +634,7 @@ public static class StandardCompilers
                     break;
                 case StreamCollectionValue { Known: { } known } coll:
                     foreach (var s in known)
-                        items.Add((new EncodedStreamValue(new MediaRef($"{coll.InputIndex}:{s.Index}", false), coll.Kind, null, s.CodecName) { Info = s }, false));
+                        items.Add((new EncodedStreamValue(new MediaRef($"{coll.InputIndex}:{s.Index}", false), coll.Kind, null, s.CodecName) { Info = s, ContainerDuration = coll.ContainerDuration }, false));
                     break;
                 case StreamCollectionValue coll:
                     // File not inspected: map every stream of that kind; how many there are is unknown.

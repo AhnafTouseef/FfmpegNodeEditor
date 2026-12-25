@@ -142,7 +142,19 @@ public sealed class NodeViewModel : ObservableObject
     /// <summary>"time" or "normalized" while the node shows its ramp slider; otherwise null.</summary>
     public string? RampMode { get; internal set; }
     public bool HasRamp => !Collapsed && RampMode is not null;
-    public double RampHeight => HasRamp ? NodeLayout.RampRowHeight : 0;
+    public double RampHeight => HasRamp ? NodeLayout.RampRowHeight + (RampWave ? NodeLayout.RampWaveExtra : 0) : 0;
+
+    /// <summary>True while the ramp is taller because it draws the sound's waveform (Trim of a clip or of audio samples).</summary>
+    public bool RampWave { get; internal set; }
+    /// <summary>The waveform of what is plugged into a Trim node (or why there is none yet).</summary>
+    public WaveState? Wave { get; private set; }
+
+    internal void SetWave(WaveState? state)
+    {
+        if (Equals(Wave, state)) return;
+        Wave = state;
+        Raise(nameof(Wave));
+    }
 
     /// <summary>Inspection nodes (Measure Volume, Detect Silence…) show what they found inside the node.</summary>
     public bool IsInspection => Definition?.Category == NodeCategory.Analysis && Definition.IsSink;

@@ -82,6 +82,14 @@ Known gaps in the window: no multi-line editor for extra arguments, one document
 
 **Trim, ramp, per-stream trims (phase 9).** `TrimSettings` is shared by Trim Clip / Trim Video / Trim Audio (unit: time, normalized, frames). `RampDef` on `NodeDef` turns on the ramp slider (`RampControl`, `CanvasViewModel.Ramp.cs` reads the upstream length). Normalized trims without a known length write `<CLIP_SECONDS*f>` placeholders with a warning. `clip.from_streams` (Combine Streams) is the inverse of Separate Streams.
 
+**One Trim node (phase 10).** `clip.trim` replaces Trim Clip / Video / Audio (`OutputPaths.MigrateLegacy` turns the old type ids into `clip.trim` with `target` video/audio, keeping connections because the port ids are the same). `target` is a `ChangesSockets` setting: the input (`clip`, `frames`, `samples`) and the outputs follow it through `NodeDef.DynamicInputs/DynamicOutputs`, and `WorkflowEditor.SetSetting` drops connections that no longer fit in the same undo step. `Decode Video/Audio` now keep the stream's `StreamInfo` and the container duration (`EncodedStreamValue.Info`, `ContainerDuration`), which is what lets decoded trims know a length (MKV/WebM streams have none of their own).
+
+**Numbers computed while compiling.** Value sockets are media-agnostic (`ValueGraph`), so Trim's `startTime`/`endTime` are compiled values (`NumberValue`). `NodeCompileContext.ReadSettings` evaluates a non-value node feeding a Number socket and passes the numbers to `ValueGraph.Reader(..., runtime)`; when the length is not known (Developer mode without the file) the consumer reports "A number from X is needed here, but it cannot be worked out yet."
+
+**Waveform.** `Waveform` (Ffmpeg) decodes the sound of a `LiveGraph` to 8 kHz mono (`LiveGraph.WaveformArguments`, pruned to the audio pad) and keeps 50 peaks per second. `LiveWaveforms` (Presentation, scheduled like `LiveAnalysis`) plans the Trim's input with `PreviewCompiler.Plan`, reads it in the background, caches by plan signature and puts a `WaveState` on the node; `RampControl` draws it (the ramp is `NodeLayout.RampWaveExtra` taller for clip and audio targets).
+
+**Keys.** The window no longer declares XAML `KeyBindings`; `MainWindow.HandleGraphKey` runs them only when no text box has the keyboard. Player keys live in `PlayerKeys` (shared by the main window, when the `VideoView` has focus, and `PreviewWindow`).
+
 **Live edits while playing (phase 9).** `MediaPlayerCore.RestartAsync` starts the new pipeline as a standby session ahead of the clock and swaps it in atomically, so editing never stops the picture; `_ended` makes Play after the end restart from zero even when the length is unknown.
 
 

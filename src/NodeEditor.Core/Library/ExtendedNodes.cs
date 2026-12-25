@@ -29,6 +29,7 @@ public static class ExtendedNodeIds
     public const string ClipSpeed = "clip.speed";
     public const string ClipTransition = "clip.transition";
     // video
+    /// <summary>Retired: now the Trim node with Trim what = Video frames. Old projects are converted when opened.</summary>
     public const string VideoTrim = "video.trim";
     public const string VideoCrop = "video.crop";
     public const string VideoTransform = "video.transform";
@@ -52,6 +53,7 @@ public static class ExtendedNodeIds
     // audio
     public const string AudioFade = "audio.fade";
     public const string AudioDelay = "audio.delay";
+    /// <summary>Retired: now the Trim node with Trim what = Audio samples. Old projects are converted when opened.</summary>
     public const string AudioTrim = "audio.trim";
     public const string AudioMix = "audio.mix";
     public const string AudioJoin = "audio.join";
@@ -389,7 +391,7 @@ public static class ExtendedNodes
                 SettingDefinition.Text("sockets", "Stream sockets", "video1,audio1") with { Hidden = true, Help = "The stream sockets of the node, in order. Changed by connecting to the dashed socket and by the N panel." },
             },
             HelpText = new NodeHelp("Puts separated streams back together into a clip.",
-                "Takes single streams (the sockets Separate Streams or Select Stream give): video, audio, subtitle, data and attachment, plus chapters and metadata, and makes a clip of them. The first video and the first audio stream are the clip's picture and sound, so Trim Clip, Concatenate and the other clip nodes can work on them again. Every further stream travels with the clip to Export Clip, which copies it into the file.",
+                "Takes single streams (the sockets Separate Streams or Select Stream give): video, audio, subtitle, data and attachment, plus chapters and metadata, and makes a clip of them. The first video and the first audio stream are the clip's picture and sound, so Trim, Concatenate and the other clip nodes can work on them again. Every further stream travels with the clip to Export Clip, which copies it into the file.",
                 "Splitting a file into streams is a way out of the clip; this is the way back in, with every kind of stream a video file can hold.",
                 "Start with one video and one audio socket. Connect a stream to the dashed socket at the bottom to add another one of any kind; the N panel removes sockets.")
             { Limitations = new[] { "At least one stream must be connected.", "The first video and first audio stream must be the original streams (not the output of an Encode node).",
@@ -527,16 +529,6 @@ public static class ExtendedNodes
 
     private static void RegisterVideo(NodeCatalog c)
     {
-        c.Register(new NodeDef(ExtendedNodeIds.VideoTrim, "Trim Video", NodeCategory.VideoProcessing)
-        {
-            KeywordList = new[] { "cut", "start", "end", "section", "portion", "in out", "normalized", "ramp", "frames" },
-            InputPorts = new[] { FramesIn() }, OutputPorts = new[] { FramesOut() },
-            SettingList = TrimSettings.Build(frames: true, duration: true),
-            Ramp = TrimSettings.Ramp,
-            Validator = ctx => TrimSettings.Validate(ctx, frames: true, duration: true),
-            HelpText = new NodeHelp("Keeps only a section of the picture, without touching the sound.", "Frames before the start and after the end are dropped; the kept part starts at time 0. Give the range as times, as fractions of the length (0 to 1) or as frame numbers, by typing, by sockets, or by dragging the markers on the ramp.",
-                "Picture and sound are separate streams here, so each can be cut on its own: a different range for the video, or only the video shortened.", "Use it after Decode Video or Clip Video Frames; for picture and sound together, use Trim Clip."),
-        });
         c.Register(Fx(ExtendedNodeIds.VideoCrop, "Crop", NodeCategory.VideoProcessing, new[] { "cut out", "region", "trim picture", "remove borders", "zoom" },
             new NodeHelp("Keeps only a rectangular part of the picture.",
                 "The area starting at X, Y with the given width and height is kept; everything else is cut away. The frame becomes that size.",
@@ -830,19 +822,8 @@ public static class ExtendedNodes
 
         c.Register(AFx(ExtendedNodeIds.AudioDelay, "Delay Audio", new[] { "offset", "sync", "lip sync", "shift later", "late" },
             new NodeHelp("Moves the sound later in time by inserting silence at the start.", "Every channel is delayed by the same number of milliseconds.",
-                "Fixes sound that plays too early compared with the picture, or lets music begin after a title.", "To move sound earlier, trim its start with Trim Audio instead."),
+                "Fixes sound that plays too early compared with the picture, or lets music begin after a title.", "To move sound earlier, trim its start with the Trim node set to Audio samples instead."),
             SettingDefinition.Number("milliseconds", "Delay", 500, 0, 3600000) with { Unit = "ms", Help = "How much later the sound starts, in milliseconds (1000 = one second)." }));
-
-        c.Register(new NodeDef(ExtendedNodeIds.AudioTrim, "Trim Audio", NodeCategory.AudioProcessing)
-        {
-            KeywordList = new[] { "cut", "start", "end", "section", "portion", "in out", "normalized", "ramp" },
-            InputPorts = new[] { SamplesIn() }, OutputPorts = new[] { SamplesOut() },
-            SettingList = TrimSettings.Build(frames: false, duration: true),
-            Ramp = TrimSettings.Ramp,
-            Validator = ctx => TrimSettings.Validate(ctx, frames: false, duration: true),
-            HelpText = new NodeHelp("Keeps only a section of the audio.", "Samples before the start and after the end are dropped; the kept part starts at time 0. Give the range as times or as fractions of the length (0 to 1), by typing, by sockets, or by dragging the markers on the ramp.",
-                "Audio edits often need an exact range, or you need to cut the sound on its own path without touching the picture.", "Use it on the sound of a clip, on music and on voice-over; for picture and sound together, use Trim Clip."),
-        });
 
         c.Register(new NodeDef(ExtendedNodeIds.AudioMix, "Audio Mix", NodeCategory.AudioProcessing)
         {
@@ -1239,7 +1220,7 @@ public static class ExtendedNodes
 
         c.Register(Analysis(ExtendedNodeIds.AnalyzeSilence, "Detect Silence", new[] { "quiet", "gaps", "silencedetect", "pauses", "dead air" }, true,
             new NodeHelp("Finds the quiet passages of the audio and reports when they start and end.", "A silencedetect filter flags any stretch below the noise threshold that lasts at least the minimum duration.",
-                "Locating pauses and dead air helps with cutting and chaptering.", "Use the reported times as Trim Clip boundaries.")
+                "Locating pauses and dead air helps with cutting and chaptering.", "Use the reported times as Trim boundaries.")
             , SettingDefinition.Number("noise", "Silence threshold", -50, -90, -10) with { Unit = "dB", Help = "Anything quieter than this counts as silence." },
               SettingDefinition.Number("minimum", "Shortest silence", 0.5, 0.05, 60) with { Unit = "s", Help = "Quiet stretches shorter than this are ignored." }));
 
@@ -1250,7 +1231,7 @@ public static class ExtendedNodes
 
         c.Register(Analysis(ExtendedNodeIds.AnalyzeScenes, "Detect Scene Changes", new[] { "cuts", "scene", "shot", "select", "chapters", "boundaries" }, false,
             new NodeHelp("Lists the times at which the picture changes scene.", "Each frame is compared with the previous one; a difference above the threshold marks a cut.",
-                "Finding cuts automatically speeds up splitting long recordings and making chapters.", "Use the times as Trim Clip boundaries. Raise the threshold if too many cuts are found.")
+                "Finding cuts automatically speeds up splitting long recordings and making chapters.", "Use the times as Trim boundaries. Raise the threshold if too many cuts are found.")
             { Limitations = new[] { "Gradual fades and fast motion can be reported as cuts or missed." } }
             , SettingDefinition.Number("threshold", "Sensitivity threshold", 0.4, 0.05, 1) with { Help = "How different two frames must be (0-1) to count as a cut. Lower finds more." }));
 

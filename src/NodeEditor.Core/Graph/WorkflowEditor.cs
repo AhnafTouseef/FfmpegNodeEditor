@@ -264,9 +264,29 @@ public sealed class WorkflowEditor
         var node = Require(nodeId);
         var normalized = SettingValue.Normalize(value);
         var had = node.Settings.TryGetValue(settingId, out var old);
+        var def = _catalog.Find(node.TypeId);
+        var reshapes = def?.FindSetting(settingId)?.ChangesSockets == true;
+        using var scope = reshapes && _group is null ? BeginGroup($"Change {settingId}") : null;
         Do($"Change {settingId}",
             () => node.Settings[settingId] = normalized,
             () => { if (had) node.Settings[settingId] = old; else node.Settings.Remove(settingId); });
+        if (reshapes && def is not null) DropConnectionsThatNoLongerFit(node, def);
+    }
+
+    /// <summary>After a setting changed a node's sockets: removes lines to sockets that are gone, or whose type no longer fits the other end.</summary>
+    private void DropConnectionsThatNoLongerFit(NodeInstance node, NodeDefinition def)
+    {
+        var settings = _catalog.Settings(Workflow, node);
+        var inputs = def.GetInputs(settings); var outputs = def.GetOutputs(settings);
+        foreach (var c in Workflow.Connections.Where(c => c.ToNode == node.Id || c.FromNode == node.Id).ToList())
+        {
+            var fromDef = Workflow.FindNode(c.FromNode) is { } fn ? _catalog.Find(fn.TypeId) : null;
+            var toDef = Workflow.FindNode(c.ToNode) is { } tn ? _catalog.Find(tn.TypeId) : null;
+            if (fromDef is null || toDef is null) continue;
+            var from = fromDef.GetOutputs(_catalog.Settings(Workflow, Workflow.FindNode(c.FromNode)!)).FirstOrDefault(p => p.Id == c.FromPort);
+            var to = toDef.GetInputs(_catalog.Settings(Workflow, Workflow.FindNode(c.ToNode)!)).FirstOrDefault(p => p.Id == c.ToPort);
+            if (from is null || to is null || !SocketCompatibility.Check(to.Type, from.Type).IsCompatible) Disconnect(c.Id);
+        }
     }
 
     /// <summary>

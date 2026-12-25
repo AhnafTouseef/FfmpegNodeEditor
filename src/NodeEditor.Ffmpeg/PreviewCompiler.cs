@@ -94,6 +94,18 @@ public sealed class LiveGraph
         }
         return args;
     }
+
+    /// <summary>FFmpeg arguments that decode only the sound to quiet 8 kHz mono samples on standard output (for drawing a waveform). Needs <see cref="Audio"/>.</summary>
+    public IReadOnlyList<string> WaveformArguments()
+    {
+        if (Audio is null) throw new InvalidOperationException("There is no sound in this graph.");
+        var filters = FilterGraphPruner.Prune(Filters.ToList(), new[] { Audio.AsMapArgument });
+        var args = new List<string> { "-hide_banner", "-nostdin", "-nostats", "-loglevel", "error" };
+        args.AddRange(InputArguments);
+        if (filters.Count > 0) { args.Add("-filter_complex"); args.Add(string.Join(';', filters)); }
+        args.AddRange(new[] { "-map", Audio.AsMapArgument, "-vn", "-sn", "-dn", "-c:a", "pcm_s16le", "-ac", "1", "-ar", Waveform.SampleRate.ToString(CultureInfo.InvariantCulture), "-f", "s16le", "pipe:1" });
+        return args;
+    }
 }
 
 public sealed class PreviewPlan

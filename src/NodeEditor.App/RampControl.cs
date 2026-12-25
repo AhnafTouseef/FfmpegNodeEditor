@@ -21,9 +21,16 @@ public sealed class RampControl : Control
     private IDisposable? _scope;
     private double _length;
 
-    private const double Pad = 9, BarTop = 7, BarHeight = 13;
+    private const double Pad = 9, BarTop = 7, BaseBarHeight = 13;
+    private WaveState? _wave;
+    private float[]? _columns;
+    private int _columnsWidth;
+    private double BarHeight => BaseBarHeight + (_node.RampWave ? NodeLayout.RampWaveExtra : 0);
+    private static readonly IBrush WaveDim = new SolidColorBrush(Color.Parse("#8D93A6"), 0.55);
+    private static readonly IBrush WaveKept = new SolidColorBrush(Color.Parse("#BFD6FF"));
     private static readonly IBrush BarBrush = new SolidColorBrush(Color.Parse("#2B2C33"));
     private static readonly IBrush KeptBrush = new SolidColorBrush(Color.Parse("#4C8DFF"), 0.6);
+    private static readonly IBrush KeptWave = new SolidColorBrush(Color.Parse("#4C8DFF"), 0.28);
     private static readonly IBrush KeptOff = new SolidColorBrush(Color.Parse("#555864"), 0.5);
     private static readonly IPen BarPen = new Pen(new SolidColorBrush(Color.Parse("#3F414C")), 1);
     private static readonly IBrush Text = new SolidColorBrush(Color.Parse("#C4C6CE"));
@@ -33,7 +40,7 @@ public sealed class RampControl : Control
     {
         _node = node; _vm = vm;
         Name = "Ramp";
-        Height = NodeLayout.RampRowHeight;
+        Height = node.RampHeight;
         Margin = new Thickness(NodeBodyView.FieldMargin - 6, 0, 2, 0);
         Cursor = new Cursor(StandardCursorType.SizeWestEast);
         ClipToBounds = true;
@@ -52,6 +59,7 @@ public sealed class RampControl : Control
         if (_active >= 0) return;               // the drag is changing it: do not fight it
         var s = _vm.RampOf(_node);
         if (!Equals(s, _state)) { _state = s; InvalidateVisual(); }
+        if (!ReferenceEquals(_wave, _node.Wave)) { _wave = _node.Wave; _columns = null; InvalidateVisual(); }
         ToolTip.SetTip(this, s is null ? null :
             s.Enabled ? "Drag the two markers to choose the part to keep (Shift: slower, Ctrl: snap). The values can also be typed below."
                       : "This needs the length of what is plugged in, which is not known here. Type the times below, or use Normalized (0 to 1).");
@@ -65,7 +73,8 @@ public sealed class RampControl : Control
         var bar = new Rect(Pad, BarTop, w, BarHeight);
         ctx.DrawRectangle(BarBrush, BarPen, bar, 3, 3);
         var x0 = Pad + s.Start * w; var x1 = Pad + s.End * w;
-        if (x1 > x0) ctx.DrawRectangle(s.Enabled ? KeptBrush : KeptOff, null, new Rect(x0, BarTop + 1, x1 - x0, BarHeight - 2));
+        var drewWave = _node.RampWave && DrawWave(ctx, s, bar, x0, x1);
+        if (x1 > x0) ctx.DrawRectangle(drewWave ? (s.Enabled ? KeptWave : KeptOff) : (s.Enabled ? KeptBrush : KeptOff), null, new Rect(x0, BarTop + 1, x1 - x0, BarHeight - 2));
         for (var i = 0; i < 2; i++)
         {
             var x = i == 0 ? x0 : x1;
@@ -87,6 +96,34 @@ public sealed class RampControl : Control
         Draw(ctx, s.StartText, Text, Pad, y1, TextAlignment.Left, w);
         Draw(ctx, s.EndText, Text, Pad, y1, TextAlignment.Right, w);
         Draw(ctx, s.Summary, Dim, Pad, y2, TextAlignment.Center, w);
+    }
+
+    /// <summary>Draws the sound's peaks inside the bar (mirrored around its middle): dim everywhere, bright inside the kept part. False when there is nothing to draw (a note is shown instead).</summary>
+    private bool DrawWave(DrawingContext ctx, RampState s, Rect bar, double x0, double x1)
+    {
+        if (_wave is not { Phase: WavePhase.Ready, Wave: { } wave })
+        {
+            var note = _wave?.Message ?? "";
+            if (note.Length > 0) Draw(ctx, note, Dim, bar.X + 6, bar.Y + bar.Height / 2 - 7, TextAlignment.Center, bar.Width - 12);
+            return false;
+        }
+        var width = (int)Math.Max(1, bar.Width);
+        var total = s.Length ?? wave.Seconds;
+        if (_columns is null || _columnsWidth != width) { _columns = wave.Columns(width, total); _columnsWidth = width; }
+        var scale = wave.Loudest > 0.001f ? 1f / wave.Loudest : 1f;
+        var mid = bar.Y + bar.Height / 2;
+        var half = bar.Height / 2 - 2;
+        void Strokes(IBrush brush, double from, double to)
+        {
+            for (var i = Math.Max(0, (int)Math.Floor(from - bar.X)); i < Math.Min(_columns.Length, (int)Math.Ceiling(to - bar.X)); i++)
+            {
+                var h = Math.Max(0.5, _columns[i] * scale * half);
+                ctx.DrawRectangle(brush, null, new Rect(bar.X + i, mid - h, 1, h * 2));
+            }
+        }
+        Strokes(WaveDim, bar.X, bar.Right);
+        Strokes(WaveKept, x0, x1);
+        return true;
     }
 
     private static void Draw(DrawingContext ctx, string text, IBrush brush, double x, double y, TextAlignment align, double width)

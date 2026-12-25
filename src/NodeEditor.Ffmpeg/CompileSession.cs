@@ -207,7 +207,40 @@ public sealed class NodeCompileContext
     internal NodeCompileContext(CompileSession session, NodeInstance node, NodeDefinition definition)
     {
         Session = session; Node = node; Definition = definition;
-        Settings = session.Catalog.Settings(session.Workflow, node);
+        Settings = ReadSettings(session, node);
+    }
+
+    /// <summary>
+    /// The node's settings. Number fields fed by a node that only the compiler can evaluate (the Trim node's times) are filled in here,
+    /// after that node has been compiled; if such a number cannot be known the node says so instead of silently using what was typed.
+    /// </summary>
+    private static SettingsReader ReadSettings(CompileSession session, NodeInstance node)
+    {
+        List<(Guid Node, string Port)>? needed = null;
+        foreach (var c in session.Workflow.IncomingTo(node.Id))
+        {
+            var from = session.Workflow.FindNode(c.FromNode);
+            var def = from is null ? null : session.Catalog.Find(from.TypeId);
+            if (def is null || def.IsValueNode) continue;
+            if (def.GetOutputs(SettingsReader.For(from!, def)).FirstOrDefault(p => p.Id == c.FromPort) is not { IsValue: true }) continue;
+            (needed ??= new()).Add((c.FromNode, c.FromPort));
+        }
+        if (needed is null) return session.Catalog.Settings(session.Workflow, node);
+
+        var runtime = new Dictionary<(Guid Node, string Port), object?>();
+        foreach (var (fromId, port) in needed)
+        {
+            var outputs = session.Evaluate(fromId);
+            if (outputs.TryGetValue(port, out var value) && value is NumberValue number) runtime[(fromId, port)] = number.Value;
+            else
+            {
+                var sourceName = session.Workflow.FindNode(fromId) is { } f ? session.Catalog.Get(f.TypeId).DisplayName : "another node";
+                throw new CompileException(
+                    $"A number from {sourceName} is needed here, but it cannot be worked out yet.",
+                    "Times as fractions need the length of the media: switch to Studio mode so the file can be inspected, or give the times directly.", node.Id);
+            }
+        }
+        return session.Catalog.Settings(session.Workflow, node, runtime);
     }
 
     public CompileSession Session { get; }

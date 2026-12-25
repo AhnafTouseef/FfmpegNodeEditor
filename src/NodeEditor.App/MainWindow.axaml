@@ -5,14 +5,7 @@
         Title="{Binding WindowTitle}"
         Width="1500" Height="900" MinWidth="900" MinHeight="600">
 
-  <Window.KeyBindings>
-    <KeyBinding Gesture="Ctrl+Z" Command="{Binding UndoCommand}" />
-    <KeyBinding Gesture="Ctrl+Y" Command="{Binding RedoCommand}" />
-    <KeyBinding Gesture="Ctrl+Shift+Z" Command="{Binding RedoCommand}" />
-    <KeyBinding Gesture="Ctrl+D" Command="{Binding DuplicateCommand}" />
-    <KeyBinding Gesture="Ctrl+A" Command="{Binding SelectAllCommand}" />
-    <KeyBinding Gesture="Delete" Command="{Binding DeleteCommand}" />
-  </Window.KeyBindings>
+  <!-- Ctrl+Z, Ctrl+Y, Ctrl+D, Ctrl+A and Delete are handled in code (MainWindow.OnKeyDown): a key binding here would also fire while a text box has the keyboard. -->
 
   <DockPanel>
 
@@ -193,7 +186,8 @@
                 <Button Grid.Column="2" Content="{Binding PlayLabel}" Command="{Binding PlayPauseCommand}" MinWidth="64" Margin="0,0,4,0" />
                 <Button Grid.Column="3" Content="Frame ▶" Command="{Binding StepForwardCommand}" Margin="0,0,8,0" />
                 <Slider Grid.Column="4" Name="SeekBar" Minimum="0" Maximum="1" VerticalAlignment="Center" />
-                <TextBlock Grid.Column="5" Text="{Binding PositionText}" VerticalAlignment="Center" Margin="8,0" />
+                <SelectableTextBlock Grid.Column="5" Name="PositionLabel" Text="{Binding PositionText}" VerticalAlignment="Center" Margin="8,0"
+                                     ToolTip.Tip="Select the time with the mouse and Ctrl+C, or right-click for more ways to copy it (seconds, timecode, frame number)." />
                 <Button Grid.Column="6" Content="Full screen" Click="OnPreviewFullScreen" />
               </Grid>
             </Border>

@@ -45,7 +45,7 @@ public sealed class NodeBodyView : Border
     public void Sync()
     {
         string Key(SettingViewModel s) => (s.IsDriven ? s.Id + "=" + s.DrivenText : s.Id) + (s.ChoiceKey.Length > 0 ? "?" + s.ChoiceKey : "");     // a field fed by a socket shows what arrives
-        var signature = string.Join(",", _node.PrimarySettings.Select(Key)) + "|" + string.Join(",", _node.AdvancedSettings.Select(Key)) + "|" + _node.AdvancedOpen + "|" + _node.RampMode + "|" + ResultKey();
+        var signature = string.Join(",", _node.PrimarySettings.Select(Key)) + "|" + string.Join(",", _node.AdvancedSettings.Select(Key)) + "|" + _node.AdvancedOpen + "|" + _node.RampMode + "|" + _node.RampWave + "|" + ResultKey();
         if (signature == _signature) { _ramp?.Refresh(); return; }
         _signature = signature;
         Detach();

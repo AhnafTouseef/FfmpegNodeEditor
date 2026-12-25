@@ -207,17 +207,26 @@ public class NodeSweepTests
 
             var node0 = Fx.Catalog.CreateNode(def.TypeId);
             var settings0 = Fx.Catalog.Settings(node0);
-            var outputs = def.IsSink ? new PortDefinition?[] { null } : def.GetOutputs(settings0).Where(o => !o.IsValue)
-                .Where(o => !(def.TypeId == MediaInput && o.Id is "data" or "attachments" or "chapters" or "metadata")).Select(o => (PortDefinition?)o).ToArray();
             var variants = new List<(string? k, string? v)> { (null, null) };
             foreach (var s in def.Settings.Where(s => s.Kind == SettingKind.Choice && s.Choices is not null))
                 foreach (var c in s.Choices!.Where(c => !(def.TypeId is SelectVideo or SelectAudio or SelectSubtitle && s.Id == "mode" && c.Value is "title" or "default" or "language" && !(def.TypeId == SelectAudio && c.Value == "language"))
                         && s.Id is not ("preset" or "pixelFormat" or "videoCodec") && !c.Value.Contains("av1") && !c.Value.Contains("nvenc") && !c.Value.Contains("_qsv") && !c.Value.Contains("_vaapi") && !c.Value.Contains("_amf"))) variants.Add((s.Id, c.Value));
 
+            // A setting can change the node's sockets (Trim what): every socket any variant has is run, with the variants that have it.
+            PortDefinition[] OutputsOf(string? k, string? v)
+            {
+                var n = Fx.Catalog.CreateNode(def.TypeId);
+                if (k is not null) n.Settings[k] = v;
+                return def.GetOutputs(Fx.Catalog.Settings(n)).Where(o => !o.IsValue)
+                    .Where(o => !(def.TypeId == MediaInput && o.Id is "data" or "attachments" or "chapters" or "metadata")).ToArray();
+            }
+            var outputs = def.IsSink ? new PortDefinition?[] { null } : variants.SelectMany(x => OutputsOf(x.k, x.v)).GroupBy(o => o.Id).Select(g => (PortDefinition?)g.First()).ToArray();
+
             foreach (var mode in new[] { WorkflowMode.Local, WorkflowMode.Export })
                 foreach (var o in outputs)
                     foreach (var (k, v) in variants)
                     {
+                        if (o is not null && !OutputsOf(k, v).Any(x => x.Id == o.Id)) continue;
                         // mux of audio-only streams etc. are fine; only run each (output) with the default once unless the variant matters
                         string label = $"{def.TypeId}{(o is null ? "" : "." + o.Id)}{(k is null ? "" : $" [{k}={v}]")} ({(mode == WorkflowMode.Local ? "Studio" : "Developer")})";
                         runs++;

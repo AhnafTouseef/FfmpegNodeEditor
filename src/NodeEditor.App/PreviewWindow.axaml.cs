@@ -35,16 +35,15 @@ public sealed partial class PreviewWindow : Window
         Opened += async (_, _) => { if (vm.HasMedia) await vm.SeekAsync(vm.Position); };   // shows the current picture right away
     }
 
-    protected override void OnKeyDown(KeyEventArgs e)
+    protected override async void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        switch (e.Key)
-        {
-            case Key.Escape: Close(); e.Handled = true; break;
-            case Key.Space: _ = _vm.TogglePlayAsync(); e.Handled = true; break;
-            case Key.Left: _ = _vm.StepAsync(-1); e.Handled = true; break;
-            case Key.Right: _ = _vm.StepAsync(1); e.Handled = true; break;
-            case Key.F11: WindowState = WindowState == WindowState.FullScreen ? WindowState.Normal : WindowState.FullScreen; e.Handled = true; break;
-        }
+        if (e.Handled) return;
+        if (e.Key == Key.Escape) { Close(); e.Handled = true; return; }
+        if (e.Key == Key.F11) { WindowState = WindowState == WindowState.FullScreen ? WindowState.Normal : WindowState.FullScreen; e.Handled = true; return; }
+        if (e.Source is TextBox or ComboBox) return;
+        // the seek slider keeps its own arrow keys
+        if (e.Source is Slider && e.Key is Key.Left or Key.Right or Key.Up or Key.Down && e.KeyModifiers == KeyModifiers.None) return;
+        await PlayerKeys.HandleAsync(_vm, e, this, () => WindowState = WindowState == WindowState.FullScreen ? WindowState.Normal : WindowState.FullScreen);
     }
 }

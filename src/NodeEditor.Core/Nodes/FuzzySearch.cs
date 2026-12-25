@@ -5,7 +5,7 @@ public sealed record FuzzyResult<T>(T Item, double Score, IReadOnlyList<int> Nam
 
 /// <summary>
 /// Forgiving search for the Add menu. Each word you type has to match something about the node, and it can match in several
-/// ways, best first: the whole name, the start of the name, the start of a word in the name (<c>cl</c> finds "Trim Clip"),
+/// ways, best first: the whole name, the start of the name, the start of a word in the name (<c>cl</c> finds "Export Clip"),
 /// anywhere inside, letters in order with gaps and a bonus for word starts and runs (<c>cnct</c> finds "Concat",
 /// <c>mpx</c> finds "Math Express..."), and a typo or two (<c>tirm</c> finds "Trim", <c>convrt</c> finds "Convert").
 /// A match in the name beats one in a keyword, which beats the group name, which beats the technical id.

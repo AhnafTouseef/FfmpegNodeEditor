@@ -83,8 +83,8 @@ the quick-add search. Right-click a node, line, frame or empty canvas for its me
 **Searching for a node** — with the Add menu open, just start typing (as in Blender): the group columns turn into a ranked list and
 the keyboard shortcuts (A, H, X, Space…) stay out of the way. **Up/Down** move the highlight, **Enter** or a click adds the node,
 **Backspace** deletes a letter (all of them brings the groups back), **Esc**, a right-click or a click outside closes it. The search is
-fuzzy: whole words and word starts rank first, then letters in order ("ctrm" finds Trim Clip), and small typos are forgiven
-("tirm", "fadee"). It looks at the node name, its keywords (typing "cut" finds Trim Clip), its group and its id, shows the matched
+fuzzy: whole words and word starts rank first, then letters in order ("trm" finds Trim), and small typos are forgiven
+("tirm", "fadee"). It looks at the node name, its keywords (typing "cut" finds Trim), its group and its id, shows the matched
 letters in bold and the group on the right. The quick-add popup (Space / double-click) ranks saved groups the same way.
 
 **Collapsing nodes** — click the arrow at the left of a node's header, or press **H** with nodes selected. A collapsed node
@@ -191,7 +191,7 @@ exist. Projects saved with a single file path open with it split into folder and
 **Files** — Ctrl+N / O / S (Shift+S for Save as). Workflows are JSON (schema-versioned; unknown nodes and settings are
 kept, never dropped). You are asked before unsaved changes are thrown away.
 
-**Newer additions** — Number fields slide like Blender (drag sideways on a number, Shift = fine, Ctrl = snap; a click still types). **Trim Clip / Trim Video / Trim Audio** have a ramp slider with two flags and two methods: *Time* and *Normalized 0–1* (frames also on the clip and video versions). **Combine Streams** puts separated video and audio back into a clip. Colour fields have a swatch that opens a colour wheel. The Viewer keeps playing while you edit (the new picture is swapped in without stopping) and plays again from the start once it has ended.
+**Newer additions** — Number fields slide like Blender (drag sideways on a number, Shift = fine, Ctrl = snap; a click still types). **Trim** is one node for everything you can cut: its *Trim what* dropdown picks a clip, decoded video frames or decoded audio samples (the sockets change to match; old projects with Trim Clip / Video / Audio open as this node). It has a ramp slider with two flags and two methods, *Time* and *Normalized 0–1* (frames also for clips and video). For clips and sound the ramp draws the **waveform** of what is plugged in (Studio mode), so you can drop the flags on a pause or a beat. The node's **Start time** and **End time** outputs carry the numbers it cut at (also in Normalized mode, where they are worked out from the real length) and can feed any other node's number field. Decoded video and audio now carry their length and frame rate, so trimming them by Normalized or frames works. **Combine Streams** puts separated video and audio back into a clip. Colour fields have a swatch that opens a colour wheel. Ctrl+A, Ctrl+Z, Delete and friends belong to a text box while you type in it, and to the graph otherwise. The Viewer keeps playing while you edit (the new picture is swapped in without stopping) and plays again from the start once it has ended.
 
 **New in this round** — *Dynamic add socket (DAS)*: nodes that take any number of inputs (Join Strings, Concatenate
 Clips, Audio Mix, Join Audio, the Combine nodes) start with one socket and a dark grey dashed socket below it. Drop a
@@ -308,3 +308,12 @@ docs/ARCHITECTURE.md         decisions and how the pieces fit
    (`NodeHelp`, `Help`, `ChoiceH` sit right next to the definition).
 2. Add its compiler in `Ffmpeg/StandardCompilers.cs` or `ExtendedCompilers.cs`.
 3. Run the tests: the documentation-coverage test fails until every node, port, setting, choice and socket it introduces is explained.
+
+
+## Player keys
+
+Click the picture in the Preview tab (or open the preview window) and the player answers the usual media keys: **Space / K** play and pause,
+**J / L** ten seconds back / forward, **Left / Right** one second (Shift ten seconds, Ctrl one frame), **, / .** one frame, **0 or Home** the start,
+**End** the end, **1 … 9** jump to 10 % … 90 % of the length, **Up / Down** volume, **M** mute, **F** full screen. **Ctrl+C** copies the current time in
+seconds and **Ctrl+Shift+C** as a timecode. The time shown next to the position slider can be selected, and its right-click menu copies the time as
+seconds, timecode, frame number, the length, or time and length, ready to paste into a Trim field. There is no playback-speed key because the player has no speed control.

@@ -192,14 +192,23 @@ public static class StandardNodes
         });
 
         // ===== Sequential editing on whole clips =====
-        catalog.Register(new NodeDef(ClipTrim, "Trim Clip", NodeCategory.ClipEditing)
+        catalog.Register(new NodeDef(ClipTrim, "Trim", NodeCategory.ClipEditing)
         {
-            KeywordList = new[] { "cut", "crop time", "start", "end", "duration", "select portion", "in out" },
-            InputPorts = new[] { new PortDefinition("clip", "Clip", SocketType.Clip) },
-            OutputPorts = new[] { new PortDefinition("clip", "Clip", SocketType.Clip) },
-            SettingList = TrimSettings.Build(frames: true, duration: true),
+            KeywordList = new[] { "cut", "crop time", "start", "end", "duration", "select portion", "in out", "normalized", "ramp", "frames", "samples", "trim video", "trim audio", "waveform" },
+            InputPorts = new[] { TrimSockets.Input("clip") },
+            OutputPorts = TrimSockets.Outputs("clip"),
+            DynamicInputs = s => new[] { TrimSockets.Input(s.OptionalString("target") ?? "clip") },
+            DynamicOutputs = s => TrimSockets.Outputs(s.OptionalString("target") ?? "clip"),
+            SettingList = TrimSettings.BuildUnified(),
             Ramp = TrimSettings.Ramp,
-            Validator = ctx => TrimSettings.Validate(ctx, frames: true, duration: true),
+            Validator = TrimSettings.ValidateUnified,
+            HelpText = new NodeHelp("Keeps only a section: of a whole clip, of the picture alone, or of the sound alone.",
+                "Choose what to trim with 'Trim what': Clip (picture and sound together), Video frames (the sockets change to decoded frames) or Audio samples. " +
+                "Give the range as times, as fractions of the length (0 to 1, Normalized) or as frame numbers (not for sound). Drag the markers on the ramp, " +
+                "or on the waveform for sound, to set it by eye. The part before the start and after the end is dropped and the kept part starts at time 0. " +
+                "The Start time and End time outputs give the range in seconds, so other nodes can use it (in Normalized mode they need the length, which Studio mode reads from the file).",
+                "Every cut starts with a Trim, and picture and sound sometimes need different ranges: one node covers all three cases without changing nodes.",
+                "Use Clip right after a Media Input. Use Video frames or Audio samples after Decode Video / Decode Audio when only one of them should be shorter."),
         });
         catalog.Register(new NodeDef(ClipConcat, "Concatenate Clips", NodeCategory.ClipEditing)
         {

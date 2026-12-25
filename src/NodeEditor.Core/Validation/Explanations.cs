@@ -64,12 +64,12 @@ public static class Explanations
         if (problems.Contains(ConnectionProblem.ClipToStream))
             return (
                 $"'{fromPort}' on {fromNode} is a whole media clip (all of its streams plus timing), but '{toPort}' on {toNode} needs {Article(to.DisplayName)}.",
-                "Take streams from the Media Input's stream outputs instead, or send the clip to a node that accepts clips, such as Trim Clip, Concatenate Clips or Export Clip.");
+                "Take streams from the Media Input's stream outputs instead, or send the clip to a node that accepts clips, such as Trim, Concatenate Clips or Export Clip.");
 
         if (problems.Contains(ConnectionProblem.StreamToClip))
             return (
                 $"'{fromPort}' on {fromNode} is {Article(from.DisplayName)}, but '{toPort}' on {toNode} needs a whole media clip.",
-                "Connect the Clip output of a Media Input (or of another clip node such as Trim Clip) instead.");
+                "Connect the Clip output of a Media Input (or of another clip node such as Trim) instead.");
 
         return (
             $"'{fromPort}' on {fromNode} ({from.DisplayName}) cannot be connected to '{toPort}' on {toNode} ({to.DisplayName}); they are different kinds of data.",

@@ -152,7 +152,7 @@ internal static class Phase3WindowTests
         Check(menu.SearchPanel.IsVisible && !menu.GroupsPanel.IsVisible && !menu.ItemsPanel.IsVisible, "the search list replaces the group columns");
         Check(menu.QueryText.Contains("trim"), $"the typed text is shown ({menu.QueryText})");
         Check(menu.ResultRows.Count > 0 && vm.AddMenu.Results.Count == menu.ResultRows.Count, $"results are listed ({menu.ResultRows.Count})");
-        Check(vm.AddMenu.Selected?.Item.Name == "Trim Clip", $"'trim' puts Trim Clip first ({vm.AddMenu.Selected?.Item.Name})");
+        Check(vm.AddMenu.Selected?.Item.Name == "Trim", $"'trim' puts Trim first ({vm.AddMenu.Selected?.Item.Name})");
         Check(c.Nodes.Count == before, "typing letters does not trigger canvas shortcuts (A/H/X/Space/F)");
         Shot(window, Path.Combine(shots, "47-add-menu-search.png"));
         TypeText("x");
@@ -163,7 +163,7 @@ internal static class Phase3WindowTests
         Check(!vm.AddMenu.IsSearching && menu.GroupsPanel.IsVisible && !menu.SearchPanel.IsVisible, "Backspace down to nothing brings the groups back");
 
         TypeText("tirm");
-        Check(vm.AddMenu.Selected?.Item.Name == "Trim Clip", $"a typo ('tirm') still finds Trim Clip ({vm.AddMenu.Selected?.Item.Name})");
+        Check(vm.AddMenu.Selected?.Item.Name == "Trim", $"a typo ('tirm') still finds Trim ({vm.AddMenu.Selected?.Item.Name})");
         TypeText("zzzqqq");
         Check(vm.AddMenu.IsSearching && vm.AddMenu.Results.Count == 0 && menu.SearchPanel.IsVisible, "a query that matches nothing keeps the search open with an empty list");
         window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null); Render();

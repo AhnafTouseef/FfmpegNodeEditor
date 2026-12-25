@@ -183,6 +183,22 @@ public sealed class Workflow
 
     public bool RemoveNode(Guid id) => _nodes.RemoveAll(n => n.Id == id) > 0;
 
+    /// <summary>Gives a node a different type but keeps everything else: id (so connections and frames still point at it), place, size, label, settings.</summary>
+    public bool ReplaceNodeType(Guid id, string newTypeId, Action<NodeInstance>? adjust = null)
+    {
+        var index = _nodes.FindIndex(n => n.Id == id);
+        if (index < 0) return false;
+        var old = _nodes[index];
+        var copy = new NodeInstance
+        {
+            Id = old.Id, TypeId = newTypeId, Label = old.Label, X = old.X, Y = old.Y, Width = old.Width, AdvancedOpen = old.AdvancedOpen,
+            Collapsed = old.Collapsed, Muted = old.Muted, Settings = new Dictionary<string, object?>(old.Settings),
+        };
+        adjust?.Invoke(copy);
+        _nodes[index] = copy;
+        return true;
+    }
+
     internal void InsertNodeAt(int index, NodeInstance node) =>
         _nodes.Insert(Math.Clamp(index, 0, _nodes.Count), node);
 

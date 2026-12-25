@@ -29,8 +29,10 @@ public sealed partial class CanvasViewModel
             rampMode = mode is "time" or "normalized" ? mode : null;
         }
         else rampMode = null;
-        var rampChanged = rampMode != vm.RampMode;
+        var rampWave = rampMode is not null && reader.OptionalString("target") is not "video";      // frames have no sound to draw
+        var rampChanged = rampMode != vm.RampMode || rampWave != vm.RampWave;
         vm.RampMode = rampMode;
+        vm.RampWave = rampWave;
         var driven = Workflow.IncomingTo(vm.Id).Any() ? Core.Values.ValueGraph.DrivenSettings(Workflow, _catalog, vm.Node) : null;
         var visible = vm.Definition.Settings.Where(s => SettingApplies(s, reader, Mode)).ToList();   // a field filled in by a socket stays, showing what arrives
         var signature = string.Join(",", visible.Select(s => s.Id));

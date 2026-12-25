@@ -199,6 +199,8 @@ public sealed record SettingDefinition(string Id, string DisplayName, SettingKin
     public Func<DynamicChoiceContext, IReadOnlyList<ChoiceOption>?>? ChoicesFrom { get; init; }
     /// <summary>The input whose upstream file <see cref="ChoicesFrom"/> looks at.</summary>
     public string? ChoicesPort { get; init; }
+    /// <summary>True when changing this setting changes which sockets the node has (Trim's "Trim what"): connections that no longer fit are removed with the change, as one undo step.</summary>
+    public bool ChangesSockets { get; init; }
     /// <summary>When this setting changes, the setting with this id is set to its first dynamic option (a value that fitted the old choice rarely fits the new one).</summary>
     public string? ResetsOnChange { get; init; }
 
@@ -326,6 +328,13 @@ public static class OutputPaths
             node.Settings[NameId] = bare; node.Settings[ContainerId] = container;
             converted++;
         }
+        // Trim Video and Trim Audio became one Trim node with a "Trim what" dropdown; the sockets keep their ids, so connections carry over.
+        foreach (var (oldType, target) in new[] { ("video.trim", "video"), ("audio.trim", "audio") })
+            foreach (var node in workflow.Nodes.Where(n => n.TypeId == oldType).ToList())
+            {
+                workflow.ReplaceNodeType(node.Id, "clip.trim", n => n.Settings["target"] = target);
+                converted++;
+            }
         // Combine Streams into Clip used to have fixed "video" and "audio" sockets; they are now the numbered video1 and audio1.
         foreach (var node in workflow.Nodes)
         {
@@ -552,6 +561,8 @@ public sealed class NodeDef : NodeDefinition
     public IReadOnlyList<PortDefinition> OutputPorts { get; init; } = Array.Empty<PortDefinition>();
     public IReadOnlyList<PortFamily> Families { get; init; } = Array.Empty<PortFamily>();
     public Func<SettingsReader, IReadOnlyList<PortDefinition>>? DynamicInputs { get; init; }
+    /// <summary>For nodes whose output sockets follow a setting (the Trim node's "Trim what"). Used in place of <see cref="OutputPorts"/> when set.</summary>
+    public Func<SettingsReader, IReadOnlyList<PortDefinition>>? DynamicOutputs { get; init; }
     /// <summary>Marks the node as growing through a DAS (see <see cref="DynamicInputSpec"/>); <see cref="DynamicInputs"/> still builds the sockets.</summary>
     public DynamicInputSpec? DynamicSpec { get; init; }
     public IReadOnlyList<SettingDefinition> SettingList { get; init; } = Array.Empty<SettingDefinition>();
@@ -585,7 +596,7 @@ public sealed class NodeDef : NodeDefinition
     public override IReadOnlyDictionary<string, object?>? EvaluateValues(SettingsReader settings) => ValueEvaluator?.Invoke(settings);
 
     public override IReadOnlyList<PortDefinition> GetOutputs(SettingsReader settings) =>
-        Families.Count == 0 ? OutputPorts : ComposeOutputs(settings, f => f.Count(settings), _ => true);
+        DynamicOutputs is { } dyn ? dyn(settings) : Families.Count == 0 ? OutputPorts : ComposeOutputs(settings, f => f.Count(settings), _ => true);
 
     public override IReadOnlyList<PortFamily> OutputFamilies => Families;
     public override DynamicInputSpec? DynamicInput => DynamicSpec;
