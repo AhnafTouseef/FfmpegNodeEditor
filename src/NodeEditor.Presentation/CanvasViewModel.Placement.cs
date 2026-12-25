@@ -103,7 +103,58 @@ public sealed partial class CanvasViewModel
         InsertTarget = null; _insertPorts = null;
         if (target is null || ports is null || _moveOrigin is not { Count: 1 }) return;
         var nodeId = _moveOrigin.Keys.First();
+        var (fromId, toId) = (target.Connection.FromNode, target.Connection.ToNode);
         if (Editor.InsertNodeOnConnection(nodeId, target.Id, ports.Value.In, ports.Value.Out))
-            Status = "Inserted the node into the line.";
+        {
+            var pushed = AutoOffsetAround(nodeId, fromId, toId);
+            Status = pushed ? "Inserted the node into the line and made room for it." : "Inserted the node into the line.";
+        }
+    }
+
+    /// <summary>Space kept between a node that was dropped into a line and its neighbours.</summary>
+    public const double AutoOffsetGap = 60;
+
+    /// <summary>
+    /// Blender's auto-offset: after a node is dropped into a line, whatever is downstream of it is pushed right (and whatever is upstream of
+    /// it pushed left) just far enough that the node does not sit on top of its new neighbours. Part of the same undo step as the insert.
+    /// Returns true if anything moved.
+    /// </summary>
+    private bool AutoOffsetAround(Guid insertedId, Guid fromId, Guid toId)
+    {
+        var inserted = Nodes.FirstOrDefault(n => n.Id == insertedId);
+        var next = Nodes.FirstOrDefault(n => n.Id == toId);
+        var previous = Nodes.FirstOrDefault(n => n.Id == fromId);
+        if (inserted is null) return false;
+        var moved = false;
+
+        HashSet<Guid> Reach(Guid start, bool downstream)
+        {
+            var seen = new HashSet<Guid> { start };
+            var queue = new Queue<Guid>(); queue.Enqueue(start);
+            while (queue.Count > 0)
+            {
+                var id = queue.Dequeue();
+                foreach (var c in Workflow.Connections)
+                {
+                    var (here, there) = downstream ? (c.FromNode, c.ToNode) : (c.ToNode, c.FromNode);
+                    if (here != id || there == insertedId || !seen.Add(there)) continue;
+                    queue.Enqueue(there);
+                }
+            }
+            return seen;
+        }
+
+        var downSet = next is null ? new HashSet<Guid>() : Reach(toId, true);
+        if (next is not null)
+        {
+            var push = inserted.Right + AutoOffsetGap - next.X;
+            if (push > 0.5) { Editor.MoveNodes(downSet, push, 0); moved = true; }
+        }
+        if (previous is not null)
+        {
+            var push = previous.Right + AutoOffsetGap - inserted.X;
+            if (push > 0.5) { Editor.MoveNodes(Reach(fromId, false).Where(id => !downSet.Contains(id)).ToList(), -push, 0); moved = true; }
+        }
+        return moved;
     }
 }

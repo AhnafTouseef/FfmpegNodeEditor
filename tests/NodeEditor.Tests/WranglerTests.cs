@@ -323,4 +323,29 @@ public class WranglerTests
         c.Editor.Undo();                                                                            // the move and the insertion are one step
         Assert.Single(c.Workflow.Connections);
     }
+
+    [Fact]
+    public void Dropping_a_node_into_a_tight_line_pushes_its_neighbours_apart_and_one_undo_restores_everything()
+    {
+        var c = Ui.NewCanvas(WorkflowMode.Local);
+        var a = c.Add(MediaInput, 0, 100); var x = c.Add(ExtendedNodeIds.ClipSpeed, 330, 100);
+        var tail = c.Add(ExtendedNodeIds.ClipSpeed, 700, 100);
+        c.Wire(a.Out("clip"), x.In("clip")); c.Wire(x.Out("clip"), tail.In("clip"));
+        var trim = c.Add(ClipTrim, 400, 600);
+        var line = c.Connections.First(l => l.Connection.ToNode == x.Id);
+        var mid = line.Segments[0].At(0.5);
+        double ax = a.X, xx = x.X, tx = tail.X;
+
+        c.SelectNodes(new[] { trim.Id }); c.BeginMove();
+        c.MoveTotal(mid.Item1 - trim.X - trim.Width / 2, mid.Item2 - trim.Y - 10, 0);
+        Assert.NotNull(c.InsertTarget);
+        c.EndMove();
+
+        Assert.True(x.X >= trim.Right + CanvasViewModel.AutoOffsetGap - 0.5, "the node after it was pushed clear of it");
+        Assert.True(tail.X - x.X >= 370 - 0.5, "and everything behind that moved by the same amount");
+        Assert.True(a.Right + CanvasViewModel.AutoOffsetGap <= trim.X + 0.5, "the node before it has room too");
+        c.Editor.Undo();
+        Assert.Equal(new[] { ax, xx, tx }, new[] { a.X, x.X, tail.X });
+        Assert.Single(c.Workflow.Connections.Where(k => k.ToNode == x.Id));
+    }
 }
