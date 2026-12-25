@@ -95,4 +95,37 @@ public class ReplaceAudioTests
         var one = FilterGraphPruner.Prune(new[] { "[0:1]asplit=2[a1][a2]", "[a1]volume=2[a3]" }, new[] { "-map", "[a3]" });
         Assert.Equal(new[] { "[0:1]anull[a1]", "[a1]volume=2[a3]" }, one);
     }
+
+    [SkippableFact]
+    public void Concatenated_clips_feeding_Replace_Audio_drop_the_joined_sound_and_render()
+    {
+        TestMedia.RequireFfmpeg();
+        var e = Fx.NewEditor(WorkflowMode.Local);
+        var a = e.Add(MediaInput, ("path", TestMedia.A()));
+        var b = e.Add(MediaInput, ("path", TestMedia.A()));
+        var cat = e.Add(ClipConcat);
+        var snd = e.Add(MediaInput, ("path", TestMedia.B()));
+        var sel = e.Add(SelectAudio);
+        var dec = e.Add(DecodeAudio);
+        var replace = e.Add(ClipReplaceAudio);
+        var export = e.Add(ClipExport, ("path", Out("ra_concat.mp4")), ("preset", "ultrafast"));
+        e.Link(a, "clip", cat, "clip1"); e.Link(b, "clip", cat, "clip2"); e.Link(cat, "clip", replace, "clip");
+        e.Link(snd, "audio", sel, "collection"); e.Link(sel, "stream", dec, "stream"); e.Link(dec, "samples", replace, "samples");
+        e.Link(replace, "clip", export, "clip");
+        var info = Real.Run(e, Out("ra_concat.mp4"));
+        Assert.NotNull(info.PrimaryAudio);
+        Assert.Equal(6.0, info.DurationSeconds!.Value, 0.4);
+    }
+
+    [Fact]
+    public void Pruner_turns_a_concat_whose_audio_is_unread_into_a_video_only_concat()
+    {
+        var pruned = FilterGraphPruner.Prune(new[]
+        {
+            "[0:v:0]setpts=PTS-STARTPTS[v0]", "[0:a:0]asetpts=PTS-STARTPTS[a0]", "[1:v:0]setpts=PTS-STARTPTS[v1]", "[1:a:0]asetpts=PTS-STARTPTS[a1]",
+            "[v0][a0][v1][a1]concat=n=2:v=1:a=1[cv][ca]",
+        }, new[] { "-map", "[cv]" });
+        Assert.Contains("[v0][v1]concat=n=2:v=1:a=0[cv]", pruned);
+        Assert.DoesNotContain(pruned, f => f.Contains("a0") || f.Contains("a1"));
+    }
 }
