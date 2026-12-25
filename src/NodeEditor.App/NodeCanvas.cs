@@ -34,6 +34,7 @@ public sealed class NodeCanvas : Control
     private Gesture _gesture;
     private Point _lastCanvas, _lastScreen, _bandStart, _bandEnd, _moveStart, _pointerCanvas, _pointerScreen, _cutStart, _cutEnd;
     private bool _moved;
+    private bool _detachOnMove;
 
     private static readonly Typeface Face = new("Segoe UI, Inter, Helvetica, Arial, sans-serif");
     private static readonly Typeface Bold = new("Segoe UI, Inter, Helvetica, Arial, sans-serif", FontStyle.Normal, FontWeight.SemiBold, FontStretch.Normal);
@@ -750,7 +751,15 @@ public sealed class NodeCanvas : Control
             return;
         }
 
-        if (kind == PointerUpdateKind.MiddleButtonPressed || (kind == PointerUpdateKind.LeftButtonPressed && e.KeyModifiers.HasFlag(KeyModifiers.Alt)))
+        if (kind == PointerUpdateKind.LeftButtonPressed && e.KeyModifiers.HasFlag(KeyModifiers.Alt) && !e.KeyModifiers.HasFlag(KeyModifiers.Control)
+            && _vm.PortAt(p.X, p.Y) is null && _vm.NodeAt(p.X, p.Y) is { } detachNode)
+        {
+            // Alt + drag on a node: carry it out of its connections (Blender's detach). Nothing is cut until the pointer really moves.
+            if (!detachNode.IsSelected) _vm.Select(detachNode);
+            _vm.BeginMove();
+            _gesture = Gesture.Move; _lastCanvas = _moveStart = p; _moved = false; _detachOnMove = true;
+        }
+        else if (kind == PointerUpdateKind.MiddleButtonPressed || (kind == PointerUpdateKind.LeftButtonPressed && e.KeyModifiers.HasFlag(KeyModifiers.Alt)))
         {
             _gesture = Gesture.Pan; _lastScreen = screen;
         }
@@ -897,6 +906,7 @@ public sealed class NodeCanvas : Control
                 break;
             case Gesture.Move:
                 if (!_moved && (Math.Abs(p.X - _moveStart.X) + Math.Abs(p.Y - _moveStart.Y)) * _scale < 3) break;   // a click is not a drag
+                if (!_moved && _detachOnMove) { _detachOnMove = false; _vm.DetachSelection(); }
                 _moved = true;
                 _vm.MoveTotal(p.X - _moveStart.X, p.Y - _moveStart.Y, 7 / _scale);
                 break;
@@ -953,7 +963,7 @@ public sealed class NodeCanvas : Control
 
         switch (_gesture)
         {
-            case Gesture.Move: _vm.EndMove(); break;
+            case Gesture.Move: _detachOnMove = false; _vm.EndMove(); break;
             case Gesture.Frame:
             case Gesture.FrameResize: _vm.EndFrameDrag(); break;
             case Gesture.Waypoint: _vm.EndWaypointDrag(); break;

@@ -545,6 +545,42 @@ public sealed class WorkflowEditor
     }
 
     /// <summary>
+    /// Alt + drag: takes the nodes out of the graph without deleting them. Every line between a node of the set and a node outside it
+    /// is cut; where a node sat in a chain, what fed it is rejoined to what it fed (as Ctrl+X does), so pulling a node out of the
+    /// middle leaves the rest connected. Lines between nodes of the set stay. One undo step (or part of the surrounding group).
+    /// Returns how many lines were cut.
+    /// </summary>
+    public int DetachNodes(IEnumerable<Guid> ids)
+    {
+        var set = ids.Distinct().Where(id => Workflow.FindNode(id) is not null).ToHashSet();
+        if (set.Count == 0) return 0;
+        var boundary = Workflow.Connections.Where(c => set.Contains(c.FromNode) != set.Contains(c.ToNode)).ToList();
+        if (boundary.Count == 0) return 0;
+        using var scope = _group is null ? BeginGroup(set.Count == 1 ? "Detach node" : "Detach nodes") : null;
+        var bridges = new List<(Guid FromNode, string FromPort, Guid ToNode, string ToPort)>();
+        foreach (var id in set)
+        {
+            var node = Workflow.FindNode(id);
+            var def = node is null ? null : _catalog.Find(node.TypeId);
+            if (node is null || def is null) continue;
+            var settings = _catalog.Settings(node);
+            foreach (var output in def.GetOutputs(settings).Where(p => !p.IsValue))
+            {
+                var outgoing = boundary.Where(c => c.FromNode == id && c.FromPort == output.Id).OrderBy(c => c.Order).ToList();
+                if (outgoing.Count == 0) continue;
+                var feeds = def.GetInputs(settings).Where(p => !p.IsValue && SocketCompatibility.Check(p.Type, output.Type).IsCompatible)
+                    .SelectMany(p => boundary.Where(c => c.ToNode == id && c.ToPort == p.Id).OrderBy(c => c.Order)).ToList();
+                if (feeds.Count == 0) continue;
+                var feed = feeds[0];
+                foreach (var o in outgoing) bridges.Add((feed.FromNode, feed.FromPort, o.ToNode, o.ToPort));
+            }
+        }
+        foreach (var c in boundary) Disconnect(c.Id);
+        foreach (var b in bridges) TryConnect(b.FromNode, b.FromPort, b.ToNode, b.ToPort);
+        return boundary.Count;
+    }
+
+    /// <summary>
     /// Drops a node onto a line: the line is replaced by <paramref name="inPort"/> taking what fed it and <paramref name="outPort"/>
     /// feeding what it fed. One undo step (or part of the surrounding group). Returns false and changes nothing if either side is refused.
     /// </summary>

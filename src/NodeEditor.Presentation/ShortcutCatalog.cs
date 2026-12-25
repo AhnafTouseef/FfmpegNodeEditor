@@ -59,7 +59,7 @@ public static class ShortcutCatalog
         {
             new("Home", "Fit everything in the window"),
             new("Numpad . (or .)", "Fit the selection"),
-            new("Mouse wheel", "Zoom in and out at the pointer"), new("Middle-drag or Alt+drag", "Pan the canvas"),
+            new("Mouse wheel", "Zoom in and out at the pointer"), new("Middle-drag or Alt+drag on empty canvas", "Pan the canvas"), new("Alt+drag a node", "Detach: lift the node (or selection) out of its connections and carry it; the nodes around it are rejoined. Drop it on a line to insert it there"),
             new("N", "Show / hide the side panel"),
             new("F1", "This list"),
         }),

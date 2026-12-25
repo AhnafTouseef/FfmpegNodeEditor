@@ -72,4 +72,40 @@ public class CanvasRoundTests
         c.RemoveSelectionFromFrames();
         Assert.DoesNotContain(a.Id, c.Workflow.Frames.Single().Members);
     }
+
+    [Fact]
+    public void Detaching_a_node_from_the_middle_of_a_chain_rejoins_its_neighbours_in_one_undo_step()
+    {
+        var c = Ui.NewCanvas();
+        var input = c.Add("media.input", 10, 20);
+        var trim = c.Add("clip.trim", 400, 60);
+        var export = c.Add("clip.export", 800, 60);
+        Assert.True(c.Wire(input.Out("clip"), trim.In("clip")).Success);
+        Assert.True(c.Wire(trim.Out("clip"), export.In("clip")).Success);
+
+        c.Select(trim);
+        Assert.Equal(2, c.DetachSelection());
+        Assert.Single(c.Connections);
+        Assert.Equal(input.Id, c.Connections[0].Connection.FromNode);      // Media Input now feeds the export directly
+        Assert.Equal(export.Id, c.Connections[0].Connection.ToNode);
+
+        c.Undo();
+        Assert.Equal(2, c.Connections.Count);
+        Assert.Contains(c.Connections, x => x.Connection.FromNode == input.Id && x.Connection.ToNode == trim.Id);
+    }
+
+    [Fact]
+    public void Detaching_two_linked_nodes_keeps_the_line_between_them()
+    {
+        var c = Ui.NewCanvas();
+        var input = c.Add("media.input", 10, 20);
+        var trim = c.Add("clip.trim", 400, 60);
+        var speed = c.Add("clip.speed", 800, 60);
+        Assert.True(c.Wire(input.Out("clip"), trim.In("clip")).Success);
+        Assert.True(c.Wire(trim.Out("clip"), speed.In("clip")).Success);
+        c.SelectNodes(new[] { trim.Id, speed.Id });
+        Assert.Equal(1, c.DetachSelection());
+        Assert.Single(c.Connections);
+        Assert.Equal(trim.Id, c.Connections[0].Connection.FromNode);
+    }
 }

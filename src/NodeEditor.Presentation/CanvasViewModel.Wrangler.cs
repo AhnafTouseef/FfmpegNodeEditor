@@ -67,6 +67,15 @@ public sealed partial class CanvasViewModel
         Status = joined == 0 ? "Deleted." : joined == 1 ? "Deleted and rejoined 1 connection." : $"Deleted and rejoined {joined} connections.";
     }
 
+    /// <summary>Alt + drag: lifts the selected nodes out of their connections (what fed a node is rejoined to what it fed). Returns the lines cut.</summary>
+    public int DetachSelection()
+    {
+        if (_selected.Count == 0) return 0;
+        var cut = Editor.DetachNodes(_selected.ToList());
+        if (cut > 0) Status = cut == 1 ? "Detached: cut 1 connection." : $"Detached: cut {cut} connections.";
+        return cut;
+    }
+
     // ------------------------------------------------------------------ reroutes along a stroke
 
     /// <summary>

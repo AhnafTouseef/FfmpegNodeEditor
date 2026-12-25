@@ -423,6 +423,26 @@ internal static class Phase3WindowTests
         c.Editor.SetSetting(exportNode.Id, "folder", "/renders");
         Shot(window, Path.Combine(shots, "57-folder-name.png"));
 
+        // ---- Alt + drag lifts a node out of its chain
+        c.Editor.RemoveNodes(c.Workflow.Nodes.Select(n => n.Id).ToList()); Render();
+        var dIn = c.AddNode("media.input", 40, 120)!; var dTrim = c.AddNode("clip.trim", 400, 120)!; var dOut = c.AddNode("clip.export", 760, 120)!; Render();
+        c.Editor.TryConnect(dIn.Id, "clip", dTrim.Id, "clip"); c.Editor.TryConnect(dTrim.Id, "clip", dOut.Id, "clip"); Render();
+        var detachFrom = Screen(dTrim.X + 90, dTrim.Y + 12);
+        Pause();
+        window.MouseDown(detachFrom, MouseButton.Left, RawInputModifiers.Alt);
+        window.MouseMove(new Point(detachFrom.X + 20, detachFrom.Y + 60), RawInputModifiers.Alt);
+        window.MouseMove(new Point(detachFrom.X + 40, detachFrom.Y + 120), RawInputModifiers.Alt);
+        window.MouseUp(new Point(detachFrom.X + 40, detachFrom.Y + 120), MouseButton.Left, RawInputModifiers.Alt); Render();
+        var linksNow = c.Workflow.Connections.Where(x => x.FromNode == dIn.Id || x.ToNode == dOut.Id || x.FromNode == dTrim.Id || x.ToNode == dTrim.Id).ToList();
+        Check(!linksNow.Any(x => x.FromNode == dTrim.Id || x.ToNode == dTrim.Id), "Alt+drag on a node cuts all of its connections");
+        Check(linksNow.Any(x => x.FromNode == dIn.Id && x.ToNode == dOut.Id), "and the nodes around it are rejoined");
+        Check(dTrim.Y > 120 + 20, "and the node was carried along with the pointer");
+        c.Undo(); Render();
+        Check(c.Workflow.Connections.Count(x => x.FromNode == dTrim.Id || x.ToNode == dTrim.Id) == 2 && dTrim.Y < 120 + 5, "one Undo puts the node back, links and all");
+        Pause();
+        window.MouseDown(detachFrom, MouseButton.Left, RawInputModifiers.Alt); window.MouseUp(detachFrom, MouseButton.Left, RawInputModifiers.Alt); Render();
+        Check(c.Workflow.Connections.Count(x => x.FromNode == dTrim.Id || x.ToNode == dTrim.Id) == 2, "an Alt+click without moving cuts nothing");
+
         window.CloseWithoutAsking();
         CanvasLook(shots);
 

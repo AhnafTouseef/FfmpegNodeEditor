@@ -204,7 +204,8 @@ in time). *Combine Streams into Clip* has a socket for every kind of stream a fi
 re-measure by themselves a moment after a change (Studio mode, input must be connected). *Containers* are a separate
 dropdown on every export node (default MP4 for video, MP3 for audio). *Stream names*: in Studio mode Separate Streams
 labels its sockets with language, title and codec. *Select Stream* adapts its value box to "Select by" (dropdown from the
-probed file). Audio bitrate is a dropdown. Dropping files on the canvas creates input nodes. Frame members only leave a
+probed file). Audio bitrate is a dropdown. Dropping files on the canvas creates input nodes. Alt+drag on a node lifts it out of its connections (the nodes around it are rejoined) and
+carries it; drop it on a line to insert it elsewhere. Frame members only leave a
 frame with Alt+P. The Viewer starts again from the beginning after every change and plays sound through a WAV stream.
 
 ## Keyboard
