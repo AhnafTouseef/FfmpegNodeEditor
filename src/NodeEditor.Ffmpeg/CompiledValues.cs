@@ -59,7 +59,17 @@ public sealed record EncoderSpec(MediaKind Kind, IReadOnlyList<KeyValuePair<stri
 
 /// <summary>An encoded stream. <paramref name="Encoder"/> null means "copy the stream unchanged".</summary>
 /// <param name="KnownCodec">The codec of a copied stream when the file was inspected (e.g. subrip); null when unknown.</param>
-public sealed record EncodedStreamValue(MediaRef Source, MediaKind Kind, EncoderSpec? Encoder, string? KnownCodec = null) : CompiledValue;
+public sealed record EncodedStreamValue(MediaRef Source, MediaKind Kind, EncoderSpec? Encoder, string? KnownCodec = null) : CompiledValue
+{
+    /// <summary>What the inspected file says about this very stream (size, frame rate, sample rate…). Null when the file was not inspected. Decode copies it into the decoded value so later nodes know the frame rate.</summary>
+    public StreamInfo? Info { get; init; }
+
+    /// <summary>The format a decoded copy of this stream carries.</summary>
+    public ClipFormat? DecodedFormat() => Info is not { } i ? null
+        : Kind == MediaKind.Video ? new ClipFormat(i.Width, i.Height, i.FrameRate, i.FrameRateText, i.SampleAspectRatio, null, null, i.DurationSeconds)
+        : Kind == MediaKind.Audio ? new ClipFormat(null, null, null, null, null, i.SampleRate, i.Channels, i.DurationSeconds)
+        : null;
+}
 
 /// <summary>Raw frames or samples, ready for filtering or encoding.</summary>
 /// <param name="Format">What is known about the frames or samples (size, frame rate, sample rate, duration), carried along so later nodes can adapt to it.</param>

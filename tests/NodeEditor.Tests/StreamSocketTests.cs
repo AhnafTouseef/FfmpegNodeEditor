@@ -299,4 +299,21 @@ public class StreamSocketTests
         Assert.Equal(new[] { "subtitle" }, Shown(def, n, WorkflowMode.Local, info));
         Assert.Equal(new[] { "subtitle" }, Shown(def, n, WorkflowMode.Export, null));
     }
+
+    [Fact]
+    public void Decoded_video_from_a_separated_stream_carries_the_files_frame_rate_to_later_nodes()
+    {
+        var e = Fx.NewEditor(WorkflowMode.Export);
+        var input = e.Add(MediaInput, ("path", "/m/film.mkv"));
+        var video = e.Add(SeparateVideo);
+        var dec = e.Add(DecodeVideo);
+        var compose = e.Add(ClipCompose);
+        var speed = e.Add(ExtendedNodeIds.ClipSpeed, ("factor", 2.0));
+        var export = e.Add(ClipExport, ("path", "/m/out.mp4"));
+        e.Link(input, "video", video, "streams"); e.Link(video, "stream1", dec, "stream");
+        e.Link(dec, "frames", compose, "frames"); e.Link(compose, "clip", speed, "clip"); e.Link(speed, "clip", export, "clip");
+        var joined = e.Compile(Fx.Provider(Film())).OnlyJob().Joined();
+        Assert.Contains("fps=24", joined);          // Change Speed re-times to the source rate, which it only knows if Decode Video passed it on
+        Assert.DoesNotContain("<FPS>", joined);
+    }
 }

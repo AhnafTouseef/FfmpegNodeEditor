@@ -94,7 +94,7 @@ public static class StandardCompilers
             {
                 var streams = info.OfKind(f.Kind).ToList();
                 for (var i = 0; i < streams.Count && i < PortFamily.Max; i++)
-                    c.SetOutput(f.IdFor(i + 1), new EncodedStreamValue(new MediaRef($"{inputIndex}:{streams[i].Index}", false), f.Kind, null, streams[i].CodecName));
+                    c.SetOutput(f.IdFor(i + 1), new EncodedStreamValue(new MediaRef($"{inputIndex}:{streams[i].Index}", false), f.Kind, null, streams[i].CodecName) { Info = streams[i] });
             }
             else
             {
@@ -122,13 +122,13 @@ public static class StandardCompilers
             return;
         }
 
-        string spec; string? codec = null;
+        string spec; string? codec = null; StreamInfo? chosenInfo = null;
         if (collection.Known is not null)
         {
             var chosen = StreamSelector.Resolve(collection.Known, mode, value, out var problem)
                          ?? throw c.Fail(problem ?? "No stream matches this selection.");
             spec = $"{collection.InputIndex}:{chosen.Index}";
-            codec = chosen.CodecName;
+            codec = chosen.CodecName; chosenInfo = chosen;
         }
         else
         {
@@ -136,7 +136,7 @@ public static class StandardCompilers
                            ?? throw c.Fail(problem ?? "This selection cannot be used without inspecting the file.");
             spec = $"{collection.InputIndex}:{symbolic}";
         }
-        c.SetOutput("stream", new EncodedStreamValue(new MediaRef(spec, false), collection.Kind, null, codec));
+        c.SetOutput("stream", new EncodedStreamValue(new MediaRef(spec, false), collection.Kind, null, codec) { Info = chosenInfo });
     }
 
     /// <summary>One value per numbered socket: the Nth stream of the bundle. With the file inspected they are its real streams.</summary>
@@ -151,7 +151,7 @@ public static class StandardCompilers
         else if (bundle.Known is { } known)
         {
             for (var i = 0; i < known.Count && i < PortFamily.Max; i++)
-                c.SetOutput(family.IdFor(i + 1), new EncodedStreamValue(new MediaRef($"{bundle.InputIndex}:{known[i].Index}", false), bundle.Kind, null, known[i].CodecName));
+                c.SetOutput(family.IdFor(i + 1), new EncodedStreamValue(new MediaRef($"{bundle.InputIndex}:{known[i].Index}", false), bundle.Kind, null, known[i].CodecName) { Info = known[i] });
         }
         else
         {
@@ -167,7 +167,7 @@ public static class StandardCompilers
             throw c.Fail(
                 "This stream comes out of an Encode node, so it would have to be decoded again from a temporary file.",
                 "Connect the Decode node to the original input stream instead, or filter the frames before encoding. Chaining through an intermediate file needs multi-step execution, which is not implemented yet.");
-        c.SetOutput(outputPort, new DecodedValue(stream.Source, kind));
+        c.SetOutput(outputPort, new DecodedValue(stream.Source, kind, stream.DecodedFormat()));
     }
 
     // ====================================================================== processing
@@ -602,7 +602,7 @@ public static class StandardCompilers
                     break;
                 case StreamCollectionValue { Known: { } known } coll:
                     foreach (var s in known)
-                        items.Add((new EncodedStreamValue(new MediaRef($"{coll.InputIndex}:{s.Index}", false), coll.Kind, null, s.CodecName), false));
+                        items.Add((new EncodedStreamValue(new MediaRef($"{coll.InputIndex}:{s.Index}", false), coll.Kind, null, s.CodecName) { Info = s }, false));
                     break;
                 case StreamCollectionValue coll:
                     // File not inspected: map every stream of that kind; how many there are is unknown.
