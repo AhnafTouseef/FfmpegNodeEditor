@@ -110,6 +110,11 @@
    ]
   },
   {
+   "id": "socket/time",
+   "title": "Time",
+   "quick": "A moment or a length of time, kept in seconds. Made by Time Convert, Make Time, Timecode Math and Trim; fits any time, Number or Text field."
+  },
+  {
    "id": "socket/clip",
    "title": "Clip",
    "quick": "A complete piece of media: its video, audio and subtitles together, ready to trim, join or export."

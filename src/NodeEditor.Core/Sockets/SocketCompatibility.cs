@@ -42,11 +42,13 @@ public static class SocketCompatibility
     public static CompatibilityResult Check(SocketType output, SocketType input)
     {
         // 0. Plain values. A number can stand in for text (it is written out); text cannot stand in for a number.
-        if (output.Form is DataForm.Number or DataForm.Text || input.Form is DataForm.Number or DataForm.Text)
+        if (output.Form is DataForm.Number or DataForm.Text or DataForm.Time || input.Form is DataForm.Number or DataForm.Text or DataForm.Time)
         {
             if (output.Form == input.Form) return CompatibilityResult.Ok;
-            if (output.Form == DataForm.Number && input.Form == DataForm.Text) return CompatibilityResult.Ok;
-            if (output.Form == DataForm.Text && input.Form == DataForm.Number) return Fail(ConnectionProblem.TextToNumber);
+            // A time is a number of seconds, so it can go where a number or text is wanted and a number can go where a time is wanted.
+            if (output.Form is DataForm.Number or DataForm.Time && input.Form is DataForm.Number or DataForm.Time) return CompatibilityResult.Ok;
+            if (output.Form is DataForm.Number or DataForm.Time && input.Form == DataForm.Text) return CompatibilityResult.Ok;
+            if (output.Form == DataForm.Text && input.Form is DataForm.Number or DataForm.Time) return Fail(ConnectionProblem.TextToNumber);
             return Fail(ConnectionProblem.FormMismatch);
         }
 

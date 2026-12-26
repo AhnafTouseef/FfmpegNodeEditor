@@ -59,7 +59,7 @@ internal static class PreviewWindowTests
         var ffmpegBefore = Running("ffmpeg"); var ffplayBefore = Running("ffplay");
 
         Console.WriteLine("Preview panel (Viewer only)");
-        Check(!window.GetVisualDescendants().OfType<Button>().Any(b => b.Content as string == "Preview"), "the toolbar has no Preview button: only a Viewer plays");
+        Check(window.GetVisualDescendants().OfType<Button>().Count(b => b.Content as string == "Preview") == 1, "there is one Preview button, in the Preview tab, that replays the Viewer");
         Check(!window.GetVisualDescendants().OfType<Button>().Any(b => (b.Content as string)?.StartsWith("Preview selected") == true), "the Preview tab has no 'Preview selected node' button");
         Check(!window.GetVisualDescendants().OfType<Button>().Any(b => b.Content as string == "Clear preview cache"), "nothing is cached, so there is no cache button");
         Check(window.GetVisualDescendants().OfType<TabItem>().Any(t => t.Header as string == "Preview"), "bottom area has a Preview tab");
@@ -101,6 +101,28 @@ internal static class PreviewWindowTests
         Check(Math.Abs(preview.Position - heldAt) < 0.01, "the position stays put while paused");
         window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
         Check(Until(() => preview.IsPlaying && preview.Position > heldAt + 0.3, 8000), $"Space resumes from where it paused ({heldAt:0.00} -> {preview.Position:0.00}s)");
+        window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+        Until(() => !preview.IsPlaying, 5000);
+
+        // The Preview button (and F5, and the button on the Viewer node) start the Viewer again from the beginning.
+        Await(preview.SeekAsync(5));
+        var farOn = preview.Position;
+        Check(farOn > 4, $"moved on to {farOn:0.0}s before pressing Preview");
+        var previewButton = window.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.Name == "PreviewButton");
+        Check(previewButton is not null && previewButton.Command == preview.PreviewCommand, "the Preview tab has a Preview button");
+        preview.PreviewCommand.Execute(null);
+        Check(Until(() => preview.HasMedia && preview.IsPlaying && preview.Position < farOn - 1, 20000), $"the Preview button plays the Viewer again from the start ({preview.Position:0.0}s)");
+        var vr = CanvasViewModel.ViewerButtonRect(viewerVm);
+        Check(vm.Canvas.ViewerButtonAt(vr.X + vr.W / 2, vr.Y + vr.H / 2) == viewerVm, "the Viewer node has a Preview button in its title bar");
+        Check(vm.Canvas.ViewerButtonAt(viewerVm.X + 30, viewerVm.Y + 60) is null, "the rest of the node is not that button");
+        Await(preview.SeekAsync(4));
+        var shownViewer = 0; vm.Canvas.ViewerShown += _ => shownViewer++;
+        vm.Canvas.ViewNode(viewerVm);
+        Check(shownViewer == 1 && Until(() => preview.HasMedia && preview.IsPlaying && preview.Position < 3, 20000), "clicking the Viewer's own button previews it again from the start");
+        Await(preview.SeekAsync(4));
+        window.Activate(); video.Focus();
+        window.KeyPress(Key.F5, RawInputModifiers.None, PhysicalKey.F5, null);
+        Check(Until(() => preview.HasMedia && preview.IsPlaying && preview.Position < 3, 20000), "F5 previews again from the start");
         window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
         Until(() => !preview.IsPlaying, 5000);
 

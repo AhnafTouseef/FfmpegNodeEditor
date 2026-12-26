@@ -497,6 +497,21 @@ public sealed partial class CanvasViewModel : ObservableObject
         return true;
     }
 
+    /// <summary>
+    /// Pulls a new line out of a reroute point (Shift + drag on it): the line starts at the output the reroute's line comes from and passes the
+    /// same reroute points up to this one, so the new line and the old one share it. Drop it on an input to connect.
+    /// </summary>
+    public bool BeginConnectionFromWaypoint(ConnectionViewModel line, int index, double cursorX, double cursorY)
+    {
+        EndMove();
+        if (index < 0 || index >= line.Waypoints.Count) return false;
+        var origin = Nodes.FirstOrDefault(n => n.Id == line.Connection.FromNode)?.Outputs.FirstOrDefault(p => p.Id == line.Connection.FromPort);
+        if (origin is null) return false;
+        Draft = new ConnectionDraft(origin) { CursorX = cursorX, CursorY = cursorY, Via = line.Waypoints.Take(index + 1).ToList() };
+        UpdatePortStates();
+        return true;
+    }
+
     /// <summary>Call as the pointer moves. <paramref name="hover"/> is the socket under it, if any.</summary>
     public void UpdateConnection(double cursorX, double cursorY, PortViewModel? hover)
     {
@@ -517,6 +532,7 @@ public sealed partial class CanvasViewModel : ObservableObject
         CancelConnection();
         ConnectResult? result = null;
         var restore = false;
+        var viaScope = draft?.Via is not null && target is not null ? Editor.BeginGroup("Connect from reroute point") : null;
         try
         {
             if (draft is not null && target is null)
@@ -546,10 +562,12 @@ public sealed partial class CanvasViewModel : ObservableObject
                 ? feedback.Message + (bridge is null ? "" : $"  (added '{Catalog.Find(bridge.TypeId)?.DisplayName}' between them)")
                 : result.Problem is { } p ? p.Message + (p.Hint is null ? "" : "  " + p.Hint) : "Could not connect.";
             restore = detached && !result.Success;           // a refused drop puts the picked-up line back
+            if (result.Success && draft.Via is { } via && result.Connection is { } made && Workflow.Connections.Any(c => c.Id == made.Id)) Editor.SetWaypoints(made.Id, via);
             return result;
         }
         finally
         {
+            viaScope?.Dispose();
             scope?.Dispose();
             if (restore) Editor.Undo();
         }

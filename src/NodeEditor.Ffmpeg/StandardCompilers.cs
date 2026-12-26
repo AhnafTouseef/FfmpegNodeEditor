@@ -230,7 +230,7 @@ public static class StandardCompilers
     internal readonly record struct TrimWindow(string? StartText, string? EndText, double? Start, double? End, bool Whole, bool Placeholder, string? DurationText = null);
 
     /// <summary>Works out the range a Trim node keeps from its settings, for a thing that is <paramref name="length"/> seconds long (null when not known).</summary>
-    internal static TrimWindow ResolveTrim(NodeCompileContext c, double? length)
+    internal static TrimWindow ResolveTrim(NodeCompileContext c, double? length, double? fps = null)
     {
         var unit = c.Settings.OptionalString("unit") ?? "time";
         if (unit == "normalized")
@@ -247,9 +247,17 @@ public static class StandardCompilers
                 "Replace <CLIP_SECONDS> with the length in seconds, or switch to Time, or work in Studio mode where the file can be inspected.");
             return new(startText, endText, null, null, false, true);
         }
-        TimeSpec.TryParseSeconds(c.Settings.OptionalString("start") ?? "0", out var start);
-        double? end = TimeSpec.TryParseSeconds(c.Settings.OptionalString("end"), out var e) ? e : null;
-        double? duration = TimeSpec.TryParseSeconds(c.Settings.OptionalString("duration"), out var d) ? d : null;
+        double ParseTime(string id, string? text)
+        {
+            if (TimeSpec.TryParseSeconds(text, fps, out var t)) return t;
+            if (text is not null && text.Count(ch => ch == ':') == 3)
+                throw c.Fail($"'{text}' ends in frames, but the frame rate of the input is not known.",
+                    "Write the time without frames (00:01:02.5), or work in Studio mode so the frame rate can be read from the file.");
+            return 0;
+        }
+        var start = ParseTime("start", c.Settings.OptionalString("start") ?? "0");
+        double? end = c.Settings.OptionalString("end") is { } et && TimeSpec.TryParseSeconds(et, fps, out var e) ? e : (c.Settings.OptionalString("end") is { } et2 ? ParseTime("end", et2) : null);
+        double? duration = c.Settings.OptionalString("duration") is { } dt && TimeSpec.TryParseSeconds(dt, fps, out var d) ? d : (c.Settings.OptionalString("duration") is { } dt2 ? ParseTime("duration", dt2) : null);
         if (start == 0 && end is null && duration is null) return new(null, null, 0, null, true, false);
         var to = duration is not null ? start + duration : end;
         return new(start > 0 ? Num(start) : null, duration is null && end is { } t ? Num(t) : null, start, to, false, false, duration is { } dd ? Num(dd) : null);
@@ -295,7 +303,7 @@ public static class StandardCompilers
         }
         else
         {
-            var window = ResolveTrim(c, seen.Length);
+            var window = ResolveTrim(c, seen.Length, seen.Fps);
             if (window.Whole) { start = 0; end = seen.Length; }
             else if (!window.Placeholder) { start = window.Start ?? 0; end = window.End ?? seen.Length; }
         }
@@ -337,7 +345,7 @@ public static class StandardCompilers
         }
         else
         {
-            var window = ResolveTrim(c, clip.Format.Duration);
+            var window = ResolveTrim(c, clip.Format.Duration, clip.Format.Fps);
             if (window.Whole) { c.SetOutput("clip", clip); return seen; }
             videoArgs = audioArgs = TrimArguments(window);
             newDuration = TrimmedLength(window, clip.Format.Duration);
@@ -378,7 +386,7 @@ public static class StandardCompilers
         }
         else
         {
-            var window = ResolveTrim(c, frames.Format?.Duration);
+            var window = ResolveTrim(c, frames.Format?.Duration, frames.Format?.Fps);
             if (window.Whole) { c.SetOutput("frames", frames); return seen; }
             args = TrimArguments(window); length = TrimmedLength(window, frames.Format?.Duration);
         }

@@ -16,6 +16,9 @@ public static class ValueNodes
     public const string TextId = "util.text";
     public const string MathId = "util.math";
     public const string TimeId = "util.time";
+    public const string TimePartsId = "util.time_parts";
+    public const string MakeTimeId = "util.make_time";
+    public const string TimecodeMathId = "util.timecode_math";
     public const string JoinId = "util.join_strings";
     public const string ReplaceId = "util.replace_string";
     public const string SliceId = "util.slice_string";
@@ -26,7 +29,7 @@ public static class ValueNodes
     public const string SpecialId = "util.special_characters";
 
     /// <summary>Every node that makes or changes plain values (the compiler ignores them all: their results are put into fields first).</summary>
-    public static readonly string[] AllIds = { TextId, MathId, TimeId, JoinId, ReplaceId, SliceId, LengthId, FindId, ValueToStringId, StringToValueId, SpecialId };
+    public static readonly string[] AllIds = { TextId, MathId, TimeId, TimePartsId, MakeTimeId, TimecodeMathId, JoinId, ReplaceId, SliceId, LengthId, FindId, ValueToStringId, StringToValueId, SpecialId };
 
     private static readonly string[] MathOperations =
     {
@@ -37,6 +40,7 @@ public static class ValueNodes
     public static void Register(NodeCatalog catalog)
     {
         RegisterStringNodes(catalog);
+        RegisterTimeNodes(catalog);
         // ----- String -----
         catalog.Register(new NodeDef(TextId, "String", NodeCategory.Utility)
         {
@@ -98,14 +102,19 @@ public static class ValueNodes
         catalog.Register(new NodeDef(TimeId, "Time Convert", NodeCategory.Utility)
         {
             KeywordList = new[] { "time", "timecode", "seconds", "milliseconds", "minutes", "hours", "frames", "convert", "duration", "hh:mm:ss" },
+            InputPorts = new[]
+            {
+                new PortDefinition("time", "Time", SocketType.Time, Optional: true) { Help = "A time to convert. When something is connected here it is used instead of the typed Time field and 'Convert from' is ignored." },
+            },
             OutputPorts = new[]
             {
-                new PortDefinition("value", "Value", SocketType.Number) { Help = "The time as a number in the unit chosen under 'Convert to' (in seconds when that is Timecode)." },
-                new PortDefinition("text", "Text", SocketType.Text) { Help = "The time written out: a number in the chosen unit, or hours:minutes:seconds for Timecode." },
+                new PortDefinition("time", "Time", SocketType.Time) { Help = "The time as a Time value (in seconds underneath). Plug it into any Time field, such as a Trim start." },
+                new PortDefinition("value", "Value", SocketType.Number) { Help = "The time as a number in the unit chosen under 'Convert to' (in seconds when that is a timecode)." },
+                new PortDefinition("text", "Text", SocketType.Text) { Help = "The time written out: a number in the chosen unit, or a timecode." },
             },
             SettingList = new[]
             {
-                SettingDefinition.Text("value", "Time", "0") with { Socket = true, Help = "The time to convert: a number in the unit under 'Convert from', or a timecode such as 1:30.5 or 00:01:30:12. Connect a Number or Text socket to take it from another node." },
+                SettingDefinition.Text("value", "Time", "0") with { Socket = true, Help = "The time to convert: a number in the unit under 'Convert from', or a timecode such as 1:30.5 or 00:01:30:12. Connect a Number or Text socket to take it from another node, or a Time socket to the Time input above." },
                 SettingDefinition.ChoiceH("from", "Convert from", "seconds", "time-unit",
                     ("seconds", "Seconds", "The time is a number of seconds."),
                     ("milliseconds", "Milliseconds", "The time is a number of thousandths of a second."),
@@ -119,7 +128,9 @@ public static class ValueNodes
                     ("minutes", "Minutes", "The time is a number of minutes."),
                     ("hours", "Hours", "The time is a number of hours."),
                     ("frames", "Frames", "The time is a number of video frames. Needs a frame rate."),
-                    ("timecode", "Timecode", "The time is written as hours:minutes:seconds (1:30.5), or with frames at the end (00:01:30:12, which needs a frame rate).")) with { Help = "The form the converted time is written in." },
+                    ("timecode", "Timecode", "The time is written as hours:minutes:seconds, short (00:01:30 or 00:01:30.5)."),
+                    ("timecode_ms", "Timecode HH:MM:SS.mmm", "Always hours:minutes:seconds.milliseconds (00:01:30.500)."),
+                    ("timecode_frames", "Timecode HH:MM:SS:FF", "Hours:minutes:seconds:frames (00:01:30:12). Needs a frame rate.")) with { Help = "The form the converted time is written in." },
                 SettingDefinition.Number("fps", "Frame rate", null, 0.001, 1000) with { Socket = true, Unit = "fps", Help = "Frames per second. Only needed when converting from or to frames, or when a timecode includes frames. Nothing is assumed: leave it empty and those conversions stop with a message." },
             },
             ValueEvaluator = EvaluateTime,
@@ -131,6 +142,200 @@ public static class ValueNodes
         });
     }
 
+
+
+    // ------------------------------------------------------------------ Time nodes (Time Parts, Make Time, Timecode Math)
+
+    private static readonly (string Value, string Label, string Help)[] FormatChoices =
+    {
+        ("milliseconds", "HH:MM:SS.mmm", "Hours:minutes:seconds.milliseconds (00:01:30.500)."),
+        ("frames", "HH:MM:SS:FF", "Hours:minutes:seconds:frames (00:01:30:12). Needs a frame rate."),
+    };
+
+    private static double ReadTime(SettingsReader s, string id, double? fps, string label)
+    {
+        var text = (s.OptionalString(id) ?? "0").Trim();
+        if (text.Length == 0) text = "0";
+        if (TimeSpec.TryParseSeconds(text, fps, out var seconds)) return seconds;
+        if (text.Count(c => c == ':') == 3 && fps is not > 0)
+            throw new ValueException($"'{text}' ends in frames, but no frame rate was given.", "Type the frame rate in the Frame rate field, or write the time without frames.", "fps");
+        throw new ValueException($"'{text}' cannot be read as a time ({label}).", "Use seconds (90), hours:minutes:seconds (0:01:30.5) or, with a frame rate, hours:minutes:seconds:frames (00:01:30:12).", id);
+    }
+
+    private static string WriteTime(double seconds, string format, double? fps)
+    {
+        if (format == "frames")
+        {
+            if (fps is not > 0) throw new ValueException("A timecode with frames needs a frame rate, and none was given.", "Type the frame rate in the Frame rate field, or choose HH:MM:SS.mmm.", "fps");
+            return TimeSpec.Format(seconds, TimecodeStyle.Frames, fps);
+        }
+        return TimeSpec.Format(seconds);
+    }
+
+    private static void RegisterTimeNodes(NodeCatalog catalog)
+    {
+        const string fpsHelp = "Frames per second. Only needed for frames: reading or writing HH:MM:SS:FF, snapping to a frame, or the frame outputs. Nothing is assumed: leave it empty and those parts stop with a message.";
+
+        // ----- Time Parts -----
+        catalog.Register(new NodeDef(TimePartsId, "Time Parts", NodeCategory.Utility)
+        {
+            KeywordList = new[] { "time", "hours", "minutes", "seconds", "milliseconds", "frames", "split", "separate", "parts", "timecode", "break down", "hh:mm:ss" },
+            OutputPorts = new[]
+            {
+                new PortDefinition("hours", "Hours", SocketType.Number) { Help = "The whole hours of the time." },
+                new PortDefinition("minutes", "Minutes", SocketType.Number) { Help = "The minutes left after the hours (0 to 59)." },
+                new PortDefinition("seconds", "Seconds", SocketType.Number) { Help = "The whole seconds left after the minutes (0 to 59)." },
+                new PortDefinition("milliseconds", "Milliseconds", SocketType.Number) { Help = "The thousandths of a second left after the whole seconds (0 to 999)." },
+                new PortDefinition("frames", "Frames", SocketType.Number) { Help = "The frames left after the whole seconds. Needs a frame rate; without one this gives nothing." },
+                new PortDefinition("totalSeconds", "Total seconds", SocketType.Number) { Help = "The whole time as seconds (decimals included)." },
+                new PortDefinition("totalMilliseconds", "Total milliseconds", SocketType.Number) { Help = "The whole time as milliseconds." },
+                new PortDefinition("totalFrames", "Total frames", SocketType.Number) { Help = "The whole time as a number of frames. Needs a frame rate; without one this gives nothing." },
+            },
+            SettingList = new[]
+            {
+                SettingDefinition.Time("time", "Time", "0") with { Socket = true, Help = "The time to take apart: seconds, hours:minutes:seconds (0:01:30.5), or with a frame rate hours:minutes:seconds:frames. Connect a Time socket to take it from another node." },
+                SettingDefinition.Number("fps", "Frame rate", null, 0.001, 1000) with { Socket = true, Unit = "fps", Help = fpsHelp },
+            },
+            ValueEvaluator = s =>
+            {
+                var fps = s.OptionalDouble("fps") is > 0 ? s.OptionalDouble("fps") : null;
+                var t = ReadTime(s, "time", fps, "Time");
+                var ms = (long)Math.Round(t * 1000);
+                var result = new Dictionary<string, object?>
+                {
+                    ["hours"] = (double)(ms / 3_600_000), ["minutes"] = (double)(ms / 60_000 % 60), ["seconds"] = (double)(ms / 1000 % 60), ["milliseconds"] = (double)(ms % 1000),
+                    ["totalSeconds"] = t, ["totalMilliseconds"] = (double)ms,
+                };
+                if (fps is { } f)
+                {
+                    var total = Math.Round(t * f);
+                    result["totalFrames"] = total;
+                    result["frames"] = total - Math.Floor(Math.Round(t * 1000) / 1000) * Math.Round(f);      // frames after the whole seconds
+                }
+                return result;
+            },
+            HelpText = new NodeHelp(
+                "Takes a time apart into hours, minutes, seconds, milliseconds and frames.",
+                "A Time Parts node reads one time and gives each piece on its own Number socket (1:02:03.250 becomes 1, 2, 3 and 250), and also the whole time as total seconds, milliseconds or frames. The frame outputs need a frame rate.",
+                "Names, captions and calculations often need just one piece of a time, or the time in one single unit.",
+                "Use it to put the minutes into a file name, to count frames for a Trim, or to do arithmetic on one part of a time."),
+        });
+
+        // ----- Make Time -----
+        catalog.Register(new NodeDef(MakeTimeId, "Make Time", NodeCategory.Utility)
+        {
+            KeywordList = new[] { "time", "build", "combine", "compose", "hours", "minutes", "seconds", "frames", "timecode", "from numbers" },
+            OutputPorts = new[]
+            {
+                new PortDefinition("time", "Time", SocketType.Time) { Help = "The time made from the parts. Plug it into any Time field." },
+                new PortDefinition("text", "Text", SocketType.Text) { Help = "The time written out in the chosen timecode form." },
+            },
+            SettingList = new[]
+            {
+                SettingDefinition.Number("hours", "Hours", 0, 0) with { Socket = true, Help = "Hours." },
+                SettingDefinition.Number("minutes", "Minutes", 0, 0) with { Socket = true, Help = "Minutes (more than 59 is fine: they add up)." },
+                SettingDefinition.Number("seconds", "Seconds", 0, 0) with { Socket = true, Help = "Seconds (decimals are fine)." },
+                SettingDefinition.Number("milliseconds", "Milliseconds", 0, 0) with { Socket = true, Help = "Thousandths of a second." },
+                SettingDefinition.Number("frames", "Frames", 0, 0) with { Socket = true, Help = "Frames. Needs a frame rate when it is not 0." },
+                SettingDefinition.Number("fps", "Frame rate", null, 0.001, 1000) with { Socket = true, Unit = "fps", Help = fpsHelp },
+                SettingDefinition.ChoiceH("format", "Write as", "milliseconds", "timecode-format", FormatChoices) with { Help = "How the Text output is written." },
+            },
+            ValueEvaluator = s =>
+            {
+                var fps = s.OptionalDouble("fps") is > 0 ? s.OptionalDouble("fps") : null;
+                var frames = s.Double("frames");
+                if (frames != 0 && fps is null) throw new ValueException("Frames need a frame rate, and none was given.", "Type the frame rate in the Frame rate field, or set Frames to 0.", "fps");
+                var t = s.Double("hours") * 3600 + s.Double("minutes") * 60 + s.Double("seconds") + s.Double("milliseconds") / 1000 + (fps is { } f ? frames / f : 0);
+                if (t < 0) throw new ValueException("A time cannot be negative.", "Use parts that add up to 0 or more.");
+                return new Dictionary<string, object?> { ["time"] = t, ["text"] = WriteTime(t, s.String("format"), fps) };
+            },
+            HelpText = new NodeHelp(
+                "Builds a time from hours, minutes, seconds, milliseconds and frames.",
+                "A Make Time node adds up the parts you give it (typed or from Number sockets) into one Time. It also writes the time out as a timecode.",
+                "Times usually arrive in pieces (a counter, a typed hour and minute). This puts them together without working it out by hand.",
+                "Use it with Time Parts to change one part of a time, or to turn counters from Math nodes into a Time for a Trim."),
+        });
+
+        // ----- Timecode Math -----
+        catalog.Register(new NodeDef(TimecodeMathId, "Timecode Math", NodeCategory.Utility)
+        {
+            KeywordList = new[] { "time", "timecode", "add time", "subtract time", "offset", "difference", "duration", "frame", "snap", "calculate", "math", "hh:mm:ss" },
+            OutputPorts = new[]
+            {
+                new PortDefinition("time", "Time", SocketType.Time) { Help = "The answer as a Time. Plug it into any Time field." },
+                new PortDefinition("text", "Text", SocketType.Text) { Help = "The answer written as a timecode in the chosen form." },
+                new PortDefinition("frames", "Frames", SocketType.Number) { Help = "The answer as a number of frames. Needs a frame rate; without one this gives nothing." },
+            },
+            SettingList = new[]
+            {
+                SettingDefinition.ChoiceH("operation", "Operation", "add", "timecode-operation",
+                    ("add", "Add", "A + B."),
+                    ("subtract", "Subtract", "A - B. The answer cannot be below 0."),
+                    ("difference", "Difference", "The gap between A and B, whichever is later."),
+                    ("minimum", "Earlier of the two", "Whichever of A and B comes first."),
+                    ("maximum", "Later of the two", "Whichever of A and B comes later."),
+                    ("average", "Halfway", "The middle of A and B."),
+                    ("multiply", "Multiply", "A x B, where B is a plain number (2 = twice as long)."),
+                    ("divide", "Divide", "A / B, where B is a plain number (2 = half as long). B cannot be 0."),
+                    ("snap", "Snap to nearest frame", "A moved to the nearest frame. Needs a frame rate; B is not used."),
+                    ("floor", "Snap to frame before", "A moved back to the frame before it. Needs a frame rate; B is not used."),
+                    ("ceiling", "Snap to frame after", "A moved forward to the frame after it. Needs a frame rate; B is not used.")) with { Help = "What to do with A and B." },
+                SettingDefinition.Time("a", "A", "0") with { Socket = true, Help = "The first time: seconds, hours:minutes:seconds, or with a frame rate hours:minutes:seconds:frames. Connect a Time socket to take it from another node." },
+                SettingDefinition.Time("b", "B", "0") with { Socket = true, Help = "The second time. For Multiply and Divide this is a plain number (2 = twice); the snap operations do not use it." },
+                SettingDefinition.Number("fps", "Frame rate", null, 0.001, 1000) with { Socket = true, Unit = "fps", Help = fpsHelp },
+                SettingDefinition.ChoiceH("format", "Write as", "milliseconds", "timecode-format", FormatChoices) with { Help = "How the Text output is written." },
+            },
+            ValueEvaluator = EvaluateTimecodeMath,
+            HelpText = new NodeHelp(
+                "Adds, subtracts and compares times and timecodes, down to the frame.",
+                "A Timecode Math node takes two times, A and B, and does one operation on them: add them, find the gap, pick the earlier, scale one by a number, or snap one to a frame boundary. Times can be typed as seconds or as a timecode (00:01:30.500, or 00:01:30:12 with a frame rate), or come from Time sockets, and the answer leaves on a Time socket, as text and as frames.",
+                "Ordinary Math works on plain numbers; times need their own rules (60 seconds to a minute, frames, never negative). This keeps time arithmetic readable and frame-exact.",
+                "Use it to cut 2 seconds before a marker, to find how long a section is (End minus Start), to line a time up with a frame, or to double a duration."),
+        });
+    }
+
+    private static IReadOnlyDictionary<string, object?> EvaluateTimecodeMath(SettingsReader s)
+    {
+        var fps = s.OptionalDouble("fps") is > 0 ? s.OptionalDouble("fps") : null;
+        var op = s.String("operation");
+        var a = ReadTime(s, "a", fps, "A");
+        double NeedFrames()
+            => fps ?? throw new ValueException("Snapping to a frame needs a frame rate, and none was given.", "Type the frame rate in the Frame rate field, or connect a Number socket to it.", "fps");
+        double r;
+        switch (op)
+        {
+            case "add": r = a + ReadTime(s, "b", fps, "B"); break;
+            case "subtract":
+                r = a - ReadTime(s, "b", fps, "B");
+                if (r < 0) throw new ValueException("The answer would be below 0 (B is later than A).", "Use Difference for the gap between two times, or swap A and B.", "b");
+                break;
+            case "difference": r = Math.Abs(a - ReadTime(s, "b", fps, "B")); break;
+            case "minimum": r = Math.Min(a, ReadTime(s, "b", fps, "B")); break;
+            case "maximum": r = Math.Max(a, ReadTime(s, "b", fps, "B")); break;
+            case "average": r = (a + ReadTime(s, "b", fps, "B")) / 2; break;
+            case "multiply": r = a * PlainNumber(s); break;
+            case "divide":
+                var d = PlainNumber(s);
+                if (d == 0) throw new ValueException("Cannot divide a time by zero.", "Change B to something other than 0.", "b");
+                r = a / d; break;
+            case "snap": r = Math.Round(a * NeedFrames()) / fps!.Value; break;
+            case "floor": r = Math.Floor(a * NeedFrames() + 1e-9) / fps!.Value; break;
+            case "ceiling": r = Math.Ceiling(a * NeedFrames() - 1e-9) / fps!.Value; break;
+            default: throw new ValueException($"'{op}' is not an operation this node knows.", null, "operation");
+        }
+        if (double.IsNaN(r) || double.IsInfinity(r) || r < 0) throw new ValueException("The answer is not a usable time (it is below 0 or too large).", "Try different times.");
+        var result = new Dictionary<string, object?> { ["time"] = r, ["text"] = WriteTime(r, s.String("format"), fps) };
+        if (fps is { } f) result["frames"] = Math.Round(r * f);
+        return result;
+    }
+
+    /// <summary>B as a plain number, for Multiply and Divide (written like a time field: 2, or 2.5).</summary>
+    private static double PlainNumber(SettingsReader s)
+    {
+        var text = (s.OptionalString("b") ?? "0").Trim();
+        if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) && !double.IsNaN(n) && !double.IsInfinity(n)) return n;
+        throw new ValueException($"'{text}' is not a number, which Multiply and Divide need in B.", "Type a plain number such as 2 or 0.5.", "b");
+    }
 
     // ------------------------------------------------------------------ String operations (the set Blender's Utilities > Text offers)
 
@@ -378,16 +583,18 @@ public static class ValueNodes
 
     private static IReadOnlyDictionary<string, object?> EvaluateTime(SettingsReader s)
     {
+        var fromTime = s.Raw("time") is double connectedTime ? connectedTime : (double?)null;
         var text = s.String("value").Trim();
         var from = s.String("from"); var to = s.String("to");
         var fps = s.OptionalDouble("fps");
         double NeedFps(string why) => fps is > 0 ? fps.Value
             : throw new ValueException($"{why} needs a frame rate, and none was given.", "Type the frame rate in the Frame rate field, or connect a Number socket to it.", "fps");
 
-        if (text.Length == 0) throw new ValueException("There is no time to convert.", "Type a time in the Time field.", "value");
+        if (fromTime is null && text.Length == 0) throw new ValueException("There is no time to convert.", "Type a time in the Time field.", "value");
 
         double seconds;
-        switch (from)
+        if (fromTime is { } given) seconds = given;
+        else switch (from)
         {
             case "timecode":
                 var parts = text.Split(':');
@@ -425,9 +632,11 @@ public static class ValueNodes
             case "hours": value = seconds / 3600; written = ValueGraph.NumberText(value); break;
             case "frames": value = Math.Round(seconds * NeedFps("Converting to frames")); written = ValueGraph.NumberText(value); break;
             case "timecode": value = seconds; written = Timecode(seconds); break;
+            case "timecode_ms": value = seconds; written = TimeSpec.Format(seconds); break;
+            case "timecode_frames": value = seconds; written = TimeSpec.Format(seconds, TimecodeStyle.Frames, NeedFps("A timecode with frames")); break;
             default: throw new ValueException($"'{to}' is not a time unit this node knows.", null, "to");
         }
-        return new Dictionary<string, object?> { ["value"] = value, ["text"] = written };
+        return new Dictionary<string, object?> { ["time"] = seconds, ["value"] = value, ["text"] = written };
     }
 
     private static ValueException Unreadable(string text) =>

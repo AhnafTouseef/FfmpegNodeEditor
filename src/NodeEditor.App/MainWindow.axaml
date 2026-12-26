@@ -180,7 +180,7 @@
         <Grid ColumnDefinitions="*,300" DataContext="{Binding Preview}">
           <DockPanel Grid.Column="0">
             <Border DockPanel.Dock="Bottom" Padding="6,4">
-              <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto">
+              <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto,Auto">
                 <Button Grid.Column="0" Content="Start" Command="{Binding RewindCommand}" Margin="0,0,4,0" />
                 <Button Grid.Column="1" Content="◀ Frame" Command="{Binding StepBackCommand}" Margin="0,0,4,0" />
                 <Button Grid.Column="2" Content="{Binding PlayLabel}" Command="{Binding PlayPauseCommand}" MinWidth="64" Margin="0,0,4,0" />
@@ -188,7 +188,9 @@
                 <Slider Grid.Column="4" Name="SeekBar" Minimum="0" Maximum="1" VerticalAlignment="Center" />
                 <SelectableTextBlock Grid.Column="5" Name="PositionLabel" Text="{Binding PositionText}" VerticalAlignment="Center" Margin="8,0"
                                      ToolTip.Tip="Select the time with the mouse and Ctrl+C, or right-click for more ways to copy it (seconds, timecode, frame number)." />
-                <Button Grid.Column="6" Content="Full screen" Click="OnPreviewFullScreen" />
+                <Button Grid.Column="6" Name="PreviewButton" Content="Preview" Command="{Binding PreviewCommand}" Margin="0,0,4,0"
+                        ToolTip.Tip="Plays the Viewer again from the start with the graph exactly as it is now (F5). Handy when you want to see a change at once." />
+                <Button Grid.Column="7" Content="Full screen" Click="OnPreviewFullScreen" />
               </Grid>
             </Border>
             <app:VideoView Name="Video" />

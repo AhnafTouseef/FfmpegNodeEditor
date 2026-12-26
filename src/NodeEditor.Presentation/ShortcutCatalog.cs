@@ -39,7 +39,8 @@ public static class ShortcutCatalog
             new("F", "Link the selected nodes left to right, using the first output that fits a free input"),
             new("Shift+F", "The same, rewiring inputs that already have a line"),
             new("Alt + right-drag", "Lazy connect: drag from one node to another"),
-            new("Shift + right-drag", "Add a reroute point on every line the stroke crosses"),
+            new("Shift + right-drag", "Add a reroute point on every line the stroke crosses (lines from one socket share one point)"),
+            new("Shift + drag a reroute point", "Pull a new line out of it; drop a point next to another of the same socket to join them"),
             new("Ctrl + right-drag", "Cut every line the stroke crosses"),
             new("Click an output socket", "The line sticks to the cursor, no button held: click a socket (or a node, for its first fitting socket) to connect, empty canvas to let go, Esc or right-click to cancel"),
             new("Drag from an output socket", "The same, holding the button; release on a socket"),
@@ -48,6 +49,7 @@ public static class ShortcutCatalog
         }),
         new("Viewing", new Shortcut[]
         {
+            new("F5  /  Preview button", "Play the Viewer again from the start with the graph as it is now (the Viewer's title bar and the Preview tab both have the button)"),
             new("Ctrl+Shift+click", "Look at a node or socket: plugs it into a Viewer (made if needed) and previews it. Click again for the next output"),
         }),
         new("Frames", new Shortcut[]

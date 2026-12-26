@@ -132,7 +132,7 @@ public static class ValueGraph
                 if (port.SettingId is null)
                 {
                     // A socket with no field of its own (the strings a Join Strings node joins): the value is handed over under the socket's id.
-                    result[port.Id] = port.Type.Form == DataForm.Number
+                    result[port.Id] = port.Type.Form is DataForm.Number or DataForm.Time
                         ? (value is double dn ? dn : double.TryParse(Convert.ToString(value, CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed) ? parsed : 0)
                         : value is double dt ? NumberText(dt) : Convert.ToString(value, CultureInfo.InvariantCulture) ?? "";
                     continue;

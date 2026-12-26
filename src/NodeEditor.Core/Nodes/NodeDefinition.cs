@@ -77,7 +77,7 @@ public sealed record PortDefinition(
     public string? SettingId { get; init; }
 
     /// <summary>True for a Number or Text socket: it carries a plain value, not media, and the FFmpeg backend never sees it.</summary>
-    public bool IsValue => Type.Form is DataForm.Number or DataForm.Text;
+    public bool IsValue => Type.Form is DataForm.Number or DataForm.Text or DataForm.Time;
 
     public string ResolveDocId(string nodeTypeId, bool isInput) =>
         DocId ?? $"port/{nodeTypeId}/{(isInput ? "in" : "out")}/{Id}";
@@ -216,7 +216,7 @@ public sealed record SettingDefinition(string Id, string DisplayName, SettingKin
 
     /// <summary>The socket this field offers, or null when it is not meant to take a value from another node.</summary>
     public PortDefinition? ValuePort(string nodeTypeId) => !Socket || Hidden || Kind is SettingKind.Boolean or SettingKind.Choice ? null
-        : new PortDefinition(Id, DisplayName, Kind is SettingKind.Integer or SettingKind.Number ? SocketType.Number : SocketType.Text, Optional: true, DocId: ResolveDocId(nodeTypeId))
+        : new PortDefinition(Id, DisplayName, Kind is SettingKind.Integer or SettingKind.Number ? SocketType.Number : Kind is SettingKind.Time ? SocketType.Time : SocketType.Text, Optional: true, DocId: ResolveDocId(nodeTypeId))
         { SettingId = Id };      // no Help of its own: it shares the field's explanation (same DocId)
 
     public string? ChoiceDocId(string value) => ChoiceGroup is null ? null : $"choice/{ChoiceGroup}/{value}";
@@ -603,6 +603,7 @@ public sealed class NodeDef : NodeDefinition
 
     public override IReadOnlyList<PortDefinition> ComposeOutputs(SettingsReader settings, Func<PortFamily, int> countOf, Func<PortDefinition, bool> include)
     {
+        if (DynamicOutputs is { } dyn) return dyn(settings).Where(include).ToList();      // sockets that follow a setting (Trim)
         var list = new List<PortDefinition>();
         void AddFamilies(string after)
         {

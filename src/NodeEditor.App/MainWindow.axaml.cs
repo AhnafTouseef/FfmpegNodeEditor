@@ -132,6 +132,8 @@ public sealed partial class MainWindow : Window
                 new Separator(),
                 Item("Copy current time (seconds)", () => _vm.Preview.TimeText(PreviewViewModel.TimeCopy.Seconds)),
                 Item("Copy current time (timecode)", () => _vm.Preview.TimeText(PreviewViewModel.TimeCopy.Timecode)),
+                Item("Copy as HH:MM:SS.mmm", () => _vm.Preview.TimeText(PreviewViewModel.TimeCopy.TimecodeMilliseconds)),
+                Item("Copy as HH:MM:SS:FF (frames)", () => _vm.Preview.TimeText(PreviewViewModel.TimeCopy.TimecodeFrames)),
                 Item("Copy current frame number", () => _vm.Preview.TimeText(PreviewViewModel.TimeCopy.FrameNumber)),
                 Item("Copy length (seconds)", () => _vm.Preview.TimeText(PreviewViewModel.TimeCopy.Duration)),
                 Item("Copy time / length", () => _vm.Preview.TimeText(PreviewViewModel.TimeCopy.Both)),
@@ -180,6 +182,7 @@ public sealed partial class MainWindow : Window
             case Key.D when m == KeyModifiers.Control: _vm.DuplicateCommand.Execute(null); break;
             case Key.A when m == KeyModifiers.Control: _vm.SelectAllCommand.Execute(null); break;
             case Key.Delete when m == KeyModifiers.None: _vm.DeleteCommand.Execute(null); break;
+            case Key.F5 when m == KeyModifiers.None: _vm.Preview.PreviewCommand.Execute(null); break;
             default: return false;
         }
         e.Handled = true;

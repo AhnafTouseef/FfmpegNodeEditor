@@ -66,7 +66,7 @@ public class ValueNodeTests
         Assert.Contains("Math", hint);
         var (msg2, hint2) = Explanations.ForConnection(SocketCompatibility.Check(SocketType.Clip, SocketType.Text), SocketType.Clip, SocketType.Text, "Media Input", "Clip", "Export", "File name");
         Assert.Contains("plain value", msg2);
-        Assert.Contains("String, Math and Time Convert", hint2);
+        Assert.Contains("String, Math, Time Convert", hint2);
     }
 
     // ------------------------------------------------------------------ fields that take a socket
@@ -88,7 +88,7 @@ public class ValueNodeTests
         var frames = def.GetInputs(Fx.Catalog.Settings(trim));
         Assert.Equal(new[] { "clip", "startFrame", "endFrame" }, frames.Select(p => p.Id).ToArray());
         Assert.Equal(SocketType.Number, frames.Single(p => p.Id == "startFrame").Type);
-        Assert.Equal(SocketType.Text, def.GetInputs(Fx.Catalog.Settings(Fx.Catalog.CreateNode(ClipTrim))).Single(p => p.Id == "start").Type);   // times accept text such as 1:30
+        Assert.Equal(SocketType.Time, def.GetInputs(Fx.Catalog.Settings(Fx.Catalog.CreateNode(ClipTrim))).Single(p => p.Id == "start").Type);   // times take Time sockets (and numbers as seconds)
     }
 
     [Fact]
@@ -459,7 +459,7 @@ public class ValueNodeTests
     public void The_Add_menu_lists_the_value_nodes_under_Utilities()
     {
         var group = Fx.Catalog.ByCategory().Single(g => g.Key == NodeCategory.Utility);
-        Assert.Equal(new[] { "Find in String", "Join Strings", "Math", "Replace String", "Slice String", "Special Characters", "String", "String Length", "String to Value", "Time Convert", "Value to String", "Viewer" },
+        Assert.Equal(new[] { "Find in String", "Join Strings", "Make Time", "Math", "Replace String", "Slice String", "Special Characters", "String", "String Length", "String to Value", "Time Convert", "Time Parts", "Timecode Math", "Value to String", "Viewer" },
             group.Select(d => d.DisplayName).OrderBy(n => n, StringComparer.Ordinal).ToArray());
         Assert.Contains(ValueNodes.TextId, Fx.Catalog.Search("string").Select(d => d.TypeId));
         Assert.Contains(ValueNodes.TimeId, Fx.Catalog.Search("timecode").Select(d => d.TypeId));

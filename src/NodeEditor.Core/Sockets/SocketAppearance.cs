@@ -66,6 +66,7 @@ public static class SocketAppearances
     // Plain values (not media): chosen to be unlike every colour above.
     public const string NumberValue = "#6C7BD9";
     public const string TextValue = "#A8643C";
+    public const string TimeValue = "#009999";
 
     private static readonly object Gate = new();
     private static readonly Dictionary<string, SocketAppearance> ByKey = new(StringComparer.Ordinal);
@@ -114,6 +115,8 @@ public static class SocketAppearances
             "Any number of encoded streams of any kind.");
         Define("number", "Number", NumberValue, SocketShape.Circle, Cardinality.One,
             "A number: a size, a count, or a length of time in seconds.");
+        Define("time", "Time", TimeValue, SocketShape.Circle, Cardinality.One,
+            "A moment or a length of time (kept in seconds). Shown as hours:minutes:seconds, with milliseconds or frames.");
         Define("text", "Text", TextValue, SocketShape.Circle, Cardinality.One,
             "A piece of text: a file name, a folder, a path or a caption.");
         Define("anything", "Anything", AnyStream, SocketShape.Circle, Cardinality.One,
@@ -160,6 +163,7 @@ public static class SocketAppearances
         AddRuleCore(t => t.Form == DataForm.Metadata, "metadata");
         AddRuleCore(t => t.Form == DataForm.Number, "number");
         AddRuleCore(t => t.Form == DataForm.Text, "text");
+        AddRuleCore(t => t.Form == DataForm.Time, "time");
         AddRuleCore(t => t.Form == DataForm.Any, "anything");
         AddRuleCore(t => t.Form == DataForm.Decoded && t.Media == MediaKind.Video, "video-frames");
         AddRuleCore(t => t.Form == DataForm.Decoded && t.Media == MediaKind.Audio, "audio-samples");

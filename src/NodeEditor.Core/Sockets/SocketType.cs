@@ -17,6 +17,8 @@ public enum DataForm
     Number,
     /// <summary>A piece of text (a file name, a folder, a caption). Made by the String node and the converters.</summary>
     Text,
+    /// <summary>A moment or a length of time, kept in seconds. Made by Time Convert, Make Time, Timecode Math and the Trim node; read as hours, minutes, seconds, frames or text by the converters.</summary>
+    Time,
     /// <summary>Only on an input: takes any picture-or-sound socket (a clip, a stream, frames, samples, whole or single). The Viewer's input.</summary>
     Any,
 }
@@ -49,6 +51,7 @@ public readonly record struct SocketType(DataForm Form, MediaKind Media, Cardina
     public static SocketType Metadata => new(DataForm.Metadata, MediaKind.None, Cardinality.One);
     public static SocketType Number => new(DataForm.Number, MediaKind.None, Cardinality.One);
     public static SocketType Text => new(DataForm.Text, MediaKind.None, Cardinality.One);
+    public static SocketType Time => new(DataForm.Time, MediaKind.None, Cardinality.One);
     /// <summary>An input that accepts whatever carries picture or sound. Only the Viewer uses it.</summary>
     public static SocketType Anything => new(DataForm.Any, MediaKind.Any, Cardinality.One);
 
@@ -62,6 +65,7 @@ public readonly record struct SocketType(DataForm Form, MediaKind Media, Cardina
         DataForm.Metadata => "metadata",
         DataForm.Number => "number",
         DataForm.Text => "text",
+        DataForm.Time => "time",
         DataForm.Any => "any",
         _ => "unknown",
     };

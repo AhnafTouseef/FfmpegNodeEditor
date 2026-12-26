@@ -20,6 +20,24 @@ public sealed partial class CanvasViewModel
 
     public void ToggleCollapse(NodeViewModel node) => Editor.SetCollapsed(new[] { node.Id }, !node.Collapsed);
 
+    public const double ViewerButtonWidth = 70, ViewerButtonHeight = 18;
+
+    /// <summary>Where a Viewer's Preview button sits (in its title bar, left of the warning badge when there is one).</summary>
+    public static (double X, double Y, double W, double H) ViewerButtonRect(NodeViewModel n)
+    {
+        var right = n.Right - (n.Severity is NodeEditor.Core.Validation.Severity.Error or NodeEditor.Core.Validation.Severity.Warning ? 28 : 8);
+        return (right - ViewerButtonWidth, n.Y + (NodeLayout.HeaderHeight - ViewerButtonHeight) / 2, ViewerButtonWidth, ViewerButtonHeight);
+    }
+
+    /// <summary>The Viewer whose Preview button is under the point.</summary>
+    public NodeViewModel? ViewerButtonAt(double x, double y)
+    {
+        var n = NodeAt(x, y);
+        if (n?.Definition?.IsViewer != true) return null;
+        var r = ViewerButtonRect(n);
+        return x >= r.X && x <= r.X + r.W && y >= r.Y && y <= r.Y + r.H ? n : null;
+    }
+
     /// <summary>The node whose collapse arrow (left end of the title bar) is under the point.</summary>
     public NodeViewModel? CollapseArrowAt(double x, double y)
     {

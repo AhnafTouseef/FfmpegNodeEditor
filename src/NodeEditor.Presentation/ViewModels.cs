@@ -383,6 +383,8 @@ public sealed class ConnectionDraft : ObservableObject
 
     internal ConnectionDraft(PortViewModel source) => Source = source;
     public PortViewModel Source { get; }
+    /// <summary>When the line is pulled from a reroute point: the points it already passes (the new line shares them).</summary>
+    public IReadOnlyList<NodeEditor.Core.Graph.Waypoint>? Via { get; internal init; }
     public double CursorX { get => _cursorX; internal set => Set(ref _cursorX, value); }
     public double CursorY { get => _cursorY; internal set => Set(ref _cursorY, value); }
     public PortViewModel? Hover { get => _hover; internal set => Set(ref _hover, value); }

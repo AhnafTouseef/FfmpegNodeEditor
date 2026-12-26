@@ -76,7 +76,8 @@ public sealed class MediaPlayerCore : IDisposable
     /// <summary>Which viewer's sound is heard when two are compared.</summary>
     public int AudioSlot { get; set; }
     /// <summary>How long ffplay needs before sound comes out; the picture clock starts that much later so both line up.</summary>
-    public double AudioLatencySeconds { get; set; } = 0.15;
+    public double AudioLatencySeconds { get; set; } = DefaultAudioLatency;
+    public const double DefaultAudioLatency = 0.15;
     public bool AudioAvailable => _ffplay is not null;
     /// <summary>Why sound is not played, if that is the case (for the status line).</summary>
     private string? _audioNote;
@@ -776,6 +777,9 @@ public sealed class MediaPlayerCore : IDisposable
                 UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true, RedirectStandardInput = true,
             };
             foreach (var a in new[] { "-nodisp", "-autoexit", "-nostats", "-hide_banner", "-loglevel", "error", "-f", "wav",
+                // Without these ffplay waits to "analyse" up to 5 seconds of the stream before it makes a sound, and the sound arrives
+                // in real time: that is the silent first seconds. Nothing needs probing, the WAV header says it all.
+                "-probesize", "32", "-analyzeduration", "0", "-fflags", "nobuffer", "-flags", "low_delay", "-sync", "audio",
                 "-volume", Math.Clamp(Volume, 0, 100).ToString(CultureInfo.InvariantCulture), "-i", "pipe:0" })
                 psi.ArgumentList.Add(a);
             var process = Process.Start(psi)!;

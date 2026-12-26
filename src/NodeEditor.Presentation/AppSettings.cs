@@ -20,6 +20,10 @@ public sealed class AppSettings
     /// <summary>Whether the properties panel on the right is shown (N toggles it).</summary>
     public bool ShowSidebar { get; set; } = true;
     public string LastFolder { get; set; } = "";
+    /// <summary>How the player writes times and copies timecodes: with milliseconds (00:01:02.250) or with frames at the end (00:01:02:06).</summary>
+    /// <summary>Fine tuning of sound against picture in the player, in milliseconds: more when the sound comes late, less (negative) when it comes early.</summary>
+    public int AudioSyncMs { get; set; }
+    public NodeEditor.Media.TimecodeStyle TimecodeStyle { get; set; } = NodeEditor.Media.TimecodeStyle.Milliseconds;
 
     public static string DataFolder()
     {

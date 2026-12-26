@@ -75,10 +75,10 @@ public class FuzzySearchTests
     {
         Assert.Equal("String", Names("string", 3)[0]);   // an exact name beats the nodes that only contain the word
         Assert.Contains("String", Names("name", 12));                 // a keyword of the String node
-        Assert.Contains("Time Convert", Names("timecode", 3));
+        Assert.Contains("Time Convert", Names("timecode", 6));
         Assert.Contains("Math", Names("arithmetic", 3));
-        var utilities = Fx.Catalog.SearchRanked("utilities").Select(r => r.Item.DisplayName).Take(12).ToList();
-        Assert.Equal(new[] { "Find in String", "Join Strings", "Math", "Replace String", "Slice String", "Special Characters", "String", "String Length", "String to Value", "Time Convert", "Value to String", "Viewer" },
+        var utilities = Fx.Catalog.SearchRanked("utilities").Select(r => r.Item.DisplayName).Take(15).ToList();
+        Assert.Equal(new[] { "Find in String", "Join Strings", "Make Time", "Math", "Replace String", "Slice String", "Special Characters", "String", "String Length", "String to Value", "Time Convert", "Time Parts", "Timecode Math", "Value to String", "Viewer" },
             utilities.OrderBy(n => n, StringComparer.Ordinal).ToArray());   // the group name
         var rank = Fx.Catalog.SearchRanked("trim").Select(r => r.Item.TypeId).ToList();
         Assert.Equal(ClipTrim, rank[0]);

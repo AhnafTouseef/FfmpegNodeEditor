@@ -32,6 +32,35 @@ public sealed class SettingsViewModel : ObservableObject
     public int MaxHardwareJobs { get => _hardware; set => Set(ref _hardware, Math.Clamp(value, 1, 8)); }
     /// <summary>Grid lines over the dotted canvas. Takes effect at once (and is remembered), no Apply needed.</summary>
     public bool ShowGridLines { get => _main.Canvas.ShowGridLines; set { if (_main.Canvas.ShowGridLines != value) { _main.Canvas.ShowGridLines = value; Raise(); } } }
+    /// <summary>Write timecodes with frames at the end (00:01:02:06) instead of milliseconds (00:01:02.250) in the player and when copying times. Applies at once and is remembered.</summary>
+    public bool TimecodeWithFrames
+    {
+        get => _main.Settings.TimecodeStyle == NodeEditor.Media.TimecodeStyle.Frames;
+        set
+        {
+            var style = value ? NodeEditor.Media.TimecodeStyle.Frames : NodeEditor.Media.TimecodeStyle.Milliseconds;
+            if (_main.Settings.TimecodeStyle == style) return;
+            _main.Settings.TimecodeStyle = style; _main.Settings.Save();
+            _main.Preview.TimecodeStyle = style;
+            Raise();
+        }
+    }
+    /// <summary>
+    /// Sound against picture, in milliseconds. If the sound comes after the picture on this computer, raise it until they match (the picture then
+    /// waits that much longer for the sound to start); if it comes before, go negative. Applies at once and is remembered.
+    /// </summary>
+    public int AudioSyncMs
+    {
+        get => _main.Settings.AudioSyncMs;
+        set
+        {
+            var v = Math.Clamp(value, -500, 3000);
+            if (_main.Settings.AudioSyncMs == v) return;
+            _main.Settings.AudioSyncMs = v; _main.Settings.Save();
+            _main.Preview.AudioSyncMs = v;
+            Raise();
+        }
+    }
     public string Status { get => _status; private set => Set(ref _status, value); }
     public string AutoParallelHint => $"Automatic on this computer: {NodeEditor.Ffmpeg.SchedulerOptions.DefaultParallelism()}";
 

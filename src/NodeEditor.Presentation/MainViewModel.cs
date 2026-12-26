@@ -242,7 +242,7 @@ public sealed class MainViewModel : ObservableObject
             }
             Settings.Save();
         };
-        Preview = new Playback.PreviewViewModel(canvas, _media, () => Execution.FfmpegPath) { UiInvoke = a => UiInvoke(a) };
+        Preview = new Playback.PreviewViewModel(canvas, _media, () => Execution.FfmpegPath) { UiInvoke = a => UiInvoke(a), TimecodeStyle = Settings.TimecodeStyle, AudioSyncMs = Settings.AudioSyncMs, PickViewer = () => canvas.ActiveViewer?.Id };
         oldPreview?.Dispose();
         var oldAnalysis = LiveAnalysis;
         LiveAnalysis = new LiveAnalysis(canvas, _media, () => Execution.FfmpegPath) { UiInvoke = a => UiInvoke(a) };

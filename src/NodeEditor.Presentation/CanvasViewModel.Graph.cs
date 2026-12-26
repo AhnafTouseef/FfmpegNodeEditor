@@ -189,13 +189,26 @@ public sealed partial class CanvasViewModel
         Editor.AddWaypoint(line.Id, segment, px, py);   // segment i lies before waypoint i, so this is the index to insert at
     }
 
-    public void RemoveWaypoint(ConnectionViewModel line, int index) => Editor.RemoveWaypoint(line.Id, index);
+    /// <summary>Removes a reroute point; when several lines from the same socket pass through it (one shared reroute) it goes from all of them.</summary>
+    public void RemoveWaypoint(ConnectionViewModel line, int index)
+    {
+        var sharing = Editor.LinesSharingWaypoint(line.Id, index);
+        if (sharing.Count <= 1) { Editor.RemoveWaypoint(line.Id, index); return; }
+        using (Editor.BeginGroup("Remove reroute point"))
+            foreach (var c in sharing) Editor.RemoveWaypoint(c.Id, index);
+    }
     public void ClearWaypoints(ConnectionViewModel line) => Editor.ClearWaypoints(line.Id);
+
+    private IReadOnlyList<Connection> _dragSharers = Array.Empty<Connection>();
+
+    /// <summary>How close (canvas units) a dragged reroute point must be let go to another one of the same socket to join it.</summary>
+    public const double WaypointMergeDistance = 16;
 
     public void BeginWaypointDrag(ConnectionViewModel line, int index)
     {
         EndWaypointDrag();
         _dragWaypointLine = line; _dragWaypointIndex = index;
+        _dragSharers = Editor.LinesSharingWaypoint(line.Id, index);       // lines already sharing this reroute move with it
         _waypointScope = Editor.BeginGroup("Move reroute point");
     }
 
@@ -203,10 +216,41 @@ public sealed partial class CanvasViewModel
     {
         if (_dragWaypointLine is null) return;
         var (px, py) = Snap(x, y);
-        Editor.MoveWaypoint(_dragWaypointLine.Id, _dragWaypointIndex, px, py);
+        foreach (var c in _dragSharers) Editor.MoveWaypoint(c.Id, _dragWaypointIndex, px, py);
     }
 
-    public void EndWaypointDrag() { _waypointScope?.Dispose(); _waypointScope = null; _dragWaypointLine = null; }
+    public void EndWaypointDrag()
+    {
+        if (_dragWaypointLine is not null) MergeDraggedWaypoint();
+        _waypointScope?.Dispose(); _waypointScope = null; _dragWaypointLine = null; _dragSharers = Array.Empty<Connection>();
+    }
+
+    /// <summary>
+    /// Lines out of the same socket that are routed through points close together become one reroute: a point let go near another point of the
+    /// same socket (same place in the route) snaps onto it, and from then on they move, and are removed, together.
+    /// </summary>
+    private void MergeDraggedWaypoint()
+    {
+        var moved = _dragSharers;
+        if (moved.Count == 0 || _dragWaypointIndex >= moved[0].Waypoints.Count) return;
+        var here = moved[0].Waypoints[_dragWaypointIndex];
+        var first = moved[0];
+        Connection? target = null; var best = WaypointMergeDistance;
+        foreach (var other in Workflow.Connections)
+        {
+            if (moved.Any(m => m.Id == other.Id) || other.FromNode != first.FromNode || other.FromPort != first.FromPort || other.Waypoints.Count <= _dragWaypointIndex) continue;
+            var same = true;
+            for (var i = 0; i < _dragWaypointIndex && same; i++) same = other.Waypoints[i] == first.Waypoints[i];
+            if (!same) continue;
+            var w = other.Waypoints[_dragWaypointIndex];
+            var d = Math.Sqrt((w.X - here.X) * (w.X - here.X) + (w.Y - here.Y) * (w.Y - here.Y));
+            if (d <= best && w != here) { best = d; target = other; }
+        }
+        if (target is null) return;
+        var spot = target.Waypoints[_dragWaypointIndex];
+        foreach (var c in moved) Editor.MoveWaypoint(c.Id, _dragWaypointIndex, spot.X, spot.Y);
+        Status = "Joined the reroute points of the same socket.";
+    }
 
     private (double X, double Y) Snap(double x, double y) =>
         SnapToGrid && GridSize > 0 ? (Math.Round(x / GridSize) * GridSize, Math.Round(y / GridSize) * GridSize) : (x, y);

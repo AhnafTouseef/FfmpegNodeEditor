@@ -101,8 +101,9 @@ public static class TrimSettings
             var text = ctx.Settings.OptionalString(id);
             if (text is null) return null;
             if (TimeSpec.TryParseSeconds(text, out var s)) return s;
+            if (TimeSpec.TryParseSeconds(text, 1000, out _)) return null;               // hours:minutes:seconds:frames: read against the input's frame rate when the node is compiled
             ctx.Error("SETTING_INVALID", $"'{text}' is not a valid {label}.",
-                "Write it as seconds (12.5), minutes:seconds (1:02.5) or hours:minutes:seconds (0:01:02.5).", id);
+                "Write it as seconds (12.5), minutes:seconds (1:02.5), hours:minutes:seconds (0:01:02.5) or with frames at the end (0:01:02:12).", id);
             return null;
         }
 
@@ -141,8 +142,8 @@ public static class TrimSockets
         return new[]
         {
             main,
-            new PortDefinition("startTime", "Start time", SocketType.Number) { Help = "Where the kept part begins in the input, in seconds. In Normalized mode this is the fraction times the length." },
-            new PortDefinition("endTime", "End time", SocketType.Number) { Help = "Where the kept part ends in the input, in seconds (the full length when nothing is cut off the end)." },
+            new PortDefinition("startTime", "Start time", SocketType.Time) { Help = "Where the kept part begins in the input, in seconds. In Normalized mode this is the fraction times the length." },
+            new PortDefinition("endTime", "End time", SocketType.Time) { Help = "Where the kept part ends in the input, in seconds (the full length when nothing is cut off the end)." },
         };
     }
 }

@@ -217,14 +217,21 @@ public sealed class NodeCompileContext
     private static SettingsReader ReadSettings(CompileSession session, NodeInstance node)
     {
         List<(Guid Node, string Port)>? needed = null;
-        foreach (var c in session.Workflow.IncomingTo(node.Id))
+        var seen = new HashSet<Guid>();
+        void Collect(Guid nodeId)
         {
-            var from = session.Workflow.FindNode(c.FromNode);
-            var def = from is null ? null : session.Catalog.Find(from.TypeId);
-            if (def is null || def.IsValueNode) continue;
-            if (def.GetOutputs(SettingsReader.For(from!, def)).FirstOrDefault(p => p.Id == c.FromPort) is not { IsValue: true }) continue;
-            (needed ??= new()).Add((c.FromNode, c.FromPort));
+            if (!seen.Add(nodeId)) return;
+            foreach (var c in session.Workflow.IncomingTo(nodeId))
+            {
+                var from = session.Workflow.FindNode(c.FromNode);
+                var def = from is null ? null : session.Catalog.Find(from.TypeId);
+                if (def is null) continue;
+                if (def.IsValueNode) { Collect(c.FromNode); continue; }                      // Math, Time Convert...: look at what feeds them too
+                if (def.GetOutputs(SettingsReader.For(from!, def)).FirstOrDefault(p => p.Id == c.FromPort) is not { IsValue: true }) continue;
+                (needed ??= new()).Add((c.FromNode, c.FromPort));
+            }
         }
+        Collect(node.Id);
         if (needed is null) return session.Catalog.Settings(session.Workflow, node);
 
         var runtime = new Dictionary<(Guid Node, string Port), object?>();

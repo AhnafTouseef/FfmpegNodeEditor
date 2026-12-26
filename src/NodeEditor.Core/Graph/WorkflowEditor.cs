@@ -725,6 +725,35 @@ public sealed class WorkflowEditor
         Do("Remove reroute point", () => c.Waypoints.RemoveAt(index), () => c.Waypoints.Insert(index, old));
     }
 
+    /// <summary>
+    /// The lines that go through the same reroute point as <paramref name="connectionId"/>'s point number <paramref name="index"/>: lines out of the same
+    /// socket whose route is identical up to and including that point. They are one reroute (it is drawn once, moved together and removed together).
+    /// The line asked about is always first.
+    /// </summary>
+    public IReadOnlyList<Connection> LinesSharingWaypoint(Guid connectionId, int index)
+    {
+        var line = Workflow.Connections.FirstOrDefault(x => x.Id == connectionId);
+        if (line is null || index < 0 || index >= line.Waypoints.Count) return Array.Empty<Connection>();
+        var result = new List<Connection> { line };
+        foreach (var other in Workflow.Connections)
+        {
+            if (other.Id == line.Id || other.FromNode != line.FromNode || other.FromPort != line.FromPort || other.Waypoints.Count <= index) continue;
+            var same = true;
+            for (var i = 0; i <= index && same; i++) same = other.Waypoints[i] == line.Waypoints[i];
+            if (same) result.Add(other);
+        }
+        return result;
+    }
+
+    /// <summary>Replaces a line's reroute points (one undo step).</summary>
+    public void SetWaypoints(Guid connectionId, IReadOnlyList<Waypoint> points)
+    {
+        var c = Workflow.Connections.FirstOrDefault(x => x.Id == connectionId);
+        if (c is null) return;
+        var old = c.Waypoints.ToList(); var next = points.ToList();
+        Do("Set reroute points", () => { c.Waypoints.Clear(); c.Waypoints.AddRange(next); }, () => { c.Waypoints.Clear(); c.Waypoints.AddRange(old); });
+    }
+
     public void ClearWaypoints(Guid connectionId)
     {
         var c = Workflow.FindConnection(connectionId);

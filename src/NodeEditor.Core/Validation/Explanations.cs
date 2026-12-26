@@ -22,14 +22,14 @@ public static class Explanations
 
         if (problems.Contains(ConnectionProblem.TextToNumber))
             return (
-                $"'{toPort}' on {toNode} needs a number, but '{fromPort}' on {fromNode} is text.",
-                "Text can be used wherever text is wanted, but a number field needs a number. Use a Math node or a Time Convert node to make one.");
+                $"'{toPort}' on {toNode} needs {(to.Form == DataForm.Time ? "a time" : "a number")}, but '{fromPort}' on {fromNode} is text.",
+                "Text can be used wherever text is wanted, but this field needs " + (to.Form == DataForm.Time ? "a time. Use a Time Convert node (Convert from: Timecode) to read the text as a time." : "a number. Use a Math node or a Time Convert node to make one."));
 
-        if (from.Form is DataForm.Number or DataForm.Text || to.Form is DataForm.Number or DataForm.Text)
+        if (from.Form is DataForm.Number or DataForm.Text or DataForm.Time || to.Form is DataForm.Number or DataForm.Text or DataForm.Time)
             return (
                 $"'{fromPort}' on {fromNode} ({from.DisplayName}) cannot be connected to '{toPort}' on {toNode} ({to.DisplayName}); one carries media and the other a plain value.",
-                to.Form is DataForm.Number or DataForm.Text
-                    ? "Number and Text sockets take values from the String, Math and Time Convert nodes, not from media."
+                to.Form is DataForm.Number or DataForm.Text or DataForm.Time
+                    ? "Number, Time and Text sockets take values from the String, Math, Time Convert and Timecode Math nodes, not from media."
                     : $"Connect something that produces {Article(to.DisplayName)}.");
 
         if (problems.Contains(ConnectionProblem.MediaKindMismatch))

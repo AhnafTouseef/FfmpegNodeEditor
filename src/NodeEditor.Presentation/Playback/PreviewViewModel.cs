@@ -3,6 +3,7 @@ using System.Globalization;
 using NodeEditor.Core.Library;
 using NodeEditor.Ffmpeg;
 using NodeEditor.Media.Probing;
+using NodeEditor.Media;
 
 namespace NodeEditor.Presentation.Playback;
 
@@ -49,6 +50,7 @@ public sealed class PreviewViewModel : ObservableObject, IDisposable
         RewindCommand = new RelayCommand(() => _ = SeekAsync(0));
         CompareCommand = new RelayCommand(() => _ = CompareAsync());
         StopCommand = new RelayCommand(() => Clear("Stopped."));
+        PreviewCommand = new RelayCommand(() => _ = PreviewNowAsync());
         _canvas.Invalidated += OnCanvasChanged;
         RefreshChoices();
     }
@@ -81,7 +83,7 @@ public sealed class PreviewViewModel : ObservableObject, IDisposable
     public double Position { get => _position; private set { if (Set(ref _position, value)) { Raise(nameof(PositionText)); Raise(nameof(PositionFraction)); } } }
     public double Duration { get => _duration; private set { if (Set(ref _duration, value)) { Raise(nameof(PositionText)); Raise(nameof(PositionFraction)); } } }
     public double PositionFraction => Duration > 0 ? Position / Duration : 0;
-    public string PositionText => Duration > 0 ? $"{Format(Position)} / {Format(Duration)}" : Format(Position);
+    public string PositionText => Duration > 0 ? $"{Show(Position)} / {Show(Duration)}" : Show(Position);
     public int SlotCount => HasMedia ? Player?.Sources.Count ?? 0 : 0;
     public MediaPlayerCore? Player => _player;
 
@@ -100,6 +102,17 @@ public sealed class PreviewViewModel : ObservableObject, IDisposable
     /// <summary>Why sound is not heard, when that is the case (no ffplay, no sound device, ffplay failed); null when all is well.</summary>
     public string? AudioNote => _player?.AudioNote;
     public bool HasAudioNote => !string.IsNullOrEmpty(AudioNote);
+
+    private int _audioSyncMs;
+    /// <summary>Fine tuning of sound against picture (milliseconds, see Settings): added to the time the picture waits for the sound.</summary>
+    public int AudioSyncMs { get => _audioSyncMs; set { _audioSyncMs = value; if (_player is not null) _player.AudioLatencySeconds = Math.Max(0, MediaPlayerCore.DefaultAudioLatency + value / 1000.0); } }
+    private TimecodeStyle _timecodeStyle;
+    /// <summary>The global timecode style (Settings): milliseconds, or frames at the end. It changes how the position is shown and how a timecode is copied.</summary>
+    public TimecodeStyle TimecodeStyle { get => _timecodeStyle; set { if (Set(ref _timecodeStyle, value)) Raise(nameof(PositionText)); } }
+
+    private double? Fps => Player?.FrameDuration is > 0 ? 1.0 / Player.FrameDuration : null;
+
+    private string Show(double seconds) => TimecodeStyle == TimecodeStyle.Frames && Fps is { } fps ? TimeSpec.Format(seconds, TimecodeStyle.Frames, fps) : Format(seconds);
 
     public static string Format(double seconds)
     {
@@ -164,7 +177,7 @@ public sealed class PreviewViewModel : ObservableObject, IDisposable
     {
         if (_player is not null) return _player;
         var ffmpeg = _ffmpegPath() ?? FfmpegTools.FindFfmpeg()!;
-        var player = new MediaPlayerCore(ffmpeg) { Loop = _loop, Muted = _muted, Volume = _volume };
+        var player = new MediaPlayerCore(ffmpeg) { Loop = _loop, Muted = _muted, Volume = _volume, AudioLatencySeconds = Math.Max(0, MediaPlayerCore.DefaultAudioLatency + _audioSyncMs / 1000.0) };
         player.FrameReady += (slot, f) => FrameReady?.Invoke(slot, f);
         player.PositionChanged += p => UiInvoke(() => Position = p);
         player.AudioNoteChanged += () => UiInvoke(() => { Raise(nameof(AudioNote)); Raise(nameof(HasAudioNote)); });
@@ -228,6 +241,24 @@ public sealed class PreviewViewModel : ObservableObject, IDisposable
     private void Fail(string message)
     {
         Clear(message);
+    }
+
+    /// <summary>The Preview button: plays the Viewer again from the start with the graph as it is now (also when nothing changed).</summary>
+    public RelayCommand PreviewCommand { get; }
+
+    /// <summary>Which Viewer the Preview button looks at when none is showing yet (the shell supplies the canvas's active Viewer).</summary>
+    public Func<Guid?>? PickViewer { get; set; }
+
+    /// <summary>
+    /// The Preview button and F5. Starts the Viewer that is showing (or, with nothing showing, the active one on the canvas) from the beginning,
+    /// re-evaluating the graph first, so a change is seen at once without waiting for the automatic update. With two Viewers compared, both restart.
+    /// </summary>
+    public async Task<bool> PreviewNowAsync()
+    {
+        if (_viewerA is not null && _viewerB is not null && CompareA is not null && CompareB is not null) return await CompareAsync();
+        var id = _viewerA ?? PickViewer?.Invoke();
+        if (id is null) { Status = NoViewerText; return false; }
+        return await ViewAsync(id.Value);
     }
 
     /// <summary>Plays what a Viewer is looking at, starting now. Anything that was playing stops first.</summary>
@@ -340,13 +371,15 @@ public sealed class PreviewViewModel : ObservableObject, IDisposable
     public void AdjustVolume(int delta) { Volume += delta; if (delta > 0 && Muted) Muted = false; }
 
     /// <summary>How a time is written when it is copied.</summary>
-    public enum TimeCopy { Seconds, Timecode, FrameNumber, Duration, Both }
+    public enum TimeCopy { Seconds, Timecode, TimecodeMilliseconds, TimecodeFrames, FrameNumber, Duration, Both }
 
     /// <summary>The current time (or the length) written for pasting into a field of a Trim node or anywhere else.</summary>
     public string TimeText(TimeCopy kind) => kind switch
     {
         TimeCopy.Seconds => Position.ToString("0.###", CultureInfo.InvariantCulture),
-        TimeCopy.Timecode => Timecode(Position),
+        TimeCopy.Timecode => TimecodeStyle == TimecodeStyle.Frames && Fps is { } f ? TimeSpec.Format(Position, TimecodeStyle.Frames, f) : Timecode(Position),
+        TimeCopy.TimecodeMilliseconds => Timecode(Position),
+        TimeCopy.TimecodeFrames => TimeSpec.Format(Position, TimecodeStyle.Frames, Fps ?? 25),
         TimeCopy.FrameNumber => Math.Round(Position / FrameSeconds).ToString("0", CultureInfo.InvariantCulture),
         TimeCopy.Duration => Duration.ToString("0.###", CultureInfo.InvariantCulture),
         _ => PositionText,

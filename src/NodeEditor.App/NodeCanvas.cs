@@ -527,11 +527,16 @@ public sealed class NodeCanvas : Control
         context.DrawRectangle(new SolidColorBrush(Color.Parse(viewer ? "#244049" : "#2C2D34")), null, new Rect(n.X + 1, n.Y + 1, n.Width - 2, NodeLayout.HeaderHeight - 2), 6, 6);
         if (viewer)
         {
-            // an eye: the Viewer looks at whatever is plugged into it
-            var eye = new Point(n.Right - (n.Severity is Severity.Error or Severity.Warning ? 42 : 20), n.Y + NodeLayout.HeaderHeight / 2);
-            var pen = new Pen(new SolidColorBrush(Color.Parse("#7FD3E6")), 1.5);
-            context.DrawEllipse(null, pen, eye, 8, 4.5);
-            context.DrawEllipse(new SolidColorBrush(Color.Parse("#7FD3E6")), null, eye, 2.4, 2.4);
+            // the Preview button: an eye and a label; a click plays this Viewer again from the start with the graph as it is now
+            var br = CanvasViewModel.ViewerButtonRect(n);
+            var rect = new Rect(br.X, br.Y, br.W, br.H);
+            var active = _vm.ActiveViewer?.Id == n.Id;
+            context.DrawRectangle(new SolidColorBrush(Color.Parse(active ? "#2E6272" : "#2F4F5A")), new Pen(new SolidColorBrush(Color.Parse("#7FD3E6")), 1), rect, 9, 9);
+            var eye = new Point(rect.X + 12, rect.Y + rect.Height / 2);
+            var pen = new Pen(new SolidColorBrush(Color.Parse("#BDEBF5")), 1.3);
+            context.DrawEllipse(null, pen, eye, 6, 3.5);
+            context.DrawEllipse(new SolidColorBrush(Color.Parse("#BDEBF5")), null, eye, 1.8, 1.8);
+            context.DrawText(Text("Preview", 11, new SolidColorBrush(Color.Parse("#DDF6FB")), bold: false), new Point(rect.X + 22, rect.Y + 1.5));
         }
 
         // The collapse arrow: points down when the node is open, right when it is collapsed.
@@ -547,7 +552,7 @@ public sealed class NodeCanvas : Control
             context.DrawGeometry(new SolidColorBrush(Color.Parse("#B8BAC4")), null, tri);
         }
         var title = Text(n.Title + (n.IsMuted ? "  (muted)" : ""), 13, n.IsMuted ? new SolidColorBrush(Color.Parse("#9A9CA8")) : Brushes.White, bold: true);
-        title.MaxTextWidth = Math.Max(20, n.Width - 64); title.MaxLineCount = 1; title.Trimming = TextTrimming.CharacterEllipsis;
+        title.MaxTextWidth = Math.Max(20, n.Width - (viewer ? 64 + (int)CanvasViewModel.ViewerButtonWidth : 64)); title.MaxLineCount = 1; title.Trimming = TextTrimming.CharacterEllipsis;
         context.DrawText(title, new Point(n.X + 24, n.Y + 6));
 
         if (n.Severity is Severity.Error or Severity.Warning)
@@ -682,8 +687,15 @@ public sealed class NodeCanvas : Control
         // The line always runs output -> input visually, whichever end the drag started from.
         double x1 = d.Source.X, y1 = d.Source.Y, x2 = d.Hover?.X ?? d.CursorX, y2 = d.Hover?.Y ?? d.CursorY;
         if (d.Source.IsInput) (x1, y1, x2, y2) = (x2, y2, x1, y1);
-        var (c1, c2) = NodeLayout.Curve(x1, y1, x2, y2);
-        DrawCurve(context, pen, x1, y1, c1.X, c1.Y, c2.X, c2.Y, x2, y2);
+        if (d.Via is { Count: > 0 } via && !d.Source.IsInput)
+        {
+            foreach (var seg in NodeLayout.Route(x1, y1, via, x2, y2)) DrawCurve(context, pen, seg.X1, seg.Y1, seg.C1X, seg.C1Y, seg.C2X, seg.C2Y, seg.X2, seg.Y2);
+        }
+        else
+        {
+            var (c1, c2) = NodeLayout.Curve(x1, y1, x2, y2);
+            DrawCurve(context, pen, x1, y1, c1.X, c1.Y, c2.X, c2.Y, x2, y2);
+        }
 
         if (d.Feedback is { } f)
         {
@@ -774,6 +786,12 @@ public sealed class NodeCanvas : Control
                 e.Handled = true;
                 return;
             }
+            else if (_vm.ViewerButtonAt(p.X, p.Y) is { } previewNode)
+            {
+                _vm.ViewNode(previewNode);
+                e.Handled = true;
+                return;
+            }
             else if (_vm.CollapseArrowAt(p.X, p.Y) is { } arrowNode)
             {
                 _vm.ToggleCollapse(arrowNode);
@@ -788,8 +806,16 @@ public sealed class NodeCanvas : Control
             }
             else if (_vm.WaypointAt(p.X, p.Y) is { } wp)
             {
-                _vm.BeginWaypointDrag(wp.Connection, wp.Index);
-                _gesture = Gesture.Waypoint;
+                if (e.KeyModifiers.HasFlag(KeyModifiers.Shift) && _vm.BeginConnectionFromWaypoint(wp.Connection, wp.Index, p.X, p.Y))
+                {
+                    // Shift + drag on a reroute point pulls a new line out of it (it keeps the same route up to the point).
+                    _gesture = Gesture.Connect; _connectSticky = false; _connectMoved = false; _connectDown = p; _connectPointer = e.Pointer;
+                }
+                else
+                {
+                    _vm.BeginWaypointDrag(wp.Connection, wp.Index);
+                    _gesture = Gesture.Waypoint;
+                }
             }
             else if (_vm.EdgeAt(p.X, p.Y, Math.Max(NodeLayout.EdgeGrab, 6 / _scale)) is { } edge)
             {

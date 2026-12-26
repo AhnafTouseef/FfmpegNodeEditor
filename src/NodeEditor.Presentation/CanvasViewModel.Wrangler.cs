@@ -101,10 +101,27 @@ public sealed partial class CanvasViewModel
             }
         }
         if (found.Count == 0) return 0;
+        // Several lines out of the same socket crossed at their first stretch get ONE reroute point between them (placed on the first of them),
+        // so the wires leave the socket together, meet there and fan out from it.
+        var made = 0;
         using (Editor.BeginGroup(found.Count == 1 ? "Add reroute point" : "Add reroute points"))
-            foreach (var f in found) Editor.AddWaypoint(f.Line.Id, f.Segment, f.X, f.Y);
-        Status = found.Count == 1 ? "Added 1 reroute point." : $"Added {found.Count} reroute points.";
-        return found.Count;
+        {
+            var groups = found.GroupBy(f => (f.Line.Connection.FromNode, f.Line.Connection.FromPort));
+            foreach (var group in groups)
+            {
+                var firstStretch = group.Where(f => f.Segment == 0 && f.Line.Waypoints.Count == 0).ToList();
+                if (firstStretch.Count > 1)
+                {
+                    var anchor = firstStretch[0];
+                    foreach (var f in firstStretch) Editor.AddWaypoint(f.Line.Id, 0, anchor.X, anchor.Y);
+                    made++;
+                }
+                foreach (var f in group.Where(f => firstStretch.Count <= 1 || !firstStretch.Contains(f)))
+                { Editor.AddWaypoint(f.Line.Id, f.Segment, f.X, f.Y); made++; }
+            }
+        }
+        Status = made == 1 ? "Added 1 reroute point." : $"Added {made} reroute points.";
+        return made;
     }
 
     // ------------------------------------------------------------------ the Viewer

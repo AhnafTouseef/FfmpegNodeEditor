@@ -209,6 +209,18 @@ carries it; drop it on a line to insert it elsewhere. A node dropped into a line
 the ones before it left) so it has room (auto-offset); one Undo takes the insert and the push back together. Frame members only leave a
 frame with Alt+P. The Viewer starts again from the beginning after every change and plays sound through a WAV stream.
 
+**Time** — Time is its own socket type (teal `#009999`), not a Number: every time field (Trim start / end / duration, fades,
+overlays, transitions, …) takes one, and Trim's Start / End outputs are Time sockets that now carry the real values. A Time
+or Number can be plugged into a Time field (seconds); Text cannot (use *Time Convert*). Nodes: **Time Convert** (any form →
+seconds, minutes, hours, text, `HH:MM:SS.mmm` or `HH:MM:SS:FF`), **Time Parts** (hours, minutes, seconds, milliseconds,
+frames, totals), **Make Time** (from parts), **Timecode Math** (add, subtract, difference, min, max, average, multiply,
+divide, snap / floor / ceiling to a frame, in either timecode format). `HH:MM:SS:FF` (frames at the end) is accepted
+everywhere a time is typed; frames are read at the clip's frame rate (Trim) or the node's *Frame rate* field. Settings →
+*Timecodes with frames* switches the player's time display and the "copy time" menu to that form.
+
+**Player sound** — Settings → *Sound delay (ms)* fine-tunes sound against picture on your computer (raise it if the sound
+comes after the picture).
+
 ## Keyboard
 
 Press **F1** (or the **Keys** button) for this list inside the program.
@@ -229,7 +241,9 @@ Press **F1** (or the **Keys** button) for this list inside the program.
 | A, Alt+A, Ctrl+I | select all, none, invert |
 | F, Shift+F | link the selected nodes left to right (Shift+F rewires inputs that already have a line) |
 | Alt + right-drag | lazy connect: drag from one node to another (Alt+Shift replaces) |
-| Shift + right-drag | add a reroute point on every line the stroke crosses |
+| Shift + right-drag | add a reroute point on every line the stroke crosses (lines out of one socket share one point) |
+| Shift + drag a reroute point | pull a new line out of it (it keeps the same route); drop a point next to another of the same socket to join them |
+| F5 | play the Viewer again from the start (also the Preview button in the Preview tab and in the Viewer's title bar) |
 | Ctrl + right-drag | cut lines |
 | Ctrl+Shift+click | look at a node or socket in a Viewer |
 | Ctrl+J, Ctrl+G, Alt+P | frame the selection, take it out of its frame |
@@ -280,7 +294,7 @@ stepping / split compare, parallel jobs, cancellation, failure isolation, settin
 
 **Not verified** (there was no display, sound card or GPU where this was built):
 - how it looks and feels on a real screen (headless screenshots were checked, a real monitor was not);
-- sound: ffplay is started and stopped correctly, but nothing was heard. The picture clock is delayed by an estimated
+- sound: ffplay is started and stopped correctly, and its start-up delay was measured (real-time fed sound used to start about 0.75 s late until the probing options were switched off), but nothing was heard. The picture clock is delayed by an estimated
   `AudioLatencySeconds = 0.15` so sound and picture line up; the right value depends on the sound device;
 - the properties panel is docked beside the editor (it hides completely), not drawn over the node area as Blender's is;
 - mapping assumption: Studio mode = the old Local mode, Developer mode = the old Export mode;
