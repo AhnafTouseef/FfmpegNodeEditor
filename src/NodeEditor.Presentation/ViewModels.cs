@@ -307,9 +307,9 @@ public sealed class ConnectionViewModel : ObservableObject
     internal void SetEndpoints(double x1, double y1, double x2, double y2)
     {
         X1 = x1; Y1 = y1; X2 = x2; Y2 = y2;
-        var (c1, c2) = NodeLayout.Curve(x1, y1, x2, y2);
-        C1X = c1.X; C1Y = c1.Y; C2X = c2.X; C2Y = c2.Y;
         _segments = NodeLayout.Route(x1, y1, Connection.Waypoints, x2, y2);
+        var first = _segments[0];                                  // the handles of the stretch that leaves the output
+        C1X = first.C1X; C1Y = first.C1Y; C2X = first.C2X; C2Y = first.C2Y;
     }
 }
 

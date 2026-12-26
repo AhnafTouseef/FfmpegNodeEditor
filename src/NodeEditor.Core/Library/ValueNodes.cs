@@ -14,6 +14,7 @@ namespace NodeEditor.Core.Library;
 public static class ValueNodes
 {
     public const string TextId = "util.text";
+    public const string NumberId = "util.number";
     public const string MathId = "util.math";
     public const string TimeId = "util.time";
     public const string TimePartsId = "util.time_parts";
@@ -29,7 +30,7 @@ public static class ValueNodes
     public const string SpecialId = "util.special_characters";
 
     /// <summary>Every node that makes or changes plain values (the compiler ignores them all: their results are put into fields first).</summary>
-    public static readonly string[] AllIds = { TextId, MathId, TimeId, TimePartsId, MakeTimeId, TimecodeMathId, JoinId, ReplaceId, SliceId, LengthId, FindId, ValueToStringId, StringToValueId, SpecialId };
+    public static readonly string[] AllIds = { TextId, NumberId, MathId, TimeId, TimePartsId, MakeTimeId, TimecodeMathId, JoinId, ReplaceId, SliceId, LengthId, FindId, ValueToStringId, StringToValueId, SpecialId };
 
     private static readonly string[] MathOperations =
     {
@@ -59,6 +60,26 @@ public static class ValueNodes
                 "A String node stores one piece of text: a file name, a folder, a caption. Its output goes to any Text socket, for example the File name or Folder on an output node, or the file on a Media Input.",
                 "Typing a name once and sending it to several nodes keeps them in step, and it lets other nodes (a Math node, a Time Convert node) feed the same fields.",
                 "Use it when more than one node needs the same text, or when you want a name or path to live in one clearly labelled place in the graph."),
+        });
+
+        // ----- Value (a plain number) -----
+        catalog.Register(new NodeDef(NumberId, "Value", NodeCategory.Utility)
+        {
+            KeywordList = new[] { "number", "value", "constant", "float", "fraction", "slider", "normalized", "factor", "amount", "scalar" },
+            OutputPorts = new[]
+            {
+                new PortDefinition("value", "Value", SocketType.Number) { Help = "The number typed into this node. Plug it into any Number socket." },
+            },
+            SettingList = new[]
+            {
+                SettingDefinition.Number("value", "Value", 0) with { Help = "The number to send. Type it or drag it sideways. Plug the output into any Number socket, such as a Trim's 0 to 1 start and end, a volume or a size." },
+            },
+            ValueEvaluator = s => new Dictionary<string, object?> { ["value"] = s.Double("value") },
+            HelpText = new NodeHelp(
+                "Holds one number and sends it to the Number sockets of other nodes.",
+                "A Value node stores a single number: a fraction such as 0.25, a volume, a width, a count. Its output goes to any Number socket, for example the Start (0 to 1) and End (0 to 1) of a Trim node, whose slider markers then follow it.",
+                "One number that feeds several nodes keeps them in step, and changing it once changes them all. It also gives a Math node or any other number-making node something to start from.",
+                "Use it whenever the same number is needed in more than one place, or when you want an important number to sit in one clearly labelled box in the graph."),
         });
 
         // ----- Math -----

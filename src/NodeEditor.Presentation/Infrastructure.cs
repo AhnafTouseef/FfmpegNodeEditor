@@ -90,43 +90,37 @@ public static class NodeLayout
     public static (double X, double Y) PortAnchor(double nodeX, double nodeY, int index, bool isInput, double width = Width) =>
         (isInput ? nodeX : nodeX + width, nodeY + HeaderHeight + index * RowHeight + RowHeight / 2);
 
+    /// <summary>
+    /// How far a noodle's handle reaches out of a socket, for sockets <paramref name="dx"/> apart horizontally (negative: the target is behind).
+    /// Forward it is half the gap, so the two handles never cross and the curve stays inside the gap however tight it is (with no gap it is a straight line,
+    /// never a hook). Behind, the noodle has to turn round, so the handles reach out a little further, but only as far as the distance warrants.
+    /// </summary>
+    public static double HandleReach(double dx) => dx >= 0 ? dx * 0.5 : Math.Min(-dx * 0.75, 160);
+
     /// <summary>The two bezier control points for a connection from an output anchor to an input anchor.</summary>
     public static ((double X, double Y) C1, (double X, double Y) C2) Curve(double x1, double y1, double x2, double y2)
     {
-        var reach = Math.Max(48, Math.Abs(x2 - x1) * 0.5);
+        var reach = HandleReach(x2 - x1);
         return ((x1 + reach, y1), (x2 - reach, y2));
     }
 
     /// <summary>
     /// The curves of a connection from an output anchor to an input anchor through its reroute points.
-    /// Without reroute points this is the single curve <see cref="Curve"/> describes.
+    /// A reroute point behaves like a socket moved out of the node: the noodle arrives at it as it would at an input
+    /// and leaves it as it would leave an output. Each stretch depends only on its two ends, so noodles from one socket that
+    /// share their first reroute points follow exactly the same curves up to the last shared point, then spread out from it.
     /// </summary>
     public static IReadOnlyList<CurveSegment> Route(double x1, double y1, IReadOnlyList<NodeEditor.Core.Graph.Waypoint> via, double x2, double y2)
     {
-        if (via.Count == 0)
-        {
-            var (c1, c2) = Curve(x1, y1, x2, y2);
-            return new[] { new CurveSegment(x1, y1, c1.X, c1.Y, c2.X, c2.Y, x2, y2) };
-        }
-
-        var points = new List<(double X, double Y)> { (x1, y1) };
+        var points = new List<(double X, double Y)>(via.Count + 2) { (x1, y1) };
         points.AddRange(via.Select(w => (w.X, w.Y)));
         points.Add((x2, y2));
-
-        // Tangent at each point: horizontal at the two sockets, smooth through the reroute points.
-        (double X, double Y) Tangent(int i)
-        {
-            if (i == 0) return (Math.Max(48, Math.Abs(points[1].X - points[0].X) * 0.5), 0);
-            if (i == points.Count - 1) return (Math.Max(48, Math.Abs(points[i].X - points[i - 1].X) * 0.5), 0);
-            return ((points[i + 1].X - points[i - 1].X) * 0.25, (points[i + 1].Y - points[i - 1].Y) * 0.25);
-        }
-
-        var segments = new List<CurveSegment>();
+        var segments = new List<CurveSegment>(points.Count - 1);
         for (var i = 0; i < points.Count - 1; i++)
         {
-            var (ta, tb) = (Tangent(i), Tangent(i + 1));
             var (a, b) = (points[i], points[i + 1]);
-            segments.Add(new CurveSegment(a.X, a.Y, a.X + ta.X, a.Y + ta.Y, b.X - tb.X, b.Y - tb.Y, b.X, b.Y));
+            var (c1, c2) = Curve(a.X, a.Y, b.X, b.Y);
+            segments.Add(new CurveSegment(a.X, a.Y, c1.X, c1.Y, c2.X, c2.Y, b.X, b.Y));
         }
         return segments;
     }

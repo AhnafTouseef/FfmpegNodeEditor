@@ -212,6 +212,10 @@ carries it; drop it on a line to insert it elsewhere. A node dropped into a line
 the ones before it left) so it has room (auto-offset); one Undo takes the insert and the push back together. Frame members only leave a
 frame with Alt+P. The Viewer starts again from the beginning after every change and plays sound through a WAV stream.
 
+**Value node and the Trim sliders** — *Value* holds one number (type it or drag it) and sends it to any Number socket, for example
+the Start / End (0 to 1) of a Trim. The Trim's slider follows every value that arrives through a socket: a marker fed by a socket
+moves with it, is drawn amber and is locked; the other marker can still be dragged.
+
 **Make Time Code and the Inspect nodes** — *Make Time Code* (the old Make Time) has a timestamp field above four slim
 rollers: hours, minutes, seconds, milliseconds. Each roller is a section of a belt turning round a drum: the value in line
 faces you sharp, the ones above and below tip away, shrink and fade. Drag to turn it, flick it and it keeps turning,

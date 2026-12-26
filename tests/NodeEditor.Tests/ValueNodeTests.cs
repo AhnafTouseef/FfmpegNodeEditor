@@ -459,7 +459,7 @@ public class ValueNodeTests
     public void The_Add_menu_lists_the_value_nodes_under_Utilities()
     {
         var group = Fx.Catalog.ByCategory().Single(g => g.Key == NodeCategory.Utility);
-        Assert.Equal(new[] { "Find in String", "Join Strings", "Make Time Code", "Math", "Replace String", "Slice String", "Special Characters", "String", "String Length", "String to Value", "Time Convert", "Time Parts", "Timecode Math", "Value to String", "Viewer" },
+        Assert.Equal(new[] { "Find in String", "Join Strings", "Make Time Code", "Math", "Replace String", "Slice String", "Special Characters", "String", "String Length", "String to Value", "Time Convert", "Time Parts", "Timecode Math", "Value", "Value to String", "Viewer" },
             group.Select(d => d.DisplayName).OrderBy(n => n, StringComparer.Ordinal).ToArray());
         Assert.Contains(ValueNodes.TextId, Fx.Catalog.Search("string").Select(d => d.TypeId));
         Assert.Contains(ValueNodes.TimeId, Fx.Catalog.Search("timecode").Select(d => d.TypeId));

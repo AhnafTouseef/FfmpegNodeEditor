@@ -61,7 +61,8 @@ public sealed class RampControl : Control
         if (!Equals(s, _state)) { _state = s; InvalidateVisual(); }
         if (!ReferenceEquals(_wave, _node.Wave)) { _wave = _node.Wave; _columns = null; InvalidateVisual(); }
         ToolTip.SetTip(this, s is null ? null :
-            s.Enabled ? "Drag the two markers to choose the part to keep (Shift: slower, Ctrl: snap). The values can also be typed below."
+            s.Enabled && (s.StartLocked || s.EndLocked) ? (s.CanDrag ? "A marker shown in amber is fed by a socket and follows it; the other can be dragged." : "Both markers are fed by sockets and follow them. Disconnect a socket to drag its marker.")
+            : s.Enabled ? "Drag the two markers to choose the part to keep (Shift: slower, Ctrl: snap). The values can also be typed below."
                       : "This needs the length of what is plugged in, which is not known here. Type the times below, or use Normalized (0 to 1).");
     }
 
@@ -78,8 +79,9 @@ public sealed class RampControl : Control
         for (var i = 0; i < 2; i++)
         {
             var x = i == 0 ? x0 : x1;
-            var on = s.Enabled && (_active == i || (_active < 0 && _hover == i));
-            IBrush brush = on ? Brushes.White : new SolidColorBrush(Color.Parse(s.Enabled ? "#DADCE3" : "#6E707B"));
+            var locked = i == 0 ? s.StartLocked : s.EndLocked;
+            var on = s.Enabled && !locked && (_active == i || (_active < 0 && _hover == i));
+            IBrush brush = on ? Brushes.White : new SolidColorBrush(Color.Parse(!s.Enabled ? "#6E707B" : locked ? "#E5A24D" : "#DADCE3"));   // amber: fed by a socket
             ctx.DrawRectangle(brush, null, new Rect(x - 1, BarTop - 4, 2, BarHeight + 8));
             var tri = new StreamGeometry();
             using (var g = tri.Open())
@@ -138,6 +140,8 @@ public sealed class RampControl : Control
     private int NearestMarker(double f)
     {
         if (_state is not { } s) return 0;
+        if (s.StartLocked) return 1;
+        if (s.EndLocked) return 0;
         if (f <= s.Start) return 0;
         if (f >= s.End) return 1;
         return Math.Abs(f - s.Start) <= Math.Abs(f - s.End) ? 0 : 1;
@@ -146,7 +150,7 @@ public sealed class RampControl : Control
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
-        if (_state is not { Enabled: true } s || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        if (_state is not { CanDrag: true } s || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
         var x = e.GetPosition(this).X;
         _active = NearestMarker(FractionAt(x));
         _length = s.Length ?? 0;
@@ -165,9 +169,8 @@ public sealed class RampControl : Control
         var x = e.GetPosition(this).X;
         if (_active < 0)
         {
-            if (_state is not { Enabled: true } s) return;
-            var f = FractionAt(x);
-            var near = Math.Abs(x - MarkerX(0)) <= 8 ? 0 : Math.Abs(x - MarkerX(1)) <= 8 ? 1 : -1;
+            if (_state is not { CanDrag: true } s) return;
+            var near = !s.StartLocked && Math.Abs(x - MarkerX(0)) <= 8 ? 0 : !s.EndLocked && Math.Abs(x - MarkerX(1)) <= 8 ? 1 : -1;
             if (near != _hover) { _hover = near; InvalidateVisual(); }
             return;
         }
@@ -206,6 +209,7 @@ public sealed class RampControl : Control
     public void Apply(int marker, double f)
     {
         if (_state is not { } s) return;
+        if (marker == 0 ? s.StartLocked : s.EndLocked) return;
         const double Gap = 0.002;
         double a = s.Start, b = s.End;
         if (marker == 0) a = Math.Min(f, b - Gap); else b = Math.Max(f, a + Gap);
