@@ -65,23 +65,23 @@ internal static class NodeBodyWindowTests
         // ---- sockets: exact colours and shapes, read back from the rendered pixels
         using (var frame = window.CaptureRenderedFrame()!)
         {
-            Color(frame, window, Screen(input.Outputs[0].X, input.Outputs[0].Y), "#A875C8", "Media Clip socket is circle-filled #A875C8", out _);
+            Color(frame, window, Screen(input.Outputs[0].X, input.Outputs[0].Y), "#A875D0", "Media Clip socket is circle-filled #A875D0", out _);
             var vid = input.Outputs.First(p => p.Id == "video");
-            Color(frame, window, Screen(vid.X, vid.Y), "#2878D0", "the Media Input's combined Video socket is blue (#2878D0)", out _);
+            Color(frame, window, Screen(vid.X, vid.Y), "#0F0C88", "the Media Input's combined Video socket is navy (#0F0C88)", out _);
             var aud = input.Outputs.First(p => p.Id == "audio");
-            Color(frame, window, Screen(aud.X, aud.Y), "#24A653", "its combined Audio socket is green (#24A653)", out _);
+            Color(frame, window, Screen(aud.X, aud.Y), "#27A65B", "its combined Audio socket is green (#27A65B)", out _);
             var sub = input.Outputs.First(p => p.Id == "subtitle");
-            Color(frame, window, Screen(sub.X, sub.Y), "#E8C33B", "its combined Subtitle socket is #E8C33B", out _);
+            Color(frame, window, Screen(sub.X, sub.Y), "#FFCC33", "its combined Subtitle socket is #FFCC33", out _);
             var one = sepVideo.Outputs.First(p => p.Id == "stream1");
-            Color(frame, window, Screen(one.X, one.Y), "#2878D0", "a single Video stream socket on a Separate node has the same blue; only the shape differs", out _);
+            Color(frame, window, Screen(one.X, one.Y), "#0F0C88", "a single Video stream socket on a Separate node has the same navy; only the shape differs", out _);
             // A diamond reaches further along the axes than a circle of the same size, and falls short on the diagonals.
             var coll = selectVideo.Inputs.First(p => p.Id == "collection");
             var r = NodeLayout.PortRadius * canvas.Scale;
             var p0 = Screen(coll.X, coll.Y); var cp0 = Screen(one.X, one.Y);
-            Color(frame, window, p0, "#2878D0", "the combined Video Streams socket is #2878D0", out _);
-            Check(Distance(Pixel(frame, window, new Point(p0.X + r * 1.0, p0.Y)), "#2878D0") < 14, "a diamond socket reaches its corner on the axis");
-            Check(Distance(Pixel(frame, window, new Point(p0.X + r * 0.8, p0.Y + r * 0.8)), "#2878D0") > 40, "…and is empty on the diagonal (it is a diamond)");
-            Check(Distance(Pixel(frame, window, new Point(cp0.X, cp0.Y - r * 1.25)), "#2878D0") > 40, "a circle socket does not reach that far (it is a circle)");
+            Color(frame, window, p0, "#0F0C88", "the combined Video Streams socket is #0F0C88", out _);
+            Check(Distance(Pixel(frame, window, new Point(p0.X + r * 1.0, p0.Y)), "#0F0C88") < 14, "a diamond socket reaches its corner on the axis");
+            Check(Distance(Pixel(frame, window, new Point(p0.X + r * 0.8, p0.Y + r * 0.8)), "#0F0C88") > 40, "…and is empty on the diagonal (it is a diamond)");
+            Check(Distance(Pixel(frame, window, new Point(cp0.X, cp0.Y - r * 1.25)), "#0F0C88") > 40, "a circle socket does not reach that far (it is a circle)");
         }
 
         // ---- tooltip on a socket
@@ -242,8 +242,8 @@ internal static class NodeBodyWindowTests
         Render(); canvas.ZoomToFit(); Render();
         using (var frame = window.CaptureRenderedFrame()!)
         {
-            Color(frame, window, Screen(value.Outputs[0].X, value.Outputs[0].Y), "#A8643C", "a Text socket is brown (#A8643C)", out _);
-            Color(frame, window, Screen(math.Outputs[0].X, math.Outputs[0].Y), "#6C7BD9", "a Number socket is periwinkle (#6C7BD9)", out _);
+            Color(frame, window, Screen(value.Outputs[0].X, value.Outputs[0].Y), "#FF99FF", "a Text socket is pink (#FF99FF)", out _);
+            Color(frame, window, Screen(math.Outputs[0].X, math.Outputs[0].Y), "#FF6600", "a Number socket is orange (#FF6600)", out _);
         }
         var nameBox = export.Settings.Any(s => s.Id == "name");
         Check(nameBox, "the output's File name field is there while nothing is connected to its socket");

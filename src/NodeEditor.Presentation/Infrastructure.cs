@@ -61,6 +61,8 @@ public static class NodeLayout
     public const double SectionHeight = 24;
     /// <summary>The height of the ramp slider row (Trim nodes).</summary>
     public const double RampRowHeight = 54;
+    /// <summary>The height of the roller time picker (Make Time Code): the timestamp field, the four rollers and their labels.</summary>
+    public const double RollerRowHeight = 150;
     /// <summary>How much taller the ramp row is when it draws a waveform.</summary>
     public const double RampWaveExtra = 36;
     /// <summary>The result box of an inspection node: a heading, then one row per line (at most <see cref="MaxResultLines"/>).</summary>

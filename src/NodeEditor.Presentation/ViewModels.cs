@@ -136,12 +136,17 @@ public sealed class NodeViewModel : ObservableObject
 
     /// <summary>The height of the settings area inside the node: ordinary settings, then a heading and (when open) the advanced ones.</summary>
     public double BodyHeight => Collapsed ? 0 :
-        RampHeight + ResultHeight + PrimarySettings.Count * NodeLayout.SettingRowHeight
+        TopWidgetHeight + ResultHeight + PrimarySettings.Count * NodeLayout.SettingRowHeight
         + (AdvancedSettings.Count > 0 ? NodeLayout.SectionHeight + (AdvancedOpen ? AdvancedSettings.Count * NodeLayout.SettingRowHeight : 0) : 0);
 
     /// <summary>"time" or "normalized" while the node shows its ramp slider; otherwise null.</summary>
     public string? RampMode { get; internal set; }
     public bool HasRamp => !Collapsed && RampMode is not null;
+    /// <summary>True while the node shows the roller time picker (Make Time Code).</summary>
+    public bool HasRoller => !Collapsed && Definition is NodeDef { Roller: not null };
+    public double RollerHeight => HasRoller ? NodeLayout.RollerRowHeight : 0;
+    /// <summary>Whatever sits above the settings (the Trim ramp, the time rollers): the settings and their field sockets start below it.</summary>
+    public double TopWidgetHeight => RampHeight + RollerHeight;
     public double RampHeight => HasRamp ? NodeLayout.RampRowHeight + (RampWave ? NodeLayout.RampWaveExtra : 0) : 0;
 
     /// <summary>True while the ramp is taller because it draws the sound's waveform (Trim of a clip or of audio samples).</summary>
@@ -157,7 +162,9 @@ public sealed class NodeViewModel : ObservableObject
     }
 
     /// <summary>Inspection nodes (Measure Volume, Detect Silence…) show what they found inside the node.</summary>
-    public bool IsInspection => Definition?.Category == NodeCategory.Analysis && Definition.IsSink;
+    public bool IsInspection => IsValueInspection || Definition?.Category == NodeCategory.Analysis && Definition.IsSink;
+    /// <summary>Inspect Number / Time / Text: worked out from the values themselves, at once, without FFmpeg.</summary>
+    public bool IsValueInspection => Definition?.IsValueInspector == true;
     public AnalysisState? Analysis { get; private set; }
     public bool HasResult => !Collapsed && IsInspection;
     public double ResultHeight => HasResult ? NodeLayout.ResultHeightFor(ResultLineCount) : 0;
@@ -223,7 +230,7 @@ public sealed class NodeViewModel : ObservableObject
                 else
                 {
                     // Folded away in a closed Advanced section: a connected one points at the "Advanced" heading, an empty one is not drawn.
-                    p.Y = BodyTop + RampHeight + PrimarySettings.Count * NodeLayout.SettingRowHeight + NodeLayout.SectionHeight / 2;
+                    p.Y = BodyTop + TopWidgetHeight + PrimarySettings.Count * NodeLayout.SettingRowHeight + NodeLayout.SectionHeight / 2;
                     p.FieldHidden = !p.IsConnected;
                 }
                 continue;
@@ -242,9 +249,9 @@ public sealed class NodeViewModel : ObservableObject
         var primary = PrimarySettings.ToList();
         var at = primary.FindIndex(s => s.Id == p.Id);
         var rowHeight = NodeLayout.SettingRowHeight;
-        if (at >= 0) return BodyTop + RampHeight + at * rowHeight + rowHeight / 2;
+        if (at >= 0) return BodyTop + TopWidgetHeight + at * rowHeight + rowHeight / 2;
         var adv = AdvancedSettings.ToList().FindIndex(s => s.Id == p.Id);
-        if (adv >= 0 && AdvancedOpen) return BodyTop + RampHeight + primary.Count * rowHeight + NodeLayout.SectionHeight + adv * rowHeight + rowHeight / 2;
+        if (adv >= 0 && AdvancedOpen) return BodyTop + TopWidgetHeight + primary.Count * rowHeight + NodeLayout.SectionHeight + adv * rowHeight + rowHeight / 2;
         return null;
     }
 

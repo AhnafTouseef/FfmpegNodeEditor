@@ -269,6 +269,7 @@ public static class StandardNodes
 
         ExtendedNodes.Register(catalog);
         ValueNodes.Register(catalog);
+        InspectorNodes.Register(catalog);
         ViewerNode.Register(catalog);
         return catalog;
     }

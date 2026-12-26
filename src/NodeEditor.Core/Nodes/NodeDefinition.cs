@@ -13,6 +13,15 @@ namespace NodeEditor.Core.Nodes;
 /// </summary>
 public sealed record RampDef(string UnitSetting, string TimeStart, string TimeEnd, string? TimeDuration, string FractionStart, string FractionEnd);
 
+/// <summary>What an inspector node shows inside itself: a heading and up to eight lines.</summary>
+public sealed record InspectReport(string Title, IReadOnlyList<string> Lines);
+
+/// <summary>
+/// Tells a node to draw its roller picker (four independently spinning columns and a timestamp field) above its other settings. The four
+/// settings named are the real values: the picker only edits them, so sockets, saved files and the inspector keep working as before.
+/// </summary>
+public sealed record RollerDef(string Hours, string Minutes, string Seconds, string Milliseconds, string Frames, string Fps);
+
 public enum NodeCategory
 {
     InputSource,
@@ -503,6 +512,15 @@ public abstract class NodeDefinition
     /// </summary>
     public virtual IReadOnlyDictionary<string, object?>? EvaluateValues(SettingsReader settings) => null;
 
+    /// <summary>
+    /// Inspectors (Inspect Number / Time / Text) show a value that arrives on their socket, as lines inside the node. They are worked out at once
+    /// from the values themselves (no FFmpeg, any mode), write nothing and are never an execution job, but what feeds them counts as used.
+    /// </summary>
+    public virtual bool IsValueInspector => false;
+
+    /// <summary>The lines an inspector shows for the value that arrives (null when the node is not an inspector).</summary>
+    public virtual InspectReport? Inspect(SettingsReader settings) => null;
+
     /// <summary>True for nodes that only compute values.</summary>
     public bool IsValueNode => this is NodeDef { ValueEvaluator: not null };
 
@@ -572,6 +590,10 @@ public sealed class NodeDef : NodeDefinition
     public Func<SettingsReader, IReadOnlyDictionary<string, object?>>? ValueEvaluator { get; init; }
     public bool Sink { get; init; }
     public bool Viewer { get; init; }
+    /// <summary>Set on inspector nodes: builds what they show from the value that arrives.</summary>
+    public Func<SettingsReader, InspectReport>? Inspector { get; init; }
+    /// <summary>When set, the node shows the roller time picker (see <see cref="RollerDef"/>).</summary>
+    public RollerDef? Roller { get; init; }
     public string? SplitsInput { get; init; }
     public bool Bridge { get; init; }
     /// <summary>When set, the node shows a ramp slider (two markers on a bar) that edits the settings it names, above its other settings.</summary>
@@ -583,6 +605,8 @@ public sealed class NodeDef : NodeDefinition
     public override IReadOnlyList<string> Keywords => KeywordList;
     public override bool IsSink => Sink;
     public override bool IsViewer => Viewer;
+    public override bool IsValueInspector => Inspector is not null;
+    public override InspectReport? Inspect(SettingsReader settings) => Inspector?.Invoke(settings);
     public override string? CountsFromInput => SplitsInput;
     public override bool IsBridge => Bridge;
 

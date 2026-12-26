@@ -13,19 +13,19 @@ public class SocketAppearanceTests
     {
         var table = new (string Key, string Name, string Hex, SocketShape Shape)[]
         {
-            ("clip", "Media Clip", "#A875C8", SocketShape.Circle),
-            ("video-streams", "Combined Video Streams", "#2878D0", SocketShape.Diamond),
-            ("video-stream", "Single Video Stream", "#2878D0", SocketShape.Circle),
-            ("audio-streams", "Combined Audio Streams", "#24A653", SocketShape.Diamond),
-            ("audio-stream", "Single Audio Stream", "#24A653", SocketShape.Circle),
-            ("video-frames", "Video Frames", "#F08A36", SocketShape.Diamond),
-            ("video-frame", "Single Video Frame", "#F08A36", SocketShape.Circle),
-            ("subtitle-stream", "Subtitle", "#E8C33B", SocketShape.Circle),
-            ("data-stream", "Data Stream", "#9853C9", SocketShape.Circle),
-            ("chapters", "Chapters", "#DF75A9", SocketShape.Diamond),
-            ("metadata", "Metadata", "#9299A3", SocketShape.Circle),
-            ("attachment", "Attachment", "#E6E6E6", SocketShape.Circle),
-            ("online-stream", "Online Stream", "#35AFA0", SocketShape.Circle),
+            ("clip", "Media Clip", "#A875D0", SocketShape.Circle),
+            ("video-streams", "Combined Video Streams", "#0F0C88", SocketShape.Diamond),
+            ("video-stream", "Single Video Stream", "#0F0C88", SocketShape.Circle),
+            ("audio-streams", "Combined Audio Streams", "#27A65B", SocketShape.Diamond),
+            ("audio-stream", "Single Audio Stream", "#27A65B", SocketShape.Circle),
+            ("video-frames", "Video Frames", "#13D1CA", SocketShape.Diamond),
+            ("video-frame", "Single Video Frame", "#13D1CA", SocketShape.Circle),
+            ("subtitle-stream", "Subtitle", "#FFCC33", SocketShape.Circle),
+            ("data-stream", "Data Stream", "#5C0000", SocketShape.Circle),
+            ("chapters", "Chapters", "#FF0000", SocketShape.Diamond),
+            ("metadata", "Metadata", "#66612E", SocketShape.Circle),
+            ("attachment", "Attachment", "#CC0033", SocketShape.Circle),
+            ("online-stream", "Online Stream", "#5AA0FF", SocketShape.Circle),
         };
         foreach (var (key, name, hex, shape) in table)
         {
@@ -71,7 +71,11 @@ public class SocketAppearanceTests
     [Fact]
     public void Only_the_palest_colour_asks_for_an_outline_and_tooltips_name_type_and_cardinality()
     {
-        Assert.True(SocketAppearances.Find("attachment")!.NeedsOutline);
+        Assert.True(SocketAppearances.Find("any-stream")!.NeedsOutline);
+        Assert.False(SocketAppearances.Find("attachment")!.NeedsOutline);
+        Assert.True(SocketAppearances.Find("video-stream")!.IsDark);          // deep navy and dark red get a pale rim instead
+        Assert.True(SocketAppearances.Find("data-stream")!.IsDark);
+        Assert.False(SocketAppearances.Find("clip")!.IsDark);
         Assert.False(SocketAppearances.Find("clip")!.NeedsOutline);
         var tip = SocketAppearances.Find("video-streams")!.Tooltip;
         Assert.Contains("Combined Video Streams", tip); Assert.Contains("Collection", tip);

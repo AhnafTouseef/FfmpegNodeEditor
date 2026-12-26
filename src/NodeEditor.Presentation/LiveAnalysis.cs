@@ -47,6 +47,7 @@ public sealed class LiveAnalysis : IDisposable
     public void Schedule()
     {
         if (_disposed) return;
+        RefreshValueInspectors();            // plain values need no measuring: shown at once
         _debounce?.Cancel();
         if (!_canvas.Nodes.Any(IsInspection)) { Cancel(); return; }
         var cts = _debounce = new CancellationTokenSource();
@@ -57,7 +58,31 @@ public sealed class LiveAnalysis : IDisposable
         });
     }
 
-    private static bool IsInspection(NodeViewModel n) => n.IsInspection;
+    private static bool IsInspection(NodeViewModel n) => n.IsInspection && !n.IsValueInspection;     // the ones FFmpeg measures
+
+    /// <summary>Fills in Inspect Number / Time / Text from the values that arrive on their sockets. Instant, and the same in either mode.</summary>
+    public void RefreshValueInspectors()
+    {
+        foreach (var n in _canvas.Nodes.Where(n => n.IsValueInspection).ToList())
+        {
+            AnalysisState state;
+            try
+            {
+                var wf = _canvas.Workflow;
+                var problem = Core.Values.ValueGraph.Problems(wf, _canvas.Catalog, n.Node).FirstOrDefault();
+                if (problem is not null) state = new AnalysisState(AnalysisPhase.Failed, "Cannot show it yet", new[] { problem.Message });
+                else
+                {
+                    var report = n.Definition!.Inspect(_canvas.Catalog.Settings(wf, n.Node));
+                    var connected = wf.IncomingTo(n.Id, "value").Any();
+                    state = report is null ? new AnalysisState(AnalysisPhase.Waiting, "Result", new[] { "Nothing to show." })
+                          : new AnalysisState(connected ? AnalysisPhase.Ready : AnalysisPhase.Waiting, report.Title, report.Lines);
+                }
+            }
+            catch (Exception ex) { state = new AnalysisState(AnalysisPhase.Failed, "Cannot show it yet", new[] { ex.Message }); }
+            Set(n, state);
+        }
+    }
 
     private void Cancel() { try { _work?.Cancel(); } catch (ObjectDisposedException) { } }
 
@@ -68,6 +93,7 @@ public sealed class LiveAnalysis : IDisposable
         Cancel();
         var cts = _work = new CancellationTokenSource();
         var ct = cts.Token;
+        RefreshValueInspectors();
         var nodes = _canvas.Nodes.Where(IsInspection).ToList();
         if (nodes.Count == 0) return;
 

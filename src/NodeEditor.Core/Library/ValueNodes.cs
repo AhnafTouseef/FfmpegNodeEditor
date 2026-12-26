@@ -222,9 +222,10 @@ public static class ValueNodes
         });
 
         // ----- Make Time -----
-        catalog.Register(new NodeDef(MakeTimeId, "Make Time", NodeCategory.Utility)
+        catalog.Register(new NodeDef(MakeTimeId, "Make Time Code", NodeCategory.Utility)
         {
-            KeywordList = new[] { "time", "build", "combine", "compose", "hours", "minutes", "seconds", "frames", "timecode", "from numbers" },
+            Roller = new RollerDef("hours", "minutes", "seconds", "milliseconds", "frames", "fps"),
+            KeywordList = new[] { "make time", "time code", "roller", "wheel", "picker", "time", "build", "combine", "compose", "hours", "minutes", "seconds", "frames", "timecode", "from numbers" },
             OutputPorts = new[]
             {
                 new PortDefinition("time", "Time", SocketType.Time) { Help = "The time made from the parts. Plug it into any Time field." },
@@ -232,11 +233,11 @@ public static class ValueNodes
             },
             SettingList = new[]
             {
-                SettingDefinition.Number("hours", "Hours", 0, 0) with { Socket = true, Help = "Hours." },
-                SettingDefinition.Number("minutes", "Minutes", 0, 0) with { Socket = true, Help = "Minutes (more than 59 is fine: they add up)." },
-                SettingDefinition.Number("seconds", "Seconds", 0, 0) with { Socket = true, Help = "Seconds (decimals are fine)." },
-                SettingDefinition.Number("milliseconds", "Milliseconds", 0, 0) with { Socket = true, Help = "Thousandths of a second." },
-                SettingDefinition.Number("frames", "Frames", 0, 0) with { Socket = true, Help = "Frames. Needs a frame rate when it is not 0." },
+                SettingDefinition.Number("hours", "Hours", 0, 0) with { Socket = true, Advanced = true, Help = "Hours." },
+                SettingDefinition.Number("minutes", "Minutes", 0, 0) with { Socket = true, Advanced = true, Help = "Minutes (more than 59 is fine: they add up)." },
+                SettingDefinition.Number("seconds", "Seconds", 0, 0) with { Socket = true, Advanced = true, Help = "Seconds (decimals are fine)." },
+                SettingDefinition.Number("milliseconds", "Milliseconds", 0, 0) with { Socket = true, Advanced = true, Help = "Thousandths of a second." },
+                SettingDefinition.Number("frames", "Frames", 0, 0) with { Socket = true, Advanced = true, Help = "Frames. Needs a frame rate when it is not 0." },
                 SettingDefinition.Number("fps", "Frame rate", null, 0.001, 1000) with { Socket = true, Unit = "fps", Help = fpsHelp },
                 SettingDefinition.ChoiceH("format", "Write as", "milliseconds", "timecode-format", FormatChoices) with { Help = "How the Text output is written." },
             },
@@ -250,8 +251,8 @@ public static class ValueNodes
                 return new Dictionary<string, object?> { ["time"] = t, ["text"] = WriteTime(t, s.String("format"), fps) };
             },
             HelpText = new NodeHelp(
-                "Builds a time from hours, minutes, seconds, milliseconds and frames.",
-                "A Make Time node adds up the parts you give it (typed or from Number sockets) into one Time. It also writes the time out as a timecode.",
+                "Builds a time code from hours, minutes, seconds and milliseconds, with four rollers you spin or type into.",
+                "Make Time Code shows four slim rollers (hours, minutes, seconds, milliseconds) and a timestamp field above them. Drag a roller, flick it and let it coast, scroll over it, or type or paste a time like 00:01:30.500 (or 00:01:30:12 with a frame rate) into the field: they all edit the same time. The parts can also come from Number sockets (open Advanced). The result leaves as a Time and as text in the chosen timecode form.",
                 "Times usually arrive in pieces (a counter, a typed hour and minute). This puts them together without working it out by hand.",
                 "Use it with Time Parts to change one part of a time, or to turn counters from Math nodes into a Time for a Trim."),
         });

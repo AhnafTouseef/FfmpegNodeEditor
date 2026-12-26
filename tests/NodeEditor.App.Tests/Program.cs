@@ -29,6 +29,7 @@ internal static class Program
         if (Wanted("Phase3WindowTests")) Dispatcher.UIThread.Invoke(() => failures += Phase3WindowTests.RunAll(shots));
         if (Wanted("WranglerWindowTests")) Dispatcher.UIThread.Invoke(() => failures += WranglerWindowTests.RunAll(shots));
         if (Wanted("PlacementWindowTests")) Dispatcher.UIThread.Invoke(() => failures += PlacementWindowTests.RunAll(shots));
+        if (Wanted("RollerWindowTests")) Dispatcher.UIThread.Invoke(() => failures += RollerWindowTests.RunAll(shots));
         if (Wanted("SliderWindowTests")) Dispatcher.UIThread.Invoke(() => failures += SliderWindowTests.RunAll(shots));
         return failures == 0 ? 0 : 1;
     }

@@ -35,20 +35,23 @@ is an input or an output).
 
 | Socket | Colour | Shape |
 |---|---|---|
-| Media Clip | `#A875C8` | circle |
-| Video Streams (a bundle) / Single Video Stream | `#2878D0` | diamond / circle |
-| Audio Streams (a bundle) / Single Audio Stream | `#24A653` | diamond / circle |
-| Video Frames (collection) / Single Video Frame | `#F08A36` | diamond / circle |
-| Subtitle | `#E8C33B` | circle (a bundle of tracks is a diamond) |
-| Data Stream | `#9853C9` | circle (a bundle is a diamond) |
-| Chapters | `#DF75A9` | diamond |
-| Metadata | `#9299A3` | circle |
-| Attachments | `#E6E6E6` (gets a contrasting outline) | circle (a bundle is a diamond) |
-| Online Stream | `#35AFA0` | circle |
-| Number | `#6C7BD9` | circle |
-| Text | `#A8643C` | circle |
+| Media Clip | `#A875D0` | circle |
+| Video Streams (a bundle) / Single Video Stream | `#0F0C88` | diamond / circle |
+| Audio Streams (a bundle) / Single Audio Stream | `#27A65B` | diamond / circle |
+| Video Frames (collection) / Single Video Frame | `#13D1CA` | diamond / circle |
+| Audio Samples (decoded sound) | `#35E635` | diamond |
+| Subtitle | `#FFCC33` | circle (a bundle of tracks is a diamond) |
+| Chapters | `#FF0000` | diamond |
+| Number | `#FF6600` | circle |
+| Text (strings) | `#FF99FF` | circle |
+| Metadata | `#66612E` | circle |
+| Data Stream | `#5C0000` | circle (a bundle is a diamond) |
+| Attachments | `#CC0033` | circle (a bundle is a diamond) |
+| Time / Time code | `#008383` | circle |
+| Any stream | `#E5E7EB` (gets a contrasting outline) | circle |
 
-Two types the list did not cover get their own colours: decoded Audio Samples `#C49A6C` (diamond) and "any stream" `#B4BAC6`.
+Online Stream, which the palette did not list, is `#5AA0FF`. Very dark colours (the navy video and the deep red data
+sockets) get a pale rim so they do not sink into the node.
 The existing decoded video and audio sockets carry every frame/sample in order, so they are drawn as Video Frames /
 Audio Samples diamonds. All of it is defined in one place, `src/NodeEditor.Core/Sockets/SocketAppearance.cs`
 (name, colour, shape, cardinality, tooltip); a new type is one `Register` call plus one `AddRule`. Colour and shape never
@@ -209,7 +212,17 @@ carries it; drop it on a line to insert it elsewhere. A node dropped into a line
 the ones before it left) so it has room (auto-offset); one Undo takes the insert and the push back together. Frame members only leave a
 frame with Alt+P. The Viewer starts again from the beginning after every change and plays sound through a WAV stream.
 
-**Time** — Time is its own socket type (teal `#009999`), not a Number: every time field (Trim start / end / duration, fades,
+**Make Time Code and the Inspect nodes** — *Make Time Code* (the old Make Time) has a timestamp field above four slim
+rollers: hours, minutes, seconds, milliseconds. Each roller is a section of a belt turning round a drum: the value in line
+faces you sharp, the ones above and below tip away, shrink and fade. Drag to turn it, flick it and it keeps turning,
+slowing by friction, then settles exactly on a value; every roller has its own momentum. Scroll over a roller or use the
+arrow keys for single steps. Type or paste into the field (`00:01:30.500`, `1:30`, `90`, or `00:01:30:12` with a frame
+rate) and the rollers spin to it; roll and the field follows. The picker edits the node's real settings (hours, minutes,
+seconds, milliseconds, which are still in the panel and, under Advanced, have their sockets), is one undo step per turn,
+and is held still while a socket feeds a part of the time. *Inspect Number*, *Inspect Time* and *Inspect Text* (Analysis
+group) show what arrives on their socket inside the node as it changes, with no Run and no FFmpeg, in either mode.
+
+**Time** — Time is its own socket type (teal `#008383`), not a Number: every time field (Trim start / end / duration, fades,
 overlays, transitions, …) takes one, and Trim's Start / End outputs are Time sockets that now carry the real values. A Time
 or Number can be plugged into a Time field (seconds); Text cannot (use *Time Convert*). Nodes: **Time Convert** (any form →
 seconds, minutes, hours, text, `HH:MM:SS.mmm` or `HH:MM:SS:FF`), **Time Parts** (hours, minutes, seconds, milliseconds,

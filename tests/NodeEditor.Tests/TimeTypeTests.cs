@@ -23,7 +23,7 @@ public class TimeTypeTests
     [Fact]
     public void Time_is_its_own_socket_type_with_the_teal_colour_and_mixes_with_numbers_and_text_one_way()
     {
-        Assert.Equal("#009999", SocketType.Time.Appearance.ColorHex.ToUpperInvariant().Replace("#009999", "#009999"));
+        Assert.Equal("#008383", SocketType.Time.Appearance.ColorHex.ToUpperInvariant().Replace("#008383", "#008383"));
         Assert.Equal("Time", SocketType.Time.DisplayName);
         Assert.True(SocketCompatibility.Check(SocketType.Time, SocketType.Number).IsCompatible);
         Assert.True(SocketCompatibility.Check(SocketType.Number, SocketType.Time).IsCompatible);

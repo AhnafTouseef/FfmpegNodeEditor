@@ -45,8 +45,8 @@ public sealed class NodeBodyView : Border
     public void Sync()
     {
         string Key(SettingViewModel s) => (s.IsDriven ? s.Id + "=" + s.DrivenText : s.Id) + (s.ChoiceKey.Length > 0 ? "?" + s.ChoiceKey : "");     // a field fed by a socket shows what arrives
-        var signature = string.Join(",", _node.PrimarySettings.Select(Key)) + "|" + string.Join(",", _node.AdvancedSettings.Select(Key)) + "|" + _node.AdvancedOpen + "|" + _node.RampMode + "|" + _node.RampWave + "|" + ResultKey();
-        if (signature == _signature) { _ramp?.Refresh(); return; }
+        var signature = _node.HasRoller + "|" + string.Join(",", _node.PrimarySettings.Select(Key)) + "|" + string.Join(",", _node.AdvancedSettings.Select(Key)) + "|" + _node.AdvancedOpen + "|" + _node.RampMode + "|" + _node.RampWave + "|" + ResultKey();
+        if (signature == _signature) { _ramp?.Refresh(); RefreshRoller(); return; }
         _signature = signature;
         Detach();
         Child = Build();
@@ -55,7 +55,53 @@ public sealed class NodeBodyView : Border
     public void Detach()
     {
         foreach (var undo in _cleanup) undo();
-        _cleanup.Clear(); _editors.Clear(); _ramp = null;
+        _cleanup.Clear(); _editors.Clear(); _ramp = null; _roller = null;
+    }
+
+    private TimeRoller? _roller;
+    /// <summary>The roller time picker of a Make Time Code node (null on other nodes).</summary>
+    public TimeRoller? Roller => _roller;
+    private double _rollerSeen = double.NaN;
+    private bool _rollerCommitting;           // while the picker writes its parts, the node must not push half-written values back into it
+
+    private TimeRoller BuildRoller()
+    {
+        var def = ((NodeEditor.Core.Nodes.NodeDef)_node.Definition!).Roller!;
+        var roller = new TimeRoller { Height = NodeLayout.RollerRowHeight, Margin = new Thickness(FieldMargin - 4, 2, 6, 0), VerticalAlignment = VerticalAlignment.Top };
+        _rollerSeen = double.NaN;
+        roller.TimeChanged += (seconds, final) =>
+        {
+            if (!final) return;                         // while it is turning only the picker moves; the node takes the decided time
+            var (h, m, s, ms) = TimeRoller.Split(seconds);
+            var reader = _vm.Catalog.Settings(_node.Node);
+            _rollerCommitting = true;
+            try
+            {
+                using var group = _vm.Editor.BeginGroup("Set time");
+                void Put(string id, double v) { if (Math.Abs((reader.OptionalDouble(id) ?? 0) - v) > 1e-9) _vm.Editor.SetSetting(_node.Id, id, v); }
+                Put(def.Hours, h); Put(def.Minutes, m); Put(def.Seconds, s); Put(def.Milliseconds, ms); Put(def.Frames, 0);
+            }
+            finally { _rollerCommitting = false; }
+            _rollerSeen = seconds;
+        };
+        _roller = roller;
+        RefreshRoller(first: true);
+        return roller;
+    }
+
+    /// <summary>Makes the rollers show what the node holds now (typed values, or what arrives on its sockets).</summary>
+    public void RefreshRoller(bool first = false)
+    {
+        if (_roller is null || _rollerCommitting || _node.Definition is not NodeEditor.Core.Nodes.NodeDef { Roller: { } def }) return;
+        var reader = _vm.Catalog.Settings(_vm.Workflow, _node.Node);
+        var fps = reader.OptionalDouble(def.Fps) is > 0 ? reader.OptionalDouble(def.Fps) : null;
+        var frames = reader.OptionalDouble(def.Frames) ?? 0;
+        var t = (reader.OptionalDouble(def.Hours) ?? 0) * 3600 + (reader.OptionalDouble(def.Minutes) ?? 0) * 60 + (reader.OptionalDouble(def.Seconds) ?? 0)
+                + (reader.OptionalDouble(def.Milliseconds) ?? 0) / 1000 + (fps is { } f ? frames / f : 0);
+        _roller.Fps = fps;
+        var driven = new[] { def.Hours, def.Minutes, def.Seconds, def.Milliseconds, def.Frames }.Any(id => _node.Settings.FirstOrDefault(s => s.Id == id)?.IsDriven == true);
+        _roller.SetInteractive(!driven);
+        if (first || Math.Abs(t - _rollerSeen) > 1e-9 || double.IsNaN(_rollerSeen)) { _roller.Show(t, !first); _rollerSeen = t; }
     }
 
     private RampControl? _ramp;
@@ -97,6 +143,7 @@ public sealed class NodeBodyView : Border
     {
         var stack = new StackPanel { Orientation = Orientation.Vertical };
         if (_node.HasRamp) { _ramp = new RampControl(_node, _vm); stack.Children.Add(_ramp); }
+        if (_node.HasRoller) { _roller = BuildRoller(); stack.Children.Add(_roller); }
         foreach (var s in _node.PrimarySettings) stack.Children.Add(Row(s));
 
         if (_node.AdvancedSettings.Count > 0)

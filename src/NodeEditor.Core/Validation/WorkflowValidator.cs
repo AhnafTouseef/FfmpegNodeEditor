@@ -192,7 +192,7 @@ public static class WorkflowValidator
                 "Add an Export Clip or Mux Streams node to write a file."));
             return;
         }
-        var viewers = nodes.Where(n => defs.TryGetValue(n.Id, out var d) && d.IsViewer).Select(n => n.Id);
+        var viewers = nodes.Where(n => defs.TryGetValue(n.Id, out var d) && (d.IsViewer || d.IsValueInspector)).Select(n => n.Id);
         var used = UpstreamOf(wf, sinks.Concat(viewers).ToList());          // what a Viewer looks at is being used, even if it is never exported
         foreach (var n in nodes.Where(n => defs.ContainsKey(n.Id) && !used.Contains(n.Id)))
             report.Add(new Diagnostic("UNUSED_NODE", Severity.Warning,

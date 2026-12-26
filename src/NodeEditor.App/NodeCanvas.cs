@@ -657,8 +657,9 @@ public sealed class NodeCanvas : Control
 
         // Outline: dark when free, light when connected; the pale types get a visible grey / blue one so they never vanish.
         var light = a.NeedsOutline;
+        var dark = a.IsDark;                       // deep navy / dark red sockets get a pale rim so they never sink into the node
         var outline = p.IsConnected ? (light ? Color.Parse("#5AA9FF") : Color.Parse("#F4F5F8"))
-                                    : (light ? Color.Parse("#6F727E") : Color.Parse("#0F1013"));
+                                    : (light ? Color.Parse("#6F727E") : dark ? Color.Parse("#9AA0B4") : Color.Parse("#0F1013"));
         var outlinePen = new Pen(new SolidColorBrush(outline), p.IsConnected ? 2 : 1.25);
         if (pill)
         {

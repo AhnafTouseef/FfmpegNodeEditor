@@ -32,7 +32,7 @@ public static class StandardCompilers
         r.Register(OutputMux, CompileMux);
         ExtendedCompilers.Register(r);
         // Value nodes (Text, Math, Time Convert) make no media: what they produce is put into the fields that receive it before compiling.
-        foreach (var id in ValueNodes.AllIds.Append(ViewerNode.Id)) r.Register(id, _ => { });      // the Viewer is only ever previewed
+        foreach (var id in ValueNodes.AllIds.Concat(InspectorNodes.AllIds).Append(ViewerNode.Id)) r.Register(id, _ => { });      // the Viewer is only ever previewed
         return r;
     }
 

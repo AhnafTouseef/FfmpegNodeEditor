@@ -21,6 +21,9 @@ public sealed record SocketAppearance(
     /// <summary>True when the colour is so light that it needs a dark outline to be seen on a pale background.</summary>
     public bool NeedsOutline => Luminance(ColorHex) > 0.80;
 
+    /// <summary>True when the colour is so dark that it would vanish into a dark node, so the socket gets a light rim.</summary>
+    public bool IsDark => Luminance(ColorHex) < 0.12;
+
     /// <summary>"Collection" or "Individual value": the one-word answer to "what does this socket carry?".</summary>
     public string CardinalityText => Cardinality == Cardinality.Many ? "Collection (combined)" : "Individual item";
 
@@ -47,26 +50,26 @@ public sealed record SocketAppearance(
 /// </summary>
 public static class SocketAppearances
 {
-    // ---- the colours, exactly as specified
-    public const string MediaClip = "#A875C8";
-    public const string CombinedVideo = "#2878D0";
+    // ---- the colours, exactly as specified (the "new improved palette")
+    public const string MediaClip = "#A875D0";
+    public const string CombinedVideo = "#0F0C88";
     public const string SingleVideo = CombinedVideo;     // the shape (circle / diamond) says "one" or "many"; the colour only says what kind of data
-    public const string CombinedAudio = "#24A653";
+    public const string CombinedAudio = "#27A65B";
     public const string SingleAudio = CombinedAudio;
-    public const string VideoFrames = "#F08A36";
-    public const string Subtitle = "#E8C33B";
-    public const string DataStream = "#9853C9";
-    public const string Chapters = "#DF75A9";
-    public const string Metadata = "#9299A3";
-    public const string Attachments = "#E6E6E6";
-    public const string OnlineStream = "#35AFA0";
-    // Not in the specification's table; chosen so they cannot be mistaken for any listed colour.
-    public const string AudioSamples = "#C49A6C";
-    public const string AnyStream = "#B4BAC6";
-    // Plain values (not media): chosen to be unlike every colour above.
-    public const string NumberValue = "#6C7BD9";
-    public const string TextValue = "#A8643C";
-    public const string TimeValue = "#009999";
+    public const string VideoFrames = "#13D1CA";
+    public const string AudioSamples = "#35E635";
+    public const string Subtitle = "#FFCC33";
+    public const string DataStream = "#5C0000";
+    public const string Chapters = "#FF0000";
+    public const string Metadata = "#66612E";
+    public const string Attachments = "#CC0033";
+    public const string AnyStream = "#E5E7EB";
+    // Plain values (not media)
+    public const string NumberValue = "#FF6600";
+    public const string TextValue = "#FF99FF";
+    public const string TimeValue = "#008383";
+    // Not in the palette; chosen so it cannot be mistaken for any listed colour.
+    public const string OnlineStream = "#5AA0FF";
 
     private static readonly object Gate = new();
     private static readonly Dictionary<string, SocketAppearance> ByKey = new(StringComparer.Ordinal);
