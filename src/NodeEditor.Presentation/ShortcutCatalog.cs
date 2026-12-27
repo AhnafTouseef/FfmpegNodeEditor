@@ -50,7 +50,7 @@ public static class ShortcutCatalog
         new("Viewing", new Shortcut[]
         {
             new("F5  /  Preview button", "Play the Viewer again from the start with the graph as it is now (the Viewer's title bar and the Preview tab both have the button)"),
-            new("Ctrl+Shift+click", "Look at a node or socket: plugs it into a Viewer (made if needed) and previews it. Click again for the next output"),
+            new("Ctrl+Shift+click", "Look at a node or socket: plugs it into a Viewer (made if needed) and previews it; a number, time or text socket goes into the matching Inspect node instead. Click again for the next output"),
         }),
         new("Frames", new Shortcut[]
         {

@@ -54,21 +54,16 @@ public sealed class NodeSearchViewModel : ObservableObject
 
     public void Move(int delta) => SelectedIndex = Results.Count == 0 ? -1 : (SelectedIndex + delta + Results.Count) % Results.Count;
 
-    /// <summary>The first socket on a node type that can take (or feed) the socket the popup was opened from.</summary>
-    private static PortDefinition? MatchingPort(NodeDefinition def, PortViewModel from)
-    {
-        var settings = SettingsReader.For(new NodeInstance { TypeId = def.TypeId }, def);
-        return from.IsInput
-            ? def.GetOutputs(settings).FirstOrDefault(p => SocketCompatibility.Check(p.Type, from.Type).IsCompatible)
-            : def.GetInputs(settings).FirstOrDefault(p => SocketCompatibility.Check(from.Type, p.Type).IsCompatible);
-    }
+    /// <summary>The version of a node type (with the socket and the dropdown choice it needs) that can take (or feed) the socket the popup was opened from.</summary>
+    private static PortVariants.Variant? MatchingVariant(NodeDefinition def, PortViewModel from) =>
+        from.IsInput ? PortVariants.FindOutput(def, from.Type)?.Variant : PortVariants.FindInput(def, from.Type)?.Variant;
 
     private void Rebuild()
     {
         Results.Clear();
         foreach (var d in _canvas.Catalog.Search(_query))
         {
-            if (From is not null && MatchingPort(d, From) is null) continue;
+            if (From is not null && MatchingVariant(d, From) is null) continue;
             Results.Add(new SearchResult(d.TypeId, d.DisplayName, d.Category.Display(), _help.Quick(d.DocId, d.DisplayName), false));
             if (Results.Count >= 40) break;
         }
@@ -96,10 +91,16 @@ public sealed class NodeSearchViewModel : ObservableObject
         }
 
         // A node that feeds an input goes to the left of the drop point, one that takes an output to the right.
-        var node = from is null
-            ? _canvas.AddNodeForPlacement(pick.Key, x, y)
-            : _canvas.AddNode(pick.Key, from.IsInput ? x - NodeLayout.Width - 30 : x, y);
-        if (node is null || from is null) return node;
+        // A node whose sockets depend on a dropdown (Trim: clip, video frames or audio samples) is set to the version that fits.
+        if (from is null) return _canvas.AddNodeForPlacement(pick.Key, x, y);
+        NodeViewModel? node;
+        using (_canvas.Editor.BeginGroup("Add node"))
+        {
+            node = _canvas.AddNode(pick.Key, from.IsInput ? x - NodeLayout.Width - 30 : x, y);
+            if (node is null) return null;
+            if (node.Definition is { } def && MatchingVariant(def, from) is { IsDefault: false } variant)
+                _canvas.Editor.SetSetting(node.Id, variant.SettingId!, variant.Value);
+        }
 
         // Connect to the first socket that fits; a node dropped on the input side is placed left of the point.
         var port = (from.IsInput ? node.Outputs : node.Inputs).FirstOrDefault(p => !p.IsDynamicAdd && (from.IsInput

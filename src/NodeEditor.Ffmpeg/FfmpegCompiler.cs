@@ -111,6 +111,37 @@ public sealed class FfmpegCompiler
     }
 
     /// <summary>
+    /// The numbers that only compiling can tell (the Trim node's Start time and End time), for every such socket that has a noodle on it:
+    /// what the editor shows in the fields, sliders and inspection nodes they feed. A node that cannot be worked out yet (nothing connected,
+    /// a length that is not known in Developer mode) simply has no entry; nothing is guessed.
+    /// </summary>
+    public IReadOnlyDictionary<(Guid Node, string Port), object?> RuntimeNumbers(Workflow workflow, CompileOptions? options = null)
+    {
+        options ??= new CompileOptions();
+        var result = new Dictionary<(Guid Node, string Port), object?>();
+        var wanted = new HashSet<(Guid Node, string Port)>();
+        foreach (var c in workflow.Connections)
+        {
+            var from = workflow.FindNode(c.FromNode);
+            var def = from is null ? null : _catalog.Find(from.TypeId);
+            if (from is null || def is null || def.IsValueNode) continue;
+            if (def.GetOutputs(SettingsReader.For(from, def)).FirstOrDefault(p => p.Id == c.FromPort) is { IsValue: true })
+                wanted.Add((c.FromNode, c.FromPort));
+        }
+        if (wanted.Count == 0) return result;
+        var session = new CompileSession(workflow, _catalog, _registry, options.Media);
+        foreach (var (node, port) in wanted)
+        {
+            try
+            {
+                if (session.Evaluate(node).TryGetValue(port, out var value) && value is NumberValue n) result[(node, port)] = n.Value;
+            }
+            catch (CompileException) { }          // not workable yet: the node that needs it says why when it is compiled
+        }
+        return result;
+    }
+
+    /// <summary>
     /// A copy of the workflow in which every output that has no folder or file name gets placeholders for them. The original is untouched,
     /// so nothing that is run or saved can ever contain a placeholder.
     /// </summary>

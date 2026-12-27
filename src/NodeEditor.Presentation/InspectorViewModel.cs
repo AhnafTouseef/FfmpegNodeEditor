@@ -65,7 +65,7 @@ public sealed class SettingViewModel : ObservableObject
         get
         {
             if (!IsDriven) return "";
-            try { return new Nodes.SettingsReaderProxy(_canvas.Catalog.Settings(_canvas.Workflow, _node.Node)).Text(Id) ?? ""; }
+            try { return new Nodes.SettingsReaderProxy(_canvas.SettingsOf(_node.Node)).Text(Id) ?? ""; }
             catch { return ""; }
         }
     }
@@ -92,7 +92,7 @@ public sealed class SettingViewModel : ObservableObject
     {
         if (Definition.ChoicesFrom is not { } from) return null;
         var media = Definition.ChoicesPort is { } port ? _canvas.InspectedInput(_node, port) : null;
-        return from(new DynamicChoiceContext(_canvas.Catalog.Settings(_canvas.Workflow, _node.Node), media, _canvas.Mode));
+        return from(new DynamicChoiceContext(_canvas.SettingsOf(_node.Node), media, _canvas.Mode));
     }
 
     /// <summary>Works out the dropdown options again. Returns true when the field changed shape, so the node's controls must be rebuilt.</summary>

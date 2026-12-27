@@ -50,12 +50,12 @@ public static class ValueGraph
     }
 
     /// <summary>Every value problem that belongs to this node: its own calculation, and values arriving at its fields that do not fit.</summary>
-    public static IReadOnlyList<ValueProblem> Problems(Workflow workflow, NodeCatalog catalog, NodeInstance node)
+    public static IReadOnlyList<ValueProblem> Problems(Workflow workflow, NodeCatalog catalog, NodeInstance node, IReadOnlyDictionary<(Guid Node, string Port), object?>? runtime = null)
     {
         var def = catalog.Find(node.TypeId);
         if (def is null) return Array.Empty<ValueProblem>();
         var problems = new List<ValueProblem>();
-        var evaluator = new Evaluator(workflow, catalog);
+        var evaluator = new Evaluator(workflow, catalog, runtime);
         evaluator.Overrides(node, def, problems);
         if (def.IsValueNode && evaluator.Eval(node).Problem is { } own && own.NodeId == node.Id && !problems.Contains(own)) problems.Add(own);
         return problems;

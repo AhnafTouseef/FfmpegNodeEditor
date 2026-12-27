@@ -328,7 +328,7 @@ public class SearchAndMenuTests
 
         var nodeMenu = c.BuildMenu(a.X + 20, a.Y + 10);
         Assert.DoesNotContain(nodeMenu, m => m.Header == "Preview this node");
-        Assert.Contains(nodeMenu, m => m.Header.StartsWith("View in a Viewer"));
+        Assert.Contains(nodeMenu, m => m.Header.StartsWith("View / inspect"));
         Assert.Contains(nodeMenu, m => m.Header == "Delete");
         Assert.False(nodeMenu.First(m => m.Header == "Align").IsEnabled);          // one node: nothing to align to
         Assert.True(a.IsSelected);                                                // the right-clicked node became the selection

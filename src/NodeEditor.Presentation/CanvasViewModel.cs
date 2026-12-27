@@ -28,7 +28,7 @@ public sealed partial class CanvasViewModel : ObservableObject
         Editor = editor; _catalog = catalog; Help = help; _media = media;
         help.Target = () => Workflow.Target;
         Editor.Changed += Refresh;
-        _media.Updated += () => UiInvoke(() => { Refresh(); Revalidate(); });   // the file's streams decide which sockets are drawn
+        _media.Updated += () => UiInvoke(() => { Refresh(); Revalidate(); MediaUpdated?.Invoke(); });   // the file's streams decide which sockets are drawn
         Refresh();
     }
 
@@ -46,6 +46,8 @@ public sealed partial class CanvasViewModel : ObservableObject
     public ValidationReport Report { get; private set; } = new();
 
     public event Action? SelectionChanged;
+    /// <summary>Raised after the streams or length of a file became known (what Trim's times and similar numbers depend on).</summary>
+    public event Action? MediaUpdated;
 
     /// <summary>Raised whenever anything the canvas draws has changed. A renderer just redraws.</summary>
     public event Action? Invalidated;
@@ -72,6 +74,7 @@ public sealed partial class CanvasViewModel : ObservableObject
 
     public void Refresh()
     {
+        _runtime = null;                                   // the numbers only compiling can tell are worked out again when next needed
         var desired = new List<NodeViewModel>();
         var existing = Nodes.ToDictionary(n => n.Id);
         foreach (var node in Workflow.Nodes)
@@ -105,6 +108,26 @@ public sealed partial class CanvasViewModel : ObservableObject
         if (Draft is not null) UpdatePortStates();
         Invalidate();
     }
+
+    private IReadOnlyDictionary<(Guid Node, string Port), object?>? _runtime;
+
+    /// <summary>
+    /// The numbers only the compiler can know (a Trim's Start time and End time) for every socket of that kind that has a noodle on it,
+    /// worked out from the files inspected so far. Cheap when no such noodle exists; recomputed after every change.
+    /// </summary>
+    public IReadOnlyDictionary<(Guid Node, string Port), object?> RuntimeNumbers
+    {
+        get
+        {
+            if (_runtime is not null) return _runtime;
+            try { return _runtime = new Ffmpeg.FfmpegCompiler(_catalog).RuntimeNumbers(Workflow, new Ffmpeg.CompileOptions { Media = _media, Capabilities = Environment.Capabilities }); }
+            catch { return _runtime = new Dictionary<(Guid Node, string Port), object?>(); }
+        }
+    }
+
+    /// <summary>The node's settings as they are now: what is typed, except where a socket brings a value (including a Trim's times).</summary>
+    public Core.Nodes.SettingsReader SettingsOf(NodeInstance node) =>
+        Workflow.IncomingTo(node.Id).Any() ? _catalog.Settings(Workflow, node, RuntimeNumbers) : _catalog.Settings(Workflow, node);
 
     /// <summary>The id of the dynamic add socket's stand-in port. No workflow connection ever uses it.</summary>
     internal const string DasId = "\u0001add";

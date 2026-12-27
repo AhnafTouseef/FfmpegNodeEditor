@@ -69,11 +69,11 @@ public sealed class LiveAnalysis : IDisposable
             try
             {
                 var wf = _canvas.Workflow;
-                var problem = Core.Values.ValueGraph.Problems(wf, _canvas.Catalog, n.Node).FirstOrDefault();
+                var problem = Core.Values.ValueGraph.Problems(wf, _canvas.Catalog, n.Node, _canvas.RuntimeNumbers).FirstOrDefault();
                 if (problem is not null) state = new AnalysisState(AnalysisPhase.Failed, "Cannot show it yet", new[] { problem.Message });
                 else
                 {
-                    var report = n.Definition!.Inspect(_canvas.Catalog.Settings(wf, n.Node));
+                    var report = n.Definition!.Inspect(_canvas.SettingsOf(n.Node));
                     var connected = wf.IncomingTo(n.Id, "value").Any();
                     state = report is null ? new AnalysisState(AnalysisPhase.Waiting, "Result", new[] { "Nothing to show." })
                           : new AnalysisState(connected ? AnalysisPhase.Ready : AnalysisPhase.Waiting, report.Title, report.Lines);

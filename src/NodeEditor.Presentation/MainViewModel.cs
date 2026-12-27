@@ -263,6 +263,7 @@ public sealed class MainViewModel : ObservableObject
         LiveAnalysis.Schedule();                          // inspection nodes in a project that was just opened measure themselves
         LiveWaveforms.Schedule();
 
+        canvas.MediaUpdated += () => LiveAnalysis.RefreshValueInspectors();          // a length that just became known fills in Trim's times
         canvas.Editor.Changed += () =>
         {
             StartViewerOnNewConnection(canvas);

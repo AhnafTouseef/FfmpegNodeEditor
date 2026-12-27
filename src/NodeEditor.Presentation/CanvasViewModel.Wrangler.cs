@@ -180,9 +180,17 @@ public sealed partial class CanvasViewModel
         if (node.Definition is null) return null;
         if (node.Definition.IsViewer) { _activeViewer = node.Id; Select(node); ViewerShown?.Invoke(node.Id); return node; }
 
+        if (node.Definition.IsValueInspector) { Select(node); return node; }
+        // A number, time or text socket has nothing to play: the same shortcut plugs it into the matching Inspect node instead.
+        if (port is { IsInput: false } valuePort && InspectorFor(valuePort.Type) is not null) return InspectValue(node, valuePort);
+
         var viewer = ActiveViewer;
         var target = ViewablePort(node, port, viewer?.Id);
-        if (target is null) { Status = $"{node.Title} has no picture or sound output to look at."; return null; }
+        if (target is null)
+        {
+            if (InspectValue(node, null) is { } inspected) return inspected;
+            Status = $"{node.Title} has no picture, sound or value output to look at."; return null;
+        }
 
         using (Editor.BeginGroup("View node"))
         {
@@ -202,5 +210,63 @@ public sealed partial class CanvasViewModel
         Status = $"Viewing {node.Title}: {target.Name}.";
         ViewerShown?.Invoke(viewer.Id);
         return Nodes.FirstOrDefault(n => n.Id == viewer.Id);
+    }
+
+    // ------------------------------------------------------------------ the Inspect nodes (a Viewer for numbers, times and text)
+
+    private readonly Dictionary<string, Guid> _activeInspectors = new();
+
+    /// <summary>The Inspect node that shows a socket of this type, or null when the type is not a plain value.</summary>
+    private static string? InspectorFor(SocketType type) => type.Form switch
+    {
+        DataForm.Number => InspectorNodes.NumberId,
+        DataForm.Time => InspectorNodes.TimeId,
+        DataForm.Text => InspectorNodes.TextId,
+        _ => null,
+    };
+
+    private NodeViewModel? InspectorOf(string typeId) =>
+        (_activeInspectors.TryGetValue(typeId, out var id) ? Nodes.FirstOrDefault(n => n.Id == id && n.TypeId == typeId) : null)
+        ?? Nodes.FirstOrDefault(n => n.TypeId == typeId);
+
+    /// <summary>
+    /// Ctrl+Shift+click on a number, time or text socket (or on a node that has such outputs and nothing to play): plugs it into the Inspect Number,
+    /// Inspect Time or Inspect Text node that fits, made beside the node if there is none, so its value shows at once. Like the Viewer, the node used
+    /// last is reused, and clicking the same node again moves on to its next value output.
+    /// </summary>
+    private NodeViewModel? InspectValue(NodeViewModel node, PortViewModel? port)
+    {
+        var candidates = node.Outputs.Where(o => !o.IsDynamicAdd && InspectorFor(o.Type) is not null).OrderBy(o => o.Index).ToList();
+        var target = port;
+        if (target is null)
+        {
+            if (candidates.Count == 0) return null;
+            target = candidates[0];
+            var shown = _activeInspectors.Values.SelectMany(id => Workflow.IncomingTo(id, "value")).FirstOrDefault(c => c.FromNode == node.Id);
+            if (shown is not null)
+            {
+                var at = candidates.FindIndex(o => o.Id == shown.FromPort);
+                if (at >= 0) target = candidates[(at + 1) % candidates.Count];
+            }
+        }
+        var typeId = InspectorFor(target.Type)!;
+        var inspector = InspectorOf(typeId);
+        using (Editor.BeginGroup("Inspect value"))
+        {
+            if (inspector is null)
+            {
+                var (ix, iy) = FreeSpaceBeside(node, 230, 130); var created = Editor.AddNode(typeId, ix, iy);
+                inspector = Nodes.FirstOrDefault(n => n.Id == created.Id);
+                if (inspector is null) { Refresh(); inspector = Nodes.FirstOrDefault(n => n.Id == created.Id); }
+            }
+            if (inspector is null) return null;
+            foreach (var old in Workflow.IncomingTo(inspector.Id, "value").ToList()) Editor.Disconnect(old.Id);
+            var result = Editor.TryConnect(node.Id, target.Id, inspector.Id, "value");
+            if (!result.Success) { Status = result.Problem?.Message ?? "That cannot be inspected."; return null; }
+        }
+        _activeInspectors[typeId] = inspector.Id;
+        Select(Nodes.First(n => n.Id == inspector.Id));
+        Status = $"Inspecting {node.Title}: {target.Name}.";
+        return Nodes.FirstOrDefault(n => n.Id == inspector.Id);
     }
 }

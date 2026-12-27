@@ -180,6 +180,9 @@ through its outputs). The Viewer's "Update when the graph changes" setting (on b
 keeping your place and whether it was playing. Sockets that take several noodles (the Viewer's Input, Mux's Streams) are drawn as
 **vertical pills**, and their noodles fan out along the pill in the order they were connected. Viewing needs Studio mode (it plays
 real files).
+On a number, time or text socket the same shortcut plugs it into an Inspect Number / Inspect Time / Inspect Text node (made beside
+the node if needed, and reused like the Viewer), so the value shows at once. A Trim's Start time and End time show their real
+values there and in any field they feed.
 
 **Mute** — **M** passes a node over: its first compatible input comes out of each output, validation skips it, and a muted
 output node writes nothing. Muted nodes are drawn dashed with "(muted)" in the title.
@@ -262,7 +265,7 @@ Press **F1** (or the **Keys** button) for this list inside the program.
 | Shift + drag a reroute point | pull a new line out of it (it keeps the same route); drop a point next to another of the same socket to join them |
 | F5 | play the Viewer again from the start (also the Preview button in the Preview tab and in the Viewer's title bar) |
 | Ctrl + right-drag | cut lines |
-| Ctrl+Shift+click | look at a node or socket in a Viewer |
+| Ctrl+Shift+click | look at a node or socket: a Viewer for pictures and sound, the matching Inspect node for a number, time or text socket |
 | Ctrl+J, Ctrl+G, Alt+P | frame the selection, take it out of its frame |
 | Home, Numpad . (or `.`) | fit everything, fit the selection |
 | N | show / hide the properties panel |

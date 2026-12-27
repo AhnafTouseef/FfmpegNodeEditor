@@ -51,7 +51,7 @@ public sealed partial class CanvasViewModel
     public RampState? RampOf(NodeViewModel node)
     {
         if (node.Definition is not NodeDef { Ramp: { } ramp } || node.RampMode is not { } mode) return null;
-        var reader = _catalog.Settings(Workflow, node.Node);          // with whatever the sockets bring in
+        var reader = SettingsOf(node.Node);          // with whatever the sockets bring in
         var (lockStart, lockEnd) = LockedMarkers(node, ramp, mode);
         if (mode == "normalized")
         {

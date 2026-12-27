@@ -458,7 +458,7 @@ public sealed partial class CanvasViewModel
         {
             new(node.Collapsed && !many ? "Expand  (H)" : many && SelectedNodes.All(n => n.Collapsed) ? "Expand  (H)" : "Collapse  (H)", ToggleCollapseSelection),
             new(SelectedNodes.All(n => n.IsMuted) ? "Unmute  (M)" : "Mute  (M)", ToggleMuteSelection),
-            new("View in a Viewer  (Ctrl+Shift+click)", () => ViewNode(node), !node.IsUnknown && !many),
+            new("View / inspect  (Ctrl+Shift+click)", () => ViewNode(node), !node.IsUnknown && !many),
             new("Rename…", () => RenameNodeRequested?.Invoke(node), !many),
             MenuEntry.Separator,
             new(many ? $"Duplicate {_selected.Count} nodes  (Shift+D)" : "Duplicate  (Shift+D)", () => DuplicateSelection()),

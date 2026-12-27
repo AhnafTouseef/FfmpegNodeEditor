@@ -93,7 +93,7 @@ public sealed class NodeBodyView : Border
     public void RefreshRoller(bool first = false)
     {
         if (_roller is null || _rollerCommitting || _node.Definition is not NodeEditor.Core.Nodes.NodeDef { Roller: { } def }) return;
-        var reader = _vm.Catalog.Settings(_vm.Workflow, _node.Node);
+        var reader = _vm.SettingsOf(_node.Node);
         var fps = reader.OptionalDouble(def.Fps) is > 0 ? reader.OptionalDouble(def.Fps) : null;
         var frames = reader.OptionalDouble(def.Frames) ?? 0;
         var t = (reader.OptionalDouble(def.Hours) ?? 0) * 3600 + (reader.OptionalDouble(def.Minutes) ?? 0) * 60 + (reader.OptionalDouble(def.Seconds) ?? 0)

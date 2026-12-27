@@ -1,3 +1,4 @@
+using NodeEditor.Core.Nodes;
 using NodeEditor.Core.Graph;
 using NodeEditor.Core.Sockets;
 
@@ -34,7 +35,7 @@ public sealed partial class CanvasViewModel
 
     /// <summary>The line a single, unconnected node being moved would be inserted into if it were dropped now.</summary>
     public ConnectionViewModel? InsertTarget { get; private set; }
-    private (string In, string Out)? _insertPorts;
+    private (string In, string Out, PortVariants.Variant Variant)? _insertPorts;
 
     private void UpdateInsertTarget()
     {
@@ -73,14 +74,18 @@ public sealed partial class CanvasViewModel
         return best;
     }
 
-    private static (string In, string Out)? FindInsertPorts(NodeViewModel node, ConnectionViewModel c)
+    private static (string In, string Out, PortVariants.Variant Variant)? FindInsertPorts(NodeViewModel node, ConnectionViewModel c)
     {
         var from = c.From!; var to = c.To!;
         var input = node.Inputs.Where(p => p.IsShown && !p.IsDynamicAdd && SocketCompatibility.Check(from.Type, p.Type).IsCompatible)
             .OrderBy(p => p.Type.Equals(from.Type) ? 0 : 1).FirstOrDefault();
         var output = node.Outputs.Where(p => p.IsShown && !p.IsDynamicAdd && SocketCompatibility.Check(p.Type, to.Type).IsCompatible)
             .OrderBy(p => p.Type.Equals(to.Type) ? 0 : 1).FirstOrDefault();
-        return input is null || output is null ? null : (input.Id, output.Id);
+        if (input is not null && output is not null) return (input.Id, output.Id, PortVariants.Variant.Default);
+        // A node whose sockets depend on a dropdown (Trim) can still go into this line once it is set to the version that fits.
+        if (node.Definition is { } def && PortVariants.FindBetween(def, from.Type, to.Type) is { } fit && !fit.Variant.IsDefault)
+            return (fit.In.Id, fit.Out.Id, fit.Variant);
+        return null;
     }
 
     /// <summary>Forget the line a carried node was about to be inserted into (the carry was cancelled).</summary>
@@ -104,6 +109,7 @@ public sealed partial class CanvasViewModel
         if (target is null || ports is null || _moveOrigin is not { Count: 1 }) return;
         var nodeId = _moveOrigin.Keys.First();
         var (fromId, toId) = (target.Connection.FromNode, target.Connection.ToNode);
+        if (!ports.Value.Variant.IsDefault) Editor.SetSetting(nodeId, ports.Value.Variant.SettingId!, ports.Value.Variant.Value);
         if (Editor.InsertNodeOnConnection(nodeId, target.Id, ports.Value.In, ports.Value.Out))
         {
             var pushed = AutoOffsetAround(nodeId, fromId, toId);
