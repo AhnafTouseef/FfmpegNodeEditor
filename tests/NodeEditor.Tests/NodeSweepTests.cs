@@ -203,6 +203,7 @@ public class NodeSweepTests
             var silentRun = Environment.GetEnvironmentVariable("SWEEP_SOURCE") == "noaudio";
             if (silentRun && (def.TypeId is ClipAudio or ClipCompose or ClipReplaceAudio || NeedsAudio(def))) continue;                                  // needs a live server
             if (ValueNodes.AllIds.Contains(def.TypeId)) continue;     // value nodes are covered elsewhere
+            if (FilterNodes.NodeIds.Contains(def.TypeId)) continue;   // 125 filters: each one is run by FilterRealRunTests instead
             if (def.TypeId is ExtendedNodeIds.CombineData or ExtendedNodeIds.CombineAttachments) continue;   // the test file has no data/attachment streams; covered in DynamicSocketTests
 
             var node0 = Fx.Catalog.CreateNode(def.TypeId);

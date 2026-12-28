@@ -36,7 +36,10 @@ public sealed class PortViewModel : ObservableObject
     public bool IsInput { get; }
 
     public string Id => Definition.Id;
-    public string Name => Definition.DisplayName;
+    /// <summary>What the socket is called: the name the user gave it, or its own.</summary>
+    public string Name => !IsDynamicAdd && Owner.Node.PortNames.TryGetValue(Definition.Id, out var custom) && custom.Length > 0 ? custom : Definition.DisplayName;
+    /// <summary>True when the user renamed this socket.</summary>
+    public bool IsRenamed => Name != Definition.DisplayName;
     public SocketType Type => Definition.Type;
     public string TypeName => Definition.Type.DisplayName;
     public bool IsOptional => Definition.Optional;
@@ -102,6 +105,8 @@ public sealed class NodeViewModel : ObservableObject
     public bool IsUnknown => Definition is null;
 
     public string TypeId => Node.TypeId;
+    /// <summary>The body colour the user chose ("#RRGGBB"), or null for the standard one. The header keeps its own colour.</summary>
+    public string? BodyColor => Node.Color;
     public string Category => Definition?.Category.Display() ?? "Unknown";
     public string Title { get => _title; internal set => Set(ref _title, value); }
     public string TypeName => Definition?.DisplayName ?? Node.TypeId;
@@ -110,7 +115,7 @@ public sealed class NodeViewModel : ObservableObject
     public double X { get => _x; internal set { if (Set(ref _x, value)) Raise(nameof(Right)); } }
     public double Y { get => _y; internal set { if (Set(ref _y, value)) Raise(nameof(Bottom)); } }
     /// <summary>The width the user gave the node, or the standard width.</summary>
-    public double StoredWidth => Node.Width is { } w ? NodeSizing.Clamp(w) : NodeSizing.DefaultWidth;
+    public double StoredWidth => Node.Width is { } w ? NodeSizing.Clamp(w) : NodeSizing.Clamp(Definition?.PreferredWidth ?? NodeSizing.DefaultWidth);
     public double Width => Collapsed ? Math.Min(StoredWidth, NodeLayout.CollapsedWidth) : StoredWidth;
 
     /// <summary>Collapsed: only the title and the connected sockets are shown.</summary>
@@ -135,7 +140,10 @@ public sealed class NodeViewModel : ObservableObject
     internal string SettingsStamp { get; set; } = "";
 
     /// <summary>The height of the settings area inside the node: ordinary settings, then a heading and (when open) the advanced ones.</summary>
-    public double BodyHeight => Collapsed ? 0 :
+    public double BodyHeight => Collapsed ? 0 : ExpandedBodyHeight;
+
+    /// <summary>The height the settings need when shown (the properties panel shows them even while the node is collapsed).</summary>
+    public double ExpandedBodyHeight =>
         TopWidgetHeight + ResultHeight + PrimarySettings.Count * NodeLayout.SettingRowHeight
         + (AdvancedSettings.Count > 0 ? NodeLayout.SectionHeight + (AdvancedOpen ? AdvancedSettings.Count * NodeLayout.SettingRowHeight : 0) : 0);
 

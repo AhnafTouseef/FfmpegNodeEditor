@@ -120,5 +120,5 @@ public sealed partial class CanvasViewModel
     public void EndResize() { _resizeScope?.Dispose(); _resizeScope = null; }
 
     /// <summary>Puts a node back to the standard width.</summary>
-    public void ResetWidth(NodeViewModel node) => Editor.ResizeNode(node.Id, NodeSizing.DefaultWidth);
+    public void ResetWidth(NodeViewModel node) => Editor.ResizeNode(node.Id, node.Definition?.PreferredWidth ?? NodeSizing.DefaultWidth);
 }

@@ -49,6 +49,7 @@ public sealed partial class MainWindow : Window
         _vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.Canvas)) AttachNodeControls(); };
         _vm.RenameNodeRequested += n => Dispatcher.UIThread.Post(() => { this.FindControl<TextBox>("LabelBox")?.Focus(); });
         WireMenus();
+        WirePanel();
         _vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.Preview)) AttachPreview(); };
         HookExecution();
         _vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.Execution)) HookExecution(); };
@@ -82,7 +83,7 @@ public sealed partial class MainWindow : Window
         _vm.Execution.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(ExecutionViewModel.LastAnalysis) && _vm.Execution.LastAnalysis is not null)
-                Dispatcher.UIThread.Post(() => { if (this.FindControl<TabControl>("BottomTabs") is { } tabs) tabs.SelectedIndex = tabs.ItemCount - 1; });
+                Dispatcher.UIThread.Post(() => { OpenDock(); if (this.FindControl<TabControl>("BottomTabs") is { } tabs) tabs.SelectedIndex = tabs.ItemCount - 1; });
         };
     }
 
@@ -154,6 +155,7 @@ public sealed partial class MainWindow : Window
 
     private void ShowPreviewTab()
     {
+        OpenDock();
         if (this.FindControl<TabControl>("BottomTabs") is { } tabs) tabs.SelectedIndex = 0;
     }
 
@@ -167,7 +169,15 @@ public sealed partial class MainWindow : Window
 
     /// <summary>True while the keyboard belongs to something that edits text: then Ctrl+A, Ctrl+Z, Delete and the like are for that text, not for the graph.</summary>
     private bool TypingInText(KeyEventArgs e) =>
-        e.Source is TextBox || FocusManager?.GetFocusedElement() is TextBox;
+        IsTextTarget(e.Source) || IsTextTarget(FocusManager?.GetFocusedElement());
+
+    /// <summary>True for a control that takes typing (or arrow / letter keys itself), or anything inside one: a text box's inner parts count too.</summary>
+    internal static bool IsTextTarget(object? target)
+    {
+        for (var v = target as Visual; v is not null; v = v.GetVisualParent())
+            if (v is TextBox or ComboBox or Slider or NumericUpDown or SelectableTextBlock or AutoCompleteBox or RollerWheel or TimeRoller) return true;
+        return false;
+    }
 
     /// <summary>The graph's editing keys, which only apply when no text box is being typed in.</summary>
     private bool HandleGraphKey(KeyEventArgs e)
@@ -194,7 +204,7 @@ public sealed partial class MainWindow : Window
         base.OnKeyDown(e);
         if (HandleGraphKey(e)) return;
         if (await HandlePlayerKeyAsync(e)) return;
-        if (!e.Handled && _vm.Preview.HasMedia && e.Source is not (TextBox or ComboBox or Slider))
+        if (!e.Handled && _vm.Preview.HasMedia && !TypingInText(e))
         {
             switch (e.Key)
             {
@@ -203,7 +213,7 @@ public sealed partial class MainWindow : Window
                 case Key.OemPeriod: e.Handled = true; await _vm.Preview.StepAsync(1); return;
             }
         }
-        if (e.Key == Key.N && e.KeyModifiers == KeyModifiers.None && !e.Handled && e.Source is not (TextBox or ComboBox or Slider))
+        if (e.Key == Key.N && e.KeyModifiers == KeyModifiers.None && !e.Handled && !TypingInText(e))
         { e.Handled = true; _vm.ToggleSidebar(); return; }
         if (e.Key == Key.N && e.KeyModifiers == KeyModifiers.Control) { e.Handled = true; OnNew(null, new RoutedEventArgs()); return; }
         if (e.Key == Key.O && e.KeyModifiers == KeyModifiers.Control) { e.Handled = true; OnOpen(null, new RoutedEventArgs()); return; }
@@ -293,7 +303,7 @@ public sealed partial class MainWindow : Window
         _vm.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(MainViewModel.ModeName) && _vm.IsDeveloperMode)
-                Dispatcher.UIThread.Post(() => { if (this.FindControl<TabControl>("BottomTabs") is { } tabs) tabs.SelectedItem = this.FindControl<TabItem>("CommandTab"); });
+                Dispatcher.UIThread.Post(() => { OpenDock(); if (this.FindControl<TabControl>("BottomTabs") is { } tabs) tabs.SelectedItem = this.FindControl<TabItem>("CommandTab"); });
         };
     }
 
@@ -499,11 +509,6 @@ public sealed partial class MainWindow : Window
     {
         var dialog = new SettingsWindow(_vm.SettingsPanel);
         await dialog.ShowDialog(this);
-    }
-
-    private void OnRemoveSocket(object? sender, RoutedEventArgs e)
-    {
-        if ((sender as Control)?.DataContext is SocketItem item) item.Remove();
     }
 
     private void OnBrowsePath(object? sender, RoutedEventArgs e)

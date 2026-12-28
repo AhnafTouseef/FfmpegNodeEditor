@@ -159,7 +159,19 @@ public enum ColorStyle
     Hex6,
 }
 
-public sealed record ChoiceOption(string Value, string Label, string? Help = null);
+public sealed record ChoiceOption(string Value, string Label, string? Help = null)
+{
+    /// <summary>Full documentation for this entry (a filter in a filter dropdown, say). Becomes the entry's What / Why / When / example text.</summary>
+    public ChoiceDetail? Detail { get; init; }
+}
+
+/// <summary>The long form of a dropdown entry's documentation.</summary>
+public sealed record ChoiceDetail(string What, string Why, string WhenToUse)
+{
+    public string? Example { get; init; }
+    /// <summary>The FFmpeg names behind the entry, for people who want to see what is really being run.</summary>
+    public IReadOnlyList<string> FfmpegOptions { get; init; } = Array.Empty<string>();
+}
 
 /// <summary>What a setting's dynamic options may depend on: the node's settings and the inspected file (null when it is unknown, as in Developer mode).</summary>
 public sealed record DynamicChoiceContext(SettingsReader Settings, NodeEditor.Media.MediaInfo? Media, WorkflowMode Mode);
@@ -478,6 +490,9 @@ public abstract class NodeDefinition
     public virtual NodeHelp? Help => null;
     public virtual IReadOnlyList<SettingDefinition> Settings => Array.Empty<SettingDefinition>();
 
+    /// <summary>Width a new node of this type starts with, when the standard width is too narrow for its labels. Null means the standard width.</summary>
+    public virtual double? PreferredWidth => null;
+
     /// <summary>Input sockets. May depend on settings (e.g. a concatenate node with N inputs).</summary>
     public abstract IReadOnlyList<PortDefinition> GetInputs(SettingsReader settings);
     public abstract IReadOnlyList<PortDefinition> GetOutputs(SettingsReader settings);
@@ -602,6 +617,8 @@ public sealed class NodeDef : NodeDefinition
 
     public override NodeHelp? Help => HelpText;
     public override IReadOnlyList<SettingDefinition> Settings => SettingList;
+    public double? PreferredWidthValue { get; init; }
+    public override double? PreferredWidth => PreferredWidthValue;
     public override IReadOnlyList<string> Keywords => KeywordList;
     public override bool IsSink => Sink;
     public override bool IsViewer => Viewer;

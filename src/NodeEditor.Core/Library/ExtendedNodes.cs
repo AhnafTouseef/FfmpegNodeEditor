@@ -761,7 +761,7 @@ public static class ExtendedNodes
             HelpText = new NodeHelp("Applies any FFmpeg video filter that has no node of its own.",
                 "The text is inserted into the filter graph as written, between the node before and the node after.",
                 "FFmpeg has hundreds of filters. This keeps them all reachable without waiting for a dedicated node.",
-                "Use it for effects such as vignette, lut3d, noise, tblend or interpolation (minterpolate), when you know the filter.")
+                "Look in the Filter nodes first (Color & Tone, Sharpness & Noise, Geometry, Style & Effects, Key & Isolate, Time & Frames): they list 100+ filters with every setting explained. Use this node only for a filter or a combination they do not offer.")
             { Limitations = new[] { "The text is not understood by the editor; mistakes only show when FFmpeg runs. A single chain only (no [labels] or semicolons)." } },
             Validator = ctx => ValidateCustomFilter(ctx),
         });
@@ -790,7 +790,7 @@ public static class ExtendedNodes
             {
                 var name = part.Split('=')[0].Trim();
                 if (name.Length > 0 && !caps.HasFilter(name))
-                    ctx.Error("FILTER_UNAVAILABLE", $"The FFmpeg installed on this machine does not have a filter called '{name}'.",
+                    ctx.Error("FILTER_UNAVAILABLE", $"{caps.Describe()} does not have a filter called '{name}'.",
                         "Check the spelling, or install an FFmpeg build that includes it.", "filter");
             }
         }
@@ -913,7 +913,7 @@ public static class ExtendedNodes
             InputPorts = new[] { SamplesIn() }, OutputPorts = new[] { SamplesOut() },
             SettingList = new[] { Filter("filter", "Filter", "acompressor", "An FFmpeg audio filter chain, for example acompressor or aecho=0.8:0.9:500:0.3. Separate several filters with commas.") },
             HelpText = new NodeHelp("Applies any FFmpeg audio filter that has no node of its own.", "The text is inserted into the filter graph as written.",
-                "FFmpeg has a large audio toolbox (compressors, echo, equalizers). This keeps all of it reachable.", "Use it for acompressor, aecho, equalizer, afftdn (noise reduction) and similar when you know the filter.")
+                "FFmpeg has a large audio toolbox (compressors, echo, equalizers). This keeps all of it reachable.", "Look in the audio Filter nodes first (Dynamics, Equalizer & Filter, Audio Effects, Cleanup, Speed & Pitch, Channels): they list the common filters with every setting explained. Use this node only for one they do not offer.")
             { Limitations = new[] { "The text is not understood by the editor; mistakes only show when FFmpeg runs. A single chain only." } },
             Validator = ctx => ValidateCustomFilter(ctx),
         });
@@ -956,7 +956,7 @@ public static class ExtendedNodes
             Validator = ctx =>
             {
                 if (ctx.Mode == WorkflowMode.Local && ctx.Environment.Capabilities is { } caps && !caps.HasFilter("subtitles"))
-                    ctx.Error("FILTER_UNAVAILABLE", "The FFmpeg installed on this machine has no 'subtitles' filter (it was built without libass).",
+                    ctx.Error("FILTER_UNAVAILABLE", $"{caps.Describe()} has no 'subtitles' filter (it was built without libass).",
                         "Install an FFmpeg build that includes libass (most full builds do).");
                 foreach (var id in new[] { "primaryColor", "outlineColor" })
                 {

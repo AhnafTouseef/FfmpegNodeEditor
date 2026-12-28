@@ -266,7 +266,9 @@ internal static class GraphUxWindowTests
 
         // ---- toolbar: align, snap toggle, minimap toggle exist
         var texts = window.GetVisualDescendants().OfType<Control>().Select(x => (x as ContentControl)?.Content as string).Where(t => t is not null).ToList();
-        Check(texts.Contains("Arrange ▾") && texts.Contains("Fit") && texts.Contains("Snap to grid") && texts.Contains("Minimap"), "the toolbar has Arrange, Snap to grid, Minimap and Fit");
+        var viewMenu = (window.FindControl<Button>("ViewButton")!.Flyout as MenuFlyout)!.Items.OfType<MenuItem>().Select(m => m.Header as string).ToList();
+        Check(texts.Contains("File ▾") && texts.Contains("Arrange ▾") && texts.Contains("View ▾"), "the toolbar is grouped into File, Arrange and View");
+        Check(viewMenu.Contains("Snap to grid") && viewMenu.Contains("Minimap") && viewMenu.Contains("Fit all") && viewMenu.Contains("Properties panel"), "the View menu holds Snap to grid, Minimap, Fit and the panels");
 
         // ---- the Ask panel
         var enc = vm.Canvas.AddNode("encode.video", 900, 380)!;

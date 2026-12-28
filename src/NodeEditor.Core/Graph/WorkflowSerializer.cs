@@ -65,6 +65,8 @@ public static class WorkflowSerializer
         public bool? AdvancedOpen { get; set; }
         public bool? Collapsed { get; set; }
         public bool? Muted { get; set; }
+        public string? Color { get; set; }
+        public Dictionary<string, string>? PortNames { get; set; }
         public Dictionary<string, JsonElement> Settings { get; set; } = new();
     }
 
@@ -101,6 +103,8 @@ public static class WorkflowSerializer
                 AdvancedOpen = n.AdvancedOpen ? true : null,
                 Collapsed = n.Collapsed ? true : null,
                 Muted = n.Muted ? true : null,
+                Color = n.Color,
+                PortNames = n.PortNames.Count > 0 ? new Dictionary<string, string>(n.PortNames) : null,
                 Settings = n.Settings.ToDictionary(
                     kv => kv.Key,
                     kv => JsonSerializer.SerializeToElement(kv.Value, Options)),
@@ -153,6 +157,8 @@ public static class WorkflowSerializer
                 AdvancedOpen = n.AdvancedOpen == true,
                 Collapsed = n.Collapsed == true,
                 Muted = n.Muted == true,
+                Color = NodeColors.Normalize(n.Color),
+                PortNames = n.PortNames is null ? new() : new Dictionary<string, string>(n.PortNames),
                 Settings = n.Settings.ToDictionary(kv => kv.Key, kv => SettingValue.Normalize(kv.Value)),
             });
         }

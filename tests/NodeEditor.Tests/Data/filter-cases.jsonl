@@ -1,0 +1,1709 @@
+{"filter": "curves", "label": "defaults", "set": {}, "chain": "curves"}
+{"filter": "curves", "label": "preset=none", "set": {}, "chain": "curves"}
+{"filter": "curves", "label": "preset=color_negative", "set": {"preset": "color_negative"}, "chain": "curves=preset=color_negative"}
+{"filter": "curves", "label": "preset=cross_process", "set": {"preset": "cross_process"}, "chain": "curves=preset=cross_process"}
+{"filter": "curves", "label": "preset=darker", "set": {"preset": "darker"}, "chain": "curves=preset=darker"}
+{"filter": "curves", "label": "preset=increase_contrast", "set": {"preset": "increase_contrast"}, "chain": "curves=preset=increase_contrast"}
+{"filter": "curves", "label": "preset=lighter", "set": {"preset": "lighter"}, "chain": "curves=preset=lighter"}
+{"filter": "curves", "label": "preset=linear_contrast", "set": {"preset": "linear_contrast"}, "chain": "curves=preset=linear_contrast"}
+{"filter": "curves", "label": "preset=medium_contrast", "set": {"preset": "medium_contrast"}, "chain": "curves=preset=medium_contrast"}
+{"filter": "curves", "label": "preset=negative", "set": {"preset": "negative"}, "chain": "curves=preset=negative"}
+{"filter": "curves", "label": "preset=strong_contrast", "set": {"preset": "strong_contrast"}, "chain": "curves=preset=strong_contrast"}
+{"filter": "curves", "label": "preset=vintage", "set": {"preset": "vintage"}, "chain": "curves=preset=vintage"}
+{"filter": "curves", "label": "interp=natural", "set": {}, "chain": "curves"}
+{"filter": "curves", "label": "interp=pchip", "set": {"interp": "pchip"}, "chain": "curves=interp=pchip"}
+{"filter": "curves", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "curves=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "colorlevels", "label": "defaults", "set": {}, "chain": "colorlevels"}
+{"filter": "colorlevels", "label": "rimin@min=-1", "set": {"rimin": -1}, "chain": "colorlevels=rimin=-1"}
+{"filter": "colorlevels", "label": "rimin@max=1", "set": {"rimin": 1}, "chain": "colorlevels=rimin=1"}
+{"filter": "colorlevels", "label": "gimin@min=-1", "set": {"gimin": -1}, "chain": "colorlevels=gimin=-1"}
+{"filter": "colorlevels", "label": "gimin@max=1", "set": {"gimin": 1}, "chain": "colorlevels=gimin=1"}
+{"filter": "colorlevels", "label": "bimin@min=-1", "set": {"bimin": -1}, "chain": "colorlevels=bimin=-1"}
+{"filter": "colorlevels", "label": "bimin@max=1", "set": {"bimin": 1}, "chain": "colorlevels=bimin=1"}
+{"filter": "colorlevels", "label": "rimax@min=-1", "set": {"rimax": -1}, "chain": "colorlevels=rimax=-1"}
+{"filter": "colorlevels", "label": "rimax@max=1", "set": {}, "chain": "colorlevels"}
+{"filter": "colorlevels", "label": "gimax@min=-1", "set": {"gimax": -1}, "chain": "colorlevels=gimax=-1"}
+{"filter": "colorlevels", "label": "gimax@max=1", "set": {}, "chain": "colorlevels"}
+{"filter": "colorlevels", "label": "bimax@min=-1", "set": {"bimax": -1}, "chain": "colorlevels=bimax=-1"}
+{"filter": "colorlevels", "label": "bimax@max=1", "set": {}, "chain": "colorlevels"}
+{"filter": "colorlevels", "label": "romin@min=0", "set": {}, "chain": "colorlevels"}
+{"filter": "colorlevels", "label": "romin@max=1", "set": {"romin": 1}, "chain": "colorlevels=romin=1"}
+{"filter": "colorlevels", "label": "gomin@min=0", "set": {}, "chain": "colorlevels"}
+{"filter": "colorlevels", "label": "gomin@max=1", "set": {"gomin": 1}, "chain": "colorlevels=gomin=1"}
+{"filter": "colorlevels", "label": "bomin@min=0", "set": {}, "chain": "colorlevels"}
+{"filter": "colorlevels", "label": "bomin@max=1", "set": {"bomin": 1}, "chain": "colorlevels=bomin=1"}
+{"filter": "colorlevels", "label": "romax@min=0", "set": {"romax": 0}, "chain": "colorlevels=romax=0"}
+{"filter": "colorlevels", "label": "romax@max=1", "set": {}, "chain": "colorlevels"}
+{"filter": "colorlevels", "label": "gomax@min=0", "set": {"gomax": 0}, "chain": "colorlevels=gomax=0"}
+{"filter": "colorlevels", "label": "gomax@max=1", "set": {}, "chain": "colorlevels"}
+{"filter": "colorlevels", "label": "bomax@min=0", "set": {"bomax": 0}, "chain": "colorlevels=bomax=0"}
+{"filter": "colorlevels", "label": "bomax@max=1", "set": {}, "chain": "colorlevels"}
+{"filter": "colorlevels", "label": "preserve=none", "set": {}, "chain": "colorlevels"}
+{"filter": "colorlevels", "label": "preserve=lum", "set": {"preserve": "lum"}, "chain": "colorlevels=preserve=lum"}
+{"filter": "colorlevels", "label": "preserve=max", "set": {"preserve": "max"}, "chain": "colorlevels=preserve=max"}
+{"filter": "colorlevels", "label": "preserve=avg", "set": {"preserve": "avg"}, "chain": "colorlevels=preserve=avg"}
+{"filter": "colorlevels", "label": "preserve=sum", "set": {"preserve": "sum"}, "chain": "colorlevels=preserve=sum"}
+{"filter": "colorlevels", "label": "preserve=nrm", "set": {"preserve": "nrm"}, "chain": "colorlevels=preserve=nrm"}
+{"filter": "colorlevels", "label": "preserve=pwr", "set": {"preserve": "pwr"}, "chain": "colorlevels=preserve=pwr"}
+{"filter": "colorlevels", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "colorlevels=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "colorbalance", "label": "defaults", "set": {}, "chain": "colorbalance"}
+{"filter": "colorbalance", "label": "rs@min=-1", "set": {"rs": -1}, "chain": "colorbalance=rs=-1"}
+{"filter": "colorbalance", "label": "rs@max=1", "set": {"rs": 1}, "chain": "colorbalance=rs=1"}
+{"filter": "colorbalance", "label": "gs@min=-1", "set": {"gs": -1}, "chain": "colorbalance=gs=-1"}
+{"filter": "colorbalance", "label": "gs@max=1", "set": {"gs": 1}, "chain": "colorbalance=gs=1"}
+{"filter": "colorbalance", "label": "bs@min=-1", "set": {"bs": -1}, "chain": "colorbalance=bs=-1"}
+{"filter": "colorbalance", "label": "bs@max=1", "set": {"bs": 1}, "chain": "colorbalance=bs=1"}
+{"filter": "colorbalance", "label": "rm@min=-1", "set": {"rm": -1}, "chain": "colorbalance=rm=-1"}
+{"filter": "colorbalance", "label": "rm@max=1", "set": {"rm": 1}, "chain": "colorbalance=rm=1"}
+{"filter": "colorbalance", "label": "gm@min=-1", "set": {"gm": -1}, "chain": "colorbalance=gm=-1"}
+{"filter": "colorbalance", "label": "gm@max=1", "set": {"gm": 1}, "chain": "colorbalance=gm=1"}
+{"filter": "colorbalance", "label": "bm@min=-1", "set": {"bm": -1}, "chain": "colorbalance=bm=-1"}
+{"filter": "colorbalance", "label": "bm@max=1", "set": {"bm": 1}, "chain": "colorbalance=bm=1"}
+{"filter": "colorbalance", "label": "rh@min=-1", "set": {"rh": -1}, "chain": "colorbalance=rh=-1"}
+{"filter": "colorbalance", "label": "rh@max=1", "set": {"rh": 1}, "chain": "colorbalance=rh=1"}
+{"filter": "colorbalance", "label": "gh@min=-1", "set": {"gh": -1}, "chain": "colorbalance=gh=-1"}
+{"filter": "colorbalance", "label": "gh@max=1", "set": {"gh": 1}, "chain": "colorbalance=gh=1"}
+{"filter": "colorbalance", "label": "bh@min=-1", "set": {"bh": -1}, "chain": "colorbalance=bh=-1"}
+{"filter": "colorbalance", "label": "bh@max=1", "set": {"bh": 1}, "chain": "colorbalance=bh=1"}
+{"filter": "colorbalance", "label": "pl=True", "set": {"pl": true}, "chain": "colorbalance=pl=1"}
+{"filter": "colorbalance", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "colorbalance=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "colorchannelmixer", "label": "defaults", "set": {}, "chain": "colorchannelmixer"}
+{"filter": "colorchannelmixer", "label": "rr@min=-2", "set": {"rr": -2}, "chain": "colorchannelmixer=rr=-2"}
+{"filter": "colorchannelmixer", "label": "rr@max=2", "set": {"rr": 2}, "chain": "colorchannelmixer=rr=2"}
+{"filter": "colorchannelmixer", "label": "rg@min=-2", "set": {"rg": -2}, "chain": "colorchannelmixer=rg=-2"}
+{"filter": "colorchannelmixer", "label": "rg@max=2", "set": {"rg": 2}, "chain": "colorchannelmixer=rg=2"}
+{"filter": "colorchannelmixer", "label": "rb@min=-2", "set": {"rb": -2}, "chain": "colorchannelmixer=rb=-2"}
+{"filter": "colorchannelmixer", "label": "rb@max=2", "set": {"rb": 2}, "chain": "colorchannelmixer=rb=2"}
+{"filter": "colorchannelmixer", "label": "ra@min=-2", "set": {"ra": -2}, "chain": "colorchannelmixer=ra=-2"}
+{"filter": "colorchannelmixer", "label": "ra@max=2", "set": {"ra": 2}, "chain": "colorchannelmixer=ra=2"}
+{"filter": "colorchannelmixer", "label": "gr@min=-2", "set": {"gr": -2}, "chain": "colorchannelmixer=gr=-2"}
+{"filter": "colorchannelmixer", "label": "gr@max=2", "set": {"gr": 2}, "chain": "colorchannelmixer=gr=2"}
+{"filter": "colorchannelmixer", "label": "gg@min=-2", "set": {"gg": -2}, "chain": "colorchannelmixer=gg=-2"}
+{"filter": "colorchannelmixer", "label": "gg@max=2", "set": {"gg": 2}, "chain": "colorchannelmixer=gg=2"}
+{"filter": "colorchannelmixer", "label": "gb@min=-2", "set": {"gb": -2}, "chain": "colorchannelmixer=gb=-2"}
+{"filter": "colorchannelmixer", "label": "gb@max=2", "set": {"gb": 2}, "chain": "colorchannelmixer=gb=2"}
+{"filter": "colorchannelmixer", "label": "ga@min=-2", "set": {"ga": -2}, "chain": "colorchannelmixer=ga=-2"}
+{"filter": "colorchannelmixer", "label": "ga@max=2", "set": {"ga": 2}, "chain": "colorchannelmixer=ga=2"}
+{"filter": "colorchannelmixer", "label": "br@min=-2", "set": {"br": -2}, "chain": "colorchannelmixer=br=-2"}
+{"filter": "colorchannelmixer", "label": "br@max=2", "set": {"br": 2}, "chain": "colorchannelmixer=br=2"}
+{"filter": "colorchannelmixer", "label": "bg@min=-2", "set": {"bg": -2}, "chain": "colorchannelmixer=bg=-2"}
+{"filter": "colorchannelmixer", "label": "bg@max=2", "set": {"bg": 2}, "chain": "colorchannelmixer=bg=2"}
+{"filter": "colorchannelmixer", "label": "bb@min=-2", "set": {"bb": -2}, "chain": "colorchannelmixer=bb=-2"}
+{"filter": "colorchannelmixer", "label": "bb@max=2", "set": {"bb": 2}, "chain": "colorchannelmixer=bb=2"}
+{"filter": "colorchannelmixer", "label": "ba@min=-2", "set": {"ba": -2}, "chain": "colorchannelmixer=ba=-2"}
+{"filter": "colorchannelmixer", "label": "ba@max=2", "set": {"ba": 2}, "chain": "colorchannelmixer=ba=2"}
+{"filter": "colorchannelmixer", "label": "ar@min=-2", "set": {"ar": -2}, "chain": "colorchannelmixer=ar=-2"}
+{"filter": "colorchannelmixer", "label": "ar@max=2", "set": {"ar": 2}, "chain": "colorchannelmixer=ar=2"}
+{"filter": "colorchannelmixer", "label": "ag@min=-2", "set": {"ag": -2}, "chain": "colorchannelmixer=ag=-2"}
+{"filter": "colorchannelmixer", "label": "ag@max=2", "set": {"ag": 2}, "chain": "colorchannelmixer=ag=2"}
+{"filter": "colorchannelmixer", "label": "ab@min=-2", "set": {"ab": -2}, "chain": "colorchannelmixer=ab=-2"}
+{"filter": "colorchannelmixer", "label": "ab@max=2", "set": {"ab": 2}, "chain": "colorchannelmixer=ab=2"}
+{"filter": "colorchannelmixer", "label": "aa@min=-2", "set": {"aa": -2}, "chain": "colorchannelmixer=aa=-2"}
+{"filter": "colorchannelmixer", "label": "aa@max=2", "set": {"aa": 2}, "chain": "colorchannelmixer=aa=2"}
+{"filter": "colorchannelmixer", "label": "pc=none", "set": {}, "chain": "colorchannelmixer"}
+{"filter": "colorchannelmixer", "label": "pc=lum", "set": {"pc": "lum"}, "chain": "colorchannelmixer=pc=lum"}
+{"filter": "colorchannelmixer", "label": "pc=max", "set": {"pc": "max"}, "chain": "colorchannelmixer=pc=max"}
+{"filter": "colorchannelmixer", "label": "pc=avg", "set": {"pc": "avg"}, "chain": "colorchannelmixer=pc=avg"}
+{"filter": "colorchannelmixer", "label": "pc=sum", "set": {"pc": "sum"}, "chain": "colorchannelmixer=pc=sum"}
+{"filter": "colorchannelmixer", "label": "pc=nrm", "set": {"pc": "nrm"}, "chain": "colorchannelmixer=pc=nrm"}
+{"filter": "colorchannelmixer", "label": "pc=pwr", "set": {"pc": "pwr"}, "chain": "colorchannelmixer=pc=pwr"}
+{"filter": "colorchannelmixer", "label": "pa@min=0", "set": {}, "chain": "colorchannelmixer"}
+{"filter": "colorchannelmixer", "label": "pa@max=1", "set": {"pa": 1}, "chain": "colorchannelmixer=pa=1"}
+{"filter": "colorchannelmixer", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "colorchannelmixer=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "colorcontrast", "label": "defaults", "set": {}, "chain": "colorcontrast"}
+{"filter": "colorcontrast", "label": "rc@min=-1", "set": {"rc": -1}, "chain": "colorcontrast=rc=-1"}
+{"filter": "colorcontrast", "label": "rc@max=1", "set": {"rc": 1}, "chain": "colorcontrast=rc=1"}
+{"filter": "colorcontrast", "label": "gm@min=-1", "set": {"gm": -1}, "chain": "colorcontrast=gm=-1"}
+{"filter": "colorcontrast", "label": "gm@max=1", "set": {"gm": 1}, "chain": "colorcontrast=gm=1"}
+{"filter": "colorcontrast", "label": "by@min=-1", "set": {"by": -1}, "chain": "colorcontrast=by=-1"}
+{"filter": "colorcontrast", "label": "by@max=1", "set": {"by": 1}, "chain": "colorcontrast=by=1"}
+{"filter": "colorcontrast", "label": "rcw@min=0", "set": {}, "chain": "colorcontrast"}
+{"filter": "colorcontrast", "label": "rcw@max=1", "set": {"rcw": 1}, "chain": "colorcontrast=rcw=1"}
+{"filter": "colorcontrast", "label": "gmw@min=0", "set": {}, "chain": "colorcontrast"}
+{"filter": "colorcontrast", "label": "gmw@max=1", "set": {"gmw": 1}, "chain": "colorcontrast=gmw=1"}
+{"filter": "colorcontrast", "label": "byw@min=0", "set": {}, "chain": "colorcontrast"}
+{"filter": "colorcontrast", "label": "byw@max=1", "set": {"byw": 1}, "chain": "colorcontrast=byw=1"}
+{"filter": "colorcontrast", "label": "pl@min=0", "set": {}, "chain": "colorcontrast"}
+{"filter": "colorcontrast", "label": "pl@max=1", "set": {"pl": 1}, "chain": "colorcontrast=pl=1"}
+{"filter": "colorcontrast", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "colorcontrast=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "colorcorrect", "label": "defaults", "set": {}, "chain": "colorcorrect"}
+{"filter": "colorcorrect", "label": "rl@min=-1", "set": {"rl": -1}, "chain": "colorcorrect=rl=-1"}
+{"filter": "colorcorrect", "label": "rl@max=1", "set": {"rl": 1}, "chain": "colorcorrect=rl=1"}
+{"filter": "colorcorrect", "label": "bl@min=-1", "set": {"bl": -1}, "chain": "colorcorrect=bl=-1"}
+{"filter": "colorcorrect", "label": "bl@max=1", "set": {"bl": 1}, "chain": "colorcorrect=bl=1"}
+{"filter": "colorcorrect", "label": "rh@min=-1", "set": {"rh": -1}, "chain": "colorcorrect=rh=-1"}
+{"filter": "colorcorrect", "label": "rh@max=1", "set": {"rh": 1}, "chain": "colorcorrect=rh=1"}
+{"filter": "colorcorrect", "label": "bh@min=-1", "set": {"bh": -1}, "chain": "colorcorrect=bh=-1"}
+{"filter": "colorcorrect", "label": "bh@max=1", "set": {"bh": 1}, "chain": "colorcorrect=bh=1"}
+{"filter": "colorcorrect", "label": "saturation@min=-3", "set": {"saturation": -3}, "chain": "colorcorrect=saturation=-3"}
+{"filter": "colorcorrect", "label": "saturation@max=3", "set": {"saturation": 3}, "chain": "colorcorrect=saturation=3"}
+{"filter": "colorcorrect", "label": "analyze=manual", "set": {}, "chain": "colorcorrect"}
+{"filter": "colorcorrect", "label": "analyze=average", "set": {"analyze": "average"}, "chain": "colorcorrect=analyze=average"}
+{"filter": "colorcorrect", "label": "analyze=minmax", "set": {"analyze": "minmax"}, "chain": "colorcorrect=analyze=minmax"}
+{"filter": "colorcorrect", "label": "analyze=median", "set": {"analyze": "median"}, "chain": "colorcorrect=analyze=median"}
+{"filter": "colorcorrect", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "colorcorrect=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "colortemperature", "label": "defaults", "set": {}, "chain": "colortemperature"}
+{"filter": "colortemperature", "label": "temperature@min=1000", "set": {"temperature": 1000}, "chain": "colortemperature=temperature=1000"}
+{"filter": "colortemperature", "label": "temperature@max=40000", "set": {"temperature": 40000}, "chain": "colortemperature=temperature=40000"}
+{"filter": "colortemperature", "label": "mix@min=0", "set": {"mix": 0}, "chain": "colortemperature=mix=0"}
+{"filter": "colortemperature", "label": "mix@max=1", "set": {}, "chain": "colortemperature"}
+{"filter": "colortemperature", "label": "pl@min=0", "set": {}, "chain": "colortemperature"}
+{"filter": "colortemperature", "label": "pl@max=1", "set": {"pl": 1}, "chain": "colortemperature=pl=1"}
+{"filter": "colortemperature", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "colortemperature=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "colorize", "label": "defaults", "set": {}, "chain": "colorize"}
+{"filter": "colorize", "label": "hue@min=0", "set": {}, "chain": "colorize"}
+{"filter": "colorize", "label": "hue@max=360", "set": {"hue": 360}, "chain": "colorize=hue=360"}
+{"filter": "colorize", "label": "saturation@min=0", "set": {"saturation": 0}, "chain": "colorize=saturation=0"}
+{"filter": "colorize", "label": "saturation@max=1", "set": {"saturation": 1}, "chain": "colorize=saturation=1"}
+{"filter": "colorize", "label": "lightness@min=0", "set": {"lightness": 0}, "chain": "colorize=lightness=0"}
+{"filter": "colorize", "label": "lightness@max=1", "set": {"lightness": 1}, "chain": "colorize=lightness=1"}
+{"filter": "colorize", "label": "mix@min=0", "set": {"mix": 0}, "chain": "colorize=mix=0"}
+{"filter": "colorize", "label": "mix@max=1", "set": {}, "chain": "colorize"}
+{"filter": "colorize", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "colorize=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "vibrance", "label": "defaults", "set": {}, "chain": "vibrance"}
+{"filter": "vibrance", "label": "intensity@min=-2", "set": {"intensity": -2}, "chain": "vibrance=intensity=-2"}
+{"filter": "vibrance", "label": "intensity@max=2", "set": {"intensity": 2}, "chain": "vibrance=intensity=2"}
+{"filter": "vibrance", "label": "rbal@min=-10", "set": {"rbal": -10}, "chain": "vibrance=rbal=-10"}
+{"filter": "vibrance", "label": "rbal@max=10", "set": {"rbal": 10}, "chain": "vibrance=rbal=10"}
+{"filter": "vibrance", "label": "gbal@min=-10", "set": {"gbal": -10}, "chain": "vibrance=gbal=-10"}
+{"filter": "vibrance", "label": "gbal@max=10", "set": {"gbal": 10}, "chain": "vibrance=gbal=10"}
+{"filter": "vibrance", "label": "bbal@min=-10", "set": {"bbal": -10}, "chain": "vibrance=bbal=-10"}
+{"filter": "vibrance", "label": "bbal@max=10", "set": {"bbal": 10}, "chain": "vibrance=bbal=10"}
+{"filter": "vibrance", "label": "rlum@min=0", "set": {"rlum": 0}, "chain": "vibrance=rlum=0"}
+{"filter": "vibrance", "label": "rlum@max=1", "set": {"rlum": 1}, "chain": "vibrance=rlum=1"}
+{"filter": "vibrance", "label": "glum@min=0", "set": {"glum": 0}, "chain": "vibrance=glum=0"}
+{"filter": "vibrance", "label": "glum@max=1", "set": {"glum": 1}, "chain": "vibrance=glum=1"}
+{"filter": "vibrance", "label": "blum@min=0", "set": {"blum": 0}, "chain": "vibrance=blum=0"}
+{"filter": "vibrance", "label": "blum@max=1", "set": {"blum": 1}, "chain": "vibrance=blum=1"}
+{"filter": "vibrance", "label": "alternate=True", "set": {"alternate": true}, "chain": "vibrance=alternate=1"}
+{"filter": "vibrance", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "vibrance=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "exposure", "label": "defaults", "set": {}, "chain": "exposure"}
+{"filter": "exposure", "label": "exposure@min=-3", "set": {"exposure": -3}, "chain": "exposure=exposure=-3"}
+{"filter": "exposure", "label": "exposure@max=3", "set": {"exposure": 3}, "chain": "exposure=exposure=3"}
+{"filter": "exposure", "label": "black@min=-1", "set": {"black": -1}, "chain": "exposure=black=-1"}
+{"filter": "exposure", "label": "black@max=1", "set": {"black": 1}, "chain": "exposure=black=1"}
+{"filter": "exposure", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "exposure=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "lut3d", "label": "defaults", "set": {"file": "/tmp/id.cube"}, "chain": "lut3d=file=/tmp/id.cube"}
+{"filter": "lut3d", "label": "clut=first", "set": {"file": "/tmp/id.cube", "clut": "first"}, "chain": "lut3d=file=/tmp/id.cube:clut=first"}
+{"filter": "lut3d", "label": "clut=all", "set": {"file": "/tmp/id.cube"}, "chain": "lut3d=file=/tmp/id.cube"}
+{"filter": "lut3d", "label": "interp=nearest", "set": {"file": "/tmp/id.cube", "interp": "nearest"}, "chain": "lut3d=file=/tmp/id.cube:interp=nearest"}
+{"filter": "lut3d", "label": "interp=trilinear", "set": {"file": "/tmp/id.cube", "interp": "trilinear"}, "chain": "lut3d=file=/tmp/id.cube:interp=trilinear"}
+{"filter": "lut3d", "label": "interp=tetrahedral", "set": {"file": "/tmp/id.cube"}, "chain": "lut3d=file=/tmp/id.cube"}
+{"filter": "lut3d", "label": "interp=pyramid", "set": {"file": "/tmp/id.cube", "interp": "pyramid"}, "chain": "lut3d=file=/tmp/id.cube:interp=pyramid"}
+{"filter": "lut3d", "label": "interp=prism", "set": {"file": "/tmp/id.cube", "interp": "prism"}, "chain": "lut3d=file=/tmp/id.cube:interp=prism"}
+{"filter": "lut3d", "label": "timeline", "set": {"file": "/tmp/id.cube", "__enable": [0.5, 1.5]}, "chain": "lut3d=file=/tmp/id.cube:enable=between(t\\,0.5\\,1.5)"}
+{"filter": "negate", "label": "defaults", "set": {}, "chain": "negate"}
+{"filter": "negate", "label": "negate_alpha=True", "set": {"negate_alpha": true}, "chain": "negate=negate_alpha=1"}
+{"filter": "negate", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "negate=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "selectivecolor", "label": "defaults", "set": {}, "chain": "selectivecolor"}
+{"filter": "selectivecolor", "label": "correction_method=absolute", "set": {}, "chain": "selectivecolor"}
+{"filter": "selectivecolor", "label": "correction_method=relative", "set": {"correction_method": "relative"}, "chain": "selectivecolor=correction_method=relative"}
+{"filter": "selectivecolor", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "selectivecolor=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "normalize", "label": "defaults", "set": {}, "chain": "normalize"}
+{"filter": "normalize", "label": "smoothing@min=0", "set": {}, "chain": "normalize"}
+{"filter": "normalize", "label": "independence@min=0", "set": {"independence": 0}, "chain": "normalize=independence=0"}
+{"filter": "normalize", "label": "independence@max=1", "set": {}, "chain": "normalize"}
+{"filter": "normalize", "label": "strength@min=0", "set": {"strength": 0}, "chain": "normalize=strength=0"}
+{"filter": "normalize", "label": "strength@max=1", "set": {}, "chain": "normalize"}
+{"filter": "normalize", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "normalize=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "monochrome", "label": "defaults", "set": {}, "chain": "monochrome"}
+{"filter": "monochrome", "label": "cb@min=-1", "set": {"cb": -1}, "chain": "monochrome=cb=-1"}
+{"filter": "monochrome", "label": "cb@max=1", "set": {"cb": 1}, "chain": "monochrome=cb=1"}
+{"filter": "monochrome", "label": "cr@min=-1", "set": {"cr": -1}, "chain": "monochrome=cr=-1"}
+{"filter": "monochrome", "label": "cr@max=1", "set": {"cr": 1}, "chain": "monochrome=cr=1"}
+{"filter": "monochrome", "label": "size@min=0.1", "set": {"size": 0.1}, "chain": "monochrome=size=0.1"}
+{"filter": "monochrome", "label": "size@max=10", "set": {"size": 10}, "chain": "monochrome=size=10"}
+{"filter": "monochrome", "label": "high@min=0", "set": {}, "chain": "monochrome"}
+{"filter": "monochrome", "label": "high@max=1", "set": {"high": 1}, "chain": "monochrome=high=1"}
+{"filter": "monochrome", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "monochrome=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "pseudocolor", "label": "defaults", "set": {}, "chain": "pseudocolor"}
+{"filter": "pseudocolor", "label": "index@min=0", "set": {}, "chain": "pseudocolor"}
+{"filter": "pseudocolor", "label": "index@max=3", "set": {"index": 3}, "chain": "pseudocolor=index=3"}
+{"filter": "pseudocolor", "label": "preset=none", "set": {}, "chain": "pseudocolor"}
+{"filter": "pseudocolor", "label": "preset=magma", "set": {"preset": "magma"}, "chain": "pseudocolor=preset=magma"}
+{"filter": "pseudocolor", "label": "preset=inferno", "set": {"preset": "inferno"}, "chain": "pseudocolor=preset=inferno"}
+{"filter": "pseudocolor", "label": "preset=plasma", "set": {"preset": "plasma"}, "chain": "pseudocolor=preset=plasma"}
+{"filter": "pseudocolor", "label": "preset=viridis", "set": {"preset": "viridis"}, "chain": "pseudocolor=preset=viridis"}
+{"filter": "pseudocolor", "label": "preset=turbo", "set": {"preset": "turbo"}, "chain": "pseudocolor=preset=turbo"}
+{"filter": "pseudocolor", "label": "preset=cividis", "set": {"preset": "cividis"}, "chain": "pseudocolor=preset=cividis"}
+{"filter": "pseudocolor", "label": "preset=range1", "set": {"preset": "range1"}, "chain": "pseudocolor=preset=range1"}
+{"filter": "pseudocolor", "label": "preset=range2", "set": {"preset": "range2"}, "chain": "pseudocolor=preset=range2"}
+{"filter": "pseudocolor", "label": "preset=shadows", "set": {"preset": "shadows"}, "chain": "pseudocolor=preset=shadows"}
+{"filter": "pseudocolor", "label": "preset=highlights", "set": {"preset": "highlights"}, "chain": "pseudocolor=preset=highlights"}
+{"filter": "pseudocolor", "label": "preset=solar", "set": {"preset": "solar"}, "chain": "pseudocolor=preset=solar"}
+{"filter": "pseudocolor", "label": "preset=nominal", "set": {"preset": "nominal"}, "chain": "pseudocolor=preset=nominal"}
+{"filter": "pseudocolor", "label": "preset=preferred", "set": {"preset": "preferred"}, "chain": "pseudocolor=preset=preferred"}
+{"filter": "pseudocolor", "label": "preset=total", "set": {"preset": "total"}, "chain": "pseudocolor=preset=total"}
+{"filter": "pseudocolor", "label": "preset=spectral", "set": {"preset": "spectral"}, "chain": "pseudocolor=preset=spectral"}
+{"filter": "pseudocolor", "label": "preset=cool", "set": {"preset": "cool"}, "chain": "pseudocolor=preset=cool"}
+{"filter": "pseudocolor", "label": "preset=heat", "set": {"preset": "heat"}, "chain": "pseudocolor=preset=heat"}
+{"filter": "pseudocolor", "label": "preset=fiery", "set": {"preset": "fiery"}, "chain": "pseudocolor=preset=fiery"}
+{"filter": "pseudocolor", "label": "preset=blues", "set": {"preset": "blues"}, "chain": "pseudocolor=preset=blues"}
+{"filter": "pseudocolor", "label": "preset=green", "set": {"preset": "green"}, "chain": "pseudocolor=preset=green"}
+{"filter": "pseudocolor", "label": "preset=helix", "set": {"preset": "helix"}, "chain": "pseudocolor=preset=helix"}
+{"filter": "pseudocolor", "label": "opacity@min=0", "set": {"opacity": 0}, "chain": "pseudocolor=opacity=0"}
+{"filter": "pseudocolor", "label": "opacity@max=1", "set": {}, "chain": "pseudocolor"}
+{"filter": "pseudocolor", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "pseudocolor=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "tonemap", "label": "defaults", "set": {}, "chain": "tonemap"}
+{"filter": "tonemap", "label": "tonemap=none", "set": {}, "chain": "tonemap"}
+{"filter": "tonemap", "label": "tonemap=linear", "set": {"tonemap": "linear"}, "chain": "tonemap=tonemap=linear"}
+{"filter": "tonemap", "label": "tonemap=gamma", "set": {"tonemap": "gamma"}, "chain": "tonemap=tonemap=gamma"}
+{"filter": "tonemap", "label": "tonemap=clip", "set": {"tonemap": "clip"}, "chain": "tonemap=tonemap=clip"}
+{"filter": "tonemap", "label": "tonemap=reinhard", "set": {"tonemap": "reinhard"}, "chain": "tonemap=tonemap=reinhard"}
+{"filter": "tonemap", "label": "tonemap=hable", "set": {"tonemap": "hable"}, "chain": "tonemap=tonemap=hable"}
+{"filter": "tonemap", "label": "tonemap=mobius", "set": {"tonemap": "mobius"}, "chain": "tonemap=tonemap=mobius"}
+{"filter": "tonemap", "label": "desat@min=0", "set": {"desat": 0}, "chain": "tonemap=desat=0"}
+{"filter": "tonemap", "label": "peak@min=0", "set": {}, "chain": "tonemap"}
+{"filter": "boxblur", "label": "defaults", "set": {}, "chain": "boxblur"}
+{"filter": "boxblur", "label": "luma_power@min=0", "set": {"luma_power": 0}, "chain": "boxblur=luma_power=0"}
+{"filter": "boxblur", "label": "chroma_power@min=-1", "set": {}, "chain": "boxblur"}
+{"filter": "boxblur", "label": "alpha_power@min=-1", "set": {}, "chain": "boxblur"}
+{"filter": "boxblur", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "boxblur=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "avgblur", "label": "defaults", "set": {}, "chain": "avgblur"}
+{"filter": "avgblur", "label": "sizeX@min=1", "set": {}, "chain": "avgblur"}
+{"filter": "avgblur", "label": "sizeX@max=1024", "set": {"sizeX": 1024}, "chain": "avgblur=sizeX=1024"}
+{"filter": "avgblur", "label": "planes=15", "set": {}, "chain": "avgblur"}
+{"filter": "avgblur", "label": "planes=1", "set": {"planes": "1"}, "chain": "avgblur=planes=1"}
+{"filter": "avgblur", "label": "planes=6", "set": {"planes": "6"}, "chain": "avgblur=planes=6"}
+{"filter": "avgblur", "label": "planes=7", "set": {"planes": "7"}, "chain": "avgblur=planes=7"}
+{"filter": "avgblur", "label": "sizeY@min=0", "set": {}, "chain": "avgblur"}
+{"filter": "avgblur", "label": "sizeY@max=1024", "set": {"sizeY": 1024}, "chain": "avgblur=sizeY=1024"}
+{"filter": "avgblur", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "avgblur=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "smartblur", "label": "defaults", "set": {}, "chain": "smartblur"}
+{"filter": "smartblur", "label": "luma_radius@min=0.1", "set": {"luma_radius": 0.1}, "chain": "smartblur=luma_radius=0.1"}
+{"filter": "smartblur", "label": "luma_radius@max=5", "set": {"luma_radius": 5}, "chain": "smartblur=luma_radius=5"}
+{"filter": "smartblur", "label": "luma_strength@min=-1", "set": {"luma_strength": -1}, "chain": "smartblur=luma_strength=-1"}
+{"filter": "smartblur", "label": "luma_strength@max=1", "set": {}, "chain": "smartblur"}
+{"filter": "smartblur", "label": "luma_threshold@min=-30", "set": {"luma_threshold": -30}, "chain": "smartblur=luma_threshold=-30"}
+{"filter": "smartblur", "label": "luma_threshold@max=30", "set": {"luma_threshold": 30}, "chain": "smartblur=luma_threshold=30"}
+{"filter": "smartblur", "label": "chroma_radius@min=-0.9", "set": {}, "chain": "smartblur"}
+{"filter": "smartblur", "label": "chroma_radius@max=5", "set": {"chroma_radius": 5}, "chain": "smartblur=chroma_radius=5"}
+{"filter": "smartblur", "label": "chroma_strength@min=-2", "set": {}, "chain": "smartblur"}
+{"filter": "smartblur", "label": "chroma_strength@max=1", "set": {"chroma_strength": 1}, "chain": "smartblur=chroma_strength=1"}
+{"filter": "smartblur", "label": "chroma_threshold@min=-31", "set": {}, "chain": "smartblur"}
+{"filter": "smartblur", "label": "chroma_threshold@max=30", "set": {"chroma_threshold": 30}, "chain": "smartblur=chroma_threshold=30"}
+{"filter": "smartblur", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "smartblur=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "unsharp", "label": "defaults", "set": {}, "chain": "unsharp"}
+{"filter": "unsharp", "label": "luma_msize_x@min=3", "set": {"luma_msize_x": 3}, "chain": "unsharp=luma_msize_x=3"}
+{"filter": "unsharp", "label": "luma_msize_x@max=21", "set": {"luma_msize_x": 21}, "chain": "unsharp=luma_msize_x=21"}
+{"filter": "unsharp", "label": "luma_msize_y@min=3", "set": {"luma_msize_y": 3}, "chain": "unsharp=luma_msize_y=3"}
+{"filter": "unsharp", "label": "luma_msize_y@max=21", "set": {"luma_msize_y": 21}, "chain": "unsharp=luma_msize_y=21"}
+{"filter": "unsharp", "label": "luma_amount@min=-2", "set": {"luma_amount": -2}, "chain": "unsharp=luma_amount=-2"}
+{"filter": "unsharp", "label": "luma_amount@max=5", "set": {"luma_amount": 5}, "chain": "unsharp=luma_amount=5"}
+{"filter": "unsharp", "label": "chroma_msize_x@min=3", "set": {"chroma_msize_x": 3}, "chain": "unsharp=chroma_msize_x=3"}
+{"filter": "unsharp", "label": "chroma_msize_x@max=21", "set": {"chroma_msize_x": 21}, "chain": "unsharp=chroma_msize_x=21"}
+{"filter": "unsharp", "label": "chroma_msize_y@min=3", "set": {"chroma_msize_y": 3}, "chain": "unsharp=chroma_msize_y=3"}
+{"filter": "unsharp", "label": "chroma_msize_y@max=21", "set": {"chroma_msize_y": 21}, "chain": "unsharp=chroma_msize_y=21"}
+{"filter": "unsharp", "label": "chroma_amount@min=-2", "set": {"chroma_amount": -2}, "chain": "unsharp=chroma_amount=-2"}
+{"filter": "unsharp", "label": "chroma_amount@max=5", "set": {"chroma_amount": 5}, "chain": "unsharp=chroma_amount=5"}
+{"filter": "unsharp", "label": "alpha_msize_x@min=3", "set": {"alpha_msize_x": 3}, "chain": "unsharp=alpha_msize_x=3"}
+{"filter": "unsharp", "label": "alpha_msize_x@max=21", "set": {"alpha_msize_x": 21}, "chain": "unsharp=alpha_msize_x=21"}
+{"filter": "unsharp", "label": "alpha_msize_y@min=3", "set": {"alpha_msize_y": 3}, "chain": "unsharp=alpha_msize_y=3"}
+{"filter": "unsharp", "label": "alpha_msize_y@max=21", "set": {"alpha_msize_y": 21}, "chain": "unsharp=alpha_msize_y=21"}
+{"filter": "unsharp", "label": "alpha_amount@min=-2", "set": {"alpha_amount": -2}, "chain": "unsharp=alpha_amount=-2"}
+{"filter": "unsharp", "label": "alpha_amount@max=5", "set": {"alpha_amount": 5}, "chain": "unsharp=alpha_amount=5"}
+{"filter": "unsharp", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "unsharp=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "cas", "label": "defaults", "set": {}, "chain": "cas"}
+{"filter": "cas", "label": "strength@min=0", "set": {}, "chain": "cas"}
+{"filter": "cas", "label": "strength@max=1", "set": {"strength": 1}, "chain": "cas=strength=1"}
+{"filter": "cas", "label": "planes=1", "set": {"planes": "1"}, "chain": "cas=planes=1"}
+{"filter": "cas", "label": "planes=6", "set": {"planes": "6"}, "chain": "cas=planes=6"}
+{"filter": "cas", "label": "planes=7", "set": {}, "chain": "cas"}
+{"filter": "cas", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "cas=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "hqdn3d", "label": "defaults", "set": {}, "chain": "hqdn3d=luma_spatial=4:chroma_spatial=3:luma_tmp=6:chroma_tmp=4.5"}
+{"filter": "hqdn3d", "label": "luma_spatial@min=0", "set": {"luma_spatial": 0}, "chain": "hqdn3d=chroma_spatial=3:luma_tmp=6:chroma_tmp=4.5"}
+{"filter": "hqdn3d", "label": "chroma_spatial@min=0", "set": {"chroma_spatial": 0}, "chain": "hqdn3d=luma_spatial=4:luma_tmp=6:chroma_tmp=4.5"}
+{"filter": "hqdn3d", "label": "luma_tmp@min=0", "set": {"luma_tmp": 0}, "chain": "hqdn3d=luma_spatial=4:chroma_spatial=3:chroma_tmp=4.5"}
+{"filter": "hqdn3d", "label": "chroma_tmp@min=0", "set": {"chroma_tmp": 0}, "chain": "hqdn3d=luma_spatial=4:chroma_spatial=3:luma_tmp=6"}
+{"filter": "hqdn3d", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "hqdn3d=luma_spatial=4:chroma_spatial=3:luma_tmp=6:chroma_tmp=4.5:enable=between(t\\,0.5\\,1.5)"}
+{"filter": "nlmeans", "label": "defaults", "set": {}, "chain": "nlmeans"}
+{"filter": "nlmeans", "label": "s@min=1", "set": {}, "chain": "nlmeans"}
+{"filter": "nlmeans", "label": "s@max=30", "set": {"s": 30}, "chain": "nlmeans=s=30"}
+{"filter": "nlmeans", "label": "p@min=0", "set": {"p": 0}, "chain": "nlmeans=p=0"}
+{"filter": "nlmeans", "label": "p@max=99", "set": {"p": 99}, "chain": "nlmeans=p=99"}
+{"filter": "nlmeans", "label": "pc@min=0", "set": {}, "chain": "nlmeans"}
+{"filter": "nlmeans", "label": "pc@max=99", "set": {"pc": 99}, "chain": "nlmeans=pc=99"}
+{"filter": "nlmeans", "label": "r@min=0", "set": {"r": 0}, "chain": "nlmeans=r=0"}
+{"filter": "nlmeans", "label": "r@max=99", "set": {"r": 99}, "chain": "nlmeans=r=99"}
+{"filter": "nlmeans", "label": "rc@min=0", "set": {}, "chain": "nlmeans"}
+{"filter": "nlmeans", "label": "rc@max=99", "set": {"rc": 99}, "chain": "nlmeans=rc=99"}
+{"filter": "nlmeans", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "nlmeans=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "bilateral", "label": "defaults", "set": {}, "chain": "bilateral"}
+{"filter": "bilateral", "label": "sigmaS@min=0", "set": {"sigmaS": 0}, "chain": "bilateral=sigmaS=0"}
+{"filter": "bilateral", "label": "sigmaS@max=512", "set": {"sigmaS": 512}, "chain": "bilateral=sigmaS=512"}
+{"filter": "bilateral", "label": "sigmaR@min=0", "set": {"sigmaR": 0}, "chain": "bilateral=sigmaR=0"}
+{"filter": "bilateral", "label": "sigmaR@max=1", "set": {"sigmaR": 1}, "chain": "bilateral=sigmaR=1"}
+{"filter": "bilateral", "label": "planes=15", "set": {"planes": "15"}, "chain": "bilateral=planes=15"}
+{"filter": "bilateral", "label": "planes=1", "set": {}, "chain": "bilateral"}
+{"filter": "bilateral", "label": "planes=6", "set": {"planes": "6"}, "chain": "bilateral=planes=6"}
+{"filter": "bilateral", "label": "planes=7", "set": {"planes": "7"}, "chain": "bilateral=planes=7"}
+{"filter": "bilateral", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "bilateral=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "median", "label": "defaults", "set": {}, "chain": "median"}
+{"filter": "median", "label": "radius@min=1", "set": {}, "chain": "median"}
+{"filter": "median", "label": "radius@max=127", "set": {"radius": 127}, "chain": "median=radius=127"}
+{"filter": "median", "label": "planes=15", "set": {}, "chain": "median"}
+{"filter": "median", "label": "planes=1", "set": {"planes": "1"}, "chain": "median=planes=1"}
+{"filter": "median", "label": "planes=6", "set": {"planes": "6"}, "chain": "median=planes=6"}
+{"filter": "median", "label": "planes=7", "set": {"planes": "7"}, "chain": "median=planes=7"}
+{"filter": "median", "label": "radiusV@min=0", "set": {}, "chain": "median"}
+{"filter": "median", "label": "radiusV@max=127", "set": {"radiusV": 127}, "chain": "median=radiusV=127"}
+{"filter": "median", "label": "percentile@min=0", "set": {"percentile": 0}, "chain": "median=percentile=0"}
+{"filter": "median", "label": "percentile@max=1", "set": {"percentile": 1}, "chain": "median=percentile=1"}
+{"filter": "median", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "median=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "atadenoise", "label": "defaults", "set": {}, "chain": "atadenoise"}
+{"filter": "atadenoise", "label": "0a@min=0", "set": {"0a": 0}, "chain": "atadenoise=0a=0"}
+{"filter": "atadenoise", "label": "0a@max=0.3", "set": {"0a": 0.3}, "chain": "atadenoise=0a=0.3"}
+{"filter": "atadenoise", "label": "0b@min=0", "set": {"0b": 0}, "chain": "atadenoise=0b=0"}
+{"filter": "atadenoise", "label": "0b@max=5", "set": {"0b": 5}, "chain": "atadenoise=0b=5"}
+{"filter": "atadenoise", "label": "1a@min=0", "set": {"1a": 0}, "chain": "atadenoise=1a=0"}
+{"filter": "atadenoise", "label": "1a@max=0.3", "set": {"1a": 0.3}, "chain": "atadenoise=1a=0.3"}
+{"filter": "atadenoise", "label": "1b@min=0", "set": {"1b": 0}, "chain": "atadenoise=1b=0"}
+{"filter": "atadenoise", "label": "1b@max=5", "set": {"1b": 5}, "chain": "atadenoise=1b=5"}
+{"filter": "atadenoise", "label": "2a@min=0", "set": {"2a": 0}, "chain": "atadenoise=2a=0"}
+{"filter": "atadenoise", "label": "2a@max=0.3", "set": {"2a": 0.3}, "chain": "atadenoise=2a=0.3"}
+{"filter": "atadenoise", "label": "2b@min=0", "set": {"2b": 0}, "chain": "atadenoise=2b=0"}
+{"filter": "atadenoise", "label": "2b@max=5", "set": {"2b": 5}, "chain": "atadenoise=2b=5"}
+{"filter": "atadenoise", "label": "s@min=5", "set": {"s": 5}, "chain": "atadenoise=s=5"}
+{"filter": "atadenoise", "label": "s@max=129", "set": {"s": 129}, "chain": "atadenoise=s=129"}
+{"filter": "atadenoise", "label": "a=p", "set": {}, "chain": "atadenoise"}
+{"filter": "atadenoise", "label": "a=s", "set": {"a": "s"}, "chain": "atadenoise=a=s"}
+{"filter": "atadenoise", "label": "0s@min=0", "set": {"0s": 0}, "chain": "atadenoise=0s=0"}
+{"filter": "atadenoise", "label": "0s@max=32767", "set": {}, "chain": "atadenoise"}
+{"filter": "atadenoise", "label": "1s@min=0", "set": {"1s": 0}, "chain": "atadenoise=1s=0"}
+{"filter": "atadenoise", "label": "1s@max=32767", "set": {}, "chain": "atadenoise"}
+{"filter": "atadenoise", "label": "2s@min=0", "set": {"2s": 0}, "chain": "atadenoise=2s=0"}
+{"filter": "atadenoise", "label": "2s@max=32767", "set": {}, "chain": "atadenoise"}
+{"filter": "atadenoise", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "atadenoise=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "deband", "label": "defaults", "set": {}, "chain": "deband"}
+{"filter": "deband", "label": "1thr@min=3e-05", "set": {"1thr": 3e-05}, "chain": "deband=1thr=0.00003"}
+{"filter": "deband", "label": "1thr@max=0.5", "set": {"1thr": 0.5}, "chain": "deband=1thr=0.5"}
+{"filter": "deband", "label": "2thr@min=3e-05", "set": {"2thr": 3e-05}, "chain": "deband=2thr=0.00003"}
+{"filter": "deband", "label": "2thr@max=0.5", "set": {"2thr": 0.5}, "chain": "deband=2thr=0.5"}
+{"filter": "deband", "label": "3thr@min=3e-05", "set": {"3thr": 3e-05}, "chain": "deband=3thr=0.00003"}
+{"filter": "deband", "label": "3thr@max=0.5", "set": {"3thr": 0.5}, "chain": "deband=3thr=0.5"}
+{"filter": "deband", "label": "4thr@min=3e-05", "set": {"4thr": 3e-05}, "chain": "deband=4thr=0.00003"}
+{"filter": "deband", "label": "4thr@max=0.5", "set": {"4thr": 0.5}, "chain": "deband=4thr=0.5"}
+{"filter": "deband", "label": "direction@min=-6.28318", "set": {"direction": -6.28318}, "chain": "deband=direction=-6.28318"}
+{"filter": "deband", "label": "direction@max=6.28318", "set": {}, "chain": "deband"}
+{"filter": "deband", "label": "blur=False", "set": {"blur": false}, "chain": "deband=blur=0"}
+{"filter": "deband", "label": "coupling=True", "set": {"coupling": true}, "chain": "deband=coupling=1"}
+{"filter": "deband", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "deband=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "deblock", "label": "defaults", "set": {}, "chain": "deblock"}
+{"filter": "deblock", "label": "filter=weak", "set": {"filter": "weak"}, "chain": "deblock=filter=weak"}
+{"filter": "deblock", "label": "filter=strong", "set": {}, "chain": "deblock"}
+{"filter": "deblock", "label": "block@min=4", "set": {"block": 4}, "chain": "deblock=block=4"}
+{"filter": "deblock", "label": "block@max=512", "set": {"block": 512}, "chain": "deblock=block=512"}
+{"filter": "deblock", "label": "alpha@min=0", "set": {"alpha": 0}, "chain": "deblock=alpha=0"}
+{"filter": "deblock", "label": "alpha@max=1", "set": {"alpha": 1}, "chain": "deblock=alpha=1"}
+{"filter": "deblock", "label": "beta@min=0", "set": {"beta": 0}, "chain": "deblock=beta=0"}
+{"filter": "deblock", "label": "beta@max=1", "set": {"beta": 1}, "chain": "deblock=beta=1"}
+{"filter": "deblock", "label": "gamma@min=0", "set": {"gamma": 0}, "chain": "deblock=gamma=0"}
+{"filter": "deblock", "label": "gamma@max=1", "set": {"gamma": 1}, "chain": "deblock=gamma=1"}
+{"filter": "deblock", "label": "delta@min=0", "set": {"delta": 0}, "chain": "deblock=delta=0"}
+{"filter": "deblock", "label": "delta@max=1", "set": {"delta": 1}, "chain": "deblock=delta=1"}
+{"filter": "deblock", "label": "planes=15", "set": {}, "chain": "deblock"}
+{"filter": "deblock", "label": "planes=1", "set": {"planes": "1"}, "chain": "deblock=planes=1"}
+{"filter": "deblock", "label": "planes=6", "set": {"planes": "6"}, "chain": "deblock=planes=6"}
+{"filter": "deblock", "label": "planes=7", "set": {"planes": "7"}, "chain": "deblock=planes=7"}
+{"filter": "deblock", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "deblock=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "dblur", "label": "defaults", "set": {}, "chain": "dblur"}
+{"filter": "dblur", "label": "angle@min=0", "set": {"angle": 0}, "chain": "dblur=angle=0"}
+{"filter": "dblur", "label": "angle@max=360", "set": {"angle": 360}, "chain": "dblur=angle=360"}
+{"filter": "dblur", "label": "radius@min=0", "set": {"radius": 0}, "chain": "dblur=radius=0"}
+{"filter": "dblur", "label": "radius@max=8192", "set": {"radius": 8192}, "chain": "dblur=radius=8192"}
+{"filter": "dblur", "label": "planes=15", "set": {}, "chain": "dblur"}
+{"filter": "dblur", "label": "planes=1", "set": {"planes": "1"}, "chain": "dblur=planes=1"}
+{"filter": "dblur", "label": "planes=6", "set": {"planes": "6"}, "chain": "dblur=planes=6"}
+{"filter": "dblur", "label": "planes=7", "set": {"planes": "7"}, "chain": "dblur=planes=7"}
+{"filter": "dblur", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "dblur=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "deflicker", "label": "defaults", "set": {}, "chain": "deflicker"}
+{"filter": "deflicker", "label": "size@min=2", "set": {"size": 2}, "chain": "deflicker=size=2"}
+{"filter": "deflicker", "label": "size@max=129", "set": {"size": 129}, "chain": "deflicker=size=129"}
+{"filter": "deflicker", "label": "mode=am", "set": {}, "chain": "deflicker"}
+{"filter": "deflicker", "label": "mode=gm", "set": {"mode": "gm"}, "chain": "deflicker=mode=gm"}
+{"filter": "deflicker", "label": "mode=hm", "set": {"mode": "hm"}, "chain": "deflicker=mode=hm"}
+{"filter": "deflicker", "label": "mode=qm", "set": {"mode": "qm"}, "chain": "deflicker=mode=qm"}
+{"filter": "deflicker", "label": "mode=cm", "set": {"mode": "cm"}, "chain": "deflicker=mode=cm"}
+{"filter": "deflicker", "label": "mode=pm", "set": {"mode": "pm"}, "chain": "deflicker=mode=pm"}
+{"filter": "deflicker", "label": "mode=median", "set": {"mode": "median"}, "chain": "deflicker=mode=median"}
+{"filter": "deflicker", "label": "bypass=True", "set": {"bypass": true}, "chain": "deflicker=bypass=1"}
+{"filter": "pad", "label": "defaults", "set": {}, "chain": "pad"}
+{"filter": "pad", "label": "eval=init", "set": {}, "chain": "pad"}
+{"filter": "pad", "label": "eval=frame", "set": {"eval": "frame"}, "chain": "pad=eval=frame"}
+{"filter": "perspective", "label": "defaults", "set": {}, "chain": "perspective"}
+{"filter": "perspective", "label": "interpolation=linear", "set": {}, "chain": "perspective"}
+{"filter": "perspective", "label": "interpolation=cubic", "set": {"interpolation": "cubic"}, "chain": "perspective=interpolation=cubic"}
+{"filter": "perspective", "label": "sense=source", "set": {}, "chain": "perspective"}
+{"filter": "perspective", "label": "sense=destination", "set": {"sense": "destination"}, "chain": "perspective=sense=destination"}
+{"filter": "perspective", "label": "eval=init", "set": {}, "chain": "perspective"}
+{"filter": "perspective", "label": "eval=frame", "set": {"eval": "frame"}, "chain": "perspective=eval=frame"}
+{"filter": "perspective", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "perspective=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "lenscorrection", "label": "defaults", "set": {}, "chain": "lenscorrection"}
+{"filter": "lenscorrection", "label": "cx@min=0", "set": {"cx": 0}, "chain": "lenscorrection=cx=0"}
+{"filter": "lenscorrection", "label": "cx@max=1", "set": {"cx": 1}, "chain": "lenscorrection=cx=1"}
+{"filter": "lenscorrection", "label": "cy@min=0", "set": {"cy": 0}, "chain": "lenscorrection=cy=0"}
+{"filter": "lenscorrection", "label": "cy@max=1", "set": {"cy": 1}, "chain": "lenscorrection=cy=1"}
+{"filter": "lenscorrection", "label": "k1@min=-1", "set": {"k1": -1}, "chain": "lenscorrection=k1=-1"}
+{"filter": "lenscorrection", "label": "k1@max=1", "set": {"k1": 1}, "chain": "lenscorrection=k1=1"}
+{"filter": "lenscorrection", "label": "k2@min=-1", "set": {"k2": -1}, "chain": "lenscorrection=k2=-1"}
+{"filter": "lenscorrection", "label": "k2@max=1", "set": {"k2": 1}, "chain": "lenscorrection=k2=1"}
+{"filter": "lenscorrection", "label": "i=nearest", "set": {}, "chain": "lenscorrection"}
+{"filter": "lenscorrection", "label": "i=bilinear", "set": {"i": "bilinear"}, "chain": "lenscorrection=i=bilinear"}
+{"filter": "lenscorrection", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "lenscorrection=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "zoompan", "label": "defaults", "set": {}, "chain": "zoompan"}
+{"filter": "tile", "label": "defaults", "set": {}, "chain": "tile"}
+{"filter": "tile", "label": "nb_frames@min=0", "set": {}, "chain": "tile"}
+{"filter": "tile", "label": "margin@min=0", "set": {}, "chain": "tile"}
+{"filter": "tile", "label": "margin@max=1024", "set": {"margin": 1024}, "chain": "tile=margin=1024"}
+{"filter": "tile", "label": "padding@min=0", "set": {}, "chain": "tile"}
+{"filter": "tile", "label": "padding@max=1024", "set": {"padding": 1024}, "chain": "tile=padding=1024"}
+{"filter": "tile", "label": "overlap@min=0", "set": {}, "chain": "tile"}
+{"filter": "tile", "label": "init_padding@min=0", "set": {}, "chain": "tile"}
+{"filter": "fillborders", "label": "defaults", "set": {}, "chain": "fillborders"}
+{"filter": "fillborders", "label": "left@min=0", "set": {}, "chain": "fillborders"}
+{"filter": "fillborders", "label": "right@min=0", "set": {}, "chain": "fillborders"}
+{"filter": "fillborders", "label": "top@min=0", "set": {}, "chain": "fillborders"}
+{"filter": "fillborders", "label": "bottom@min=0", "set": {}, "chain": "fillborders"}
+{"filter": "fillborders", "label": "mode=smear", "set": {}, "chain": "fillborders"}
+{"filter": "fillborders", "label": "mode=mirror", "set": {"mode": "mirror"}, "chain": "fillborders=mode=mirror"}
+{"filter": "fillborders", "label": "mode=fixed", "set": {"mode": "fixed"}, "chain": "fillborders=mode=fixed"}
+{"filter": "fillborders", "label": "mode=reflect", "set": {"mode": "reflect"}, "chain": "fillborders=mode=reflect"}
+{"filter": "fillborders", "label": "mode=wrap", "set": {"mode": "wrap"}, "chain": "fillborders=mode=wrap"}
+{"filter": "fillborders", "label": "mode=fade", "set": {"mode": "fade"}, "chain": "fillborders=mode=fade"}
+{"filter": "fillborders", "label": "mode=margins", "set": {"mode": "margins"}, "chain": "fillborders=mode=margins"}
+{"filter": "fillborders", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "fillborders=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "deshake", "label": "defaults", "set": {}, "chain": "deshake"}
+{"filter": "deshake", "label": "x@min=-1", "set": {}, "chain": "deshake"}
+{"filter": "deshake", "label": "y@min=-1", "set": {}, "chain": "deshake"}
+{"filter": "deshake", "label": "w@min=-1", "set": {}, "chain": "deshake"}
+{"filter": "deshake", "label": "h@min=-1", "set": {}, "chain": "deshake"}
+{"filter": "deshake", "label": "rx@min=0", "set": {"rx": 0}, "chain": "deshake=rx=0"}
+{"filter": "deshake", "label": "rx@max=64", "set": {"rx": 64}, "chain": "deshake=rx=64"}
+{"filter": "deshake", "label": "ry@min=0", "set": {"ry": 0}, "chain": "deshake=ry=0"}
+{"filter": "deshake", "label": "ry@max=64", "set": {"ry": 64}, "chain": "deshake=ry=64"}
+{"filter": "deshake", "label": "edge=blank", "set": {"edge": "blank"}, "chain": "deshake=edge=blank"}
+{"filter": "deshake", "label": "edge=original", "set": {"edge": "original"}, "chain": "deshake=edge=original"}
+{"filter": "deshake", "label": "edge=clamp", "set": {"edge": "clamp"}, "chain": "deshake=edge=clamp"}
+{"filter": "deshake", "label": "edge=mirror", "set": {}, "chain": "deshake"}
+{"filter": "deshake", "label": "blocksize@min=4", "set": {"blocksize": 4}, "chain": "deshake=blocksize=4"}
+{"filter": "deshake", "label": "blocksize@max=128", "set": {"blocksize": 128}, "chain": "deshake=blocksize=128"}
+{"filter": "deshake", "label": "contrast@min=1", "set": {"contrast": 1}, "chain": "deshake=contrast=1"}
+{"filter": "deshake", "label": "contrast@max=255", "set": {"contrast": 255}, "chain": "deshake=contrast=255"}
+{"filter": "deshake", "label": "search=exhaustive", "set": {}, "chain": "deshake"}
+{"filter": "deshake", "label": "search=less", "set": {"search": "less"}, "chain": "deshake=search=less"}
+{"filter": "shear", "label": "defaults", "set": {}, "chain": "shear"}
+{"filter": "shear", "label": "shx@min=-2", "set": {"shx": -2}, "chain": "shear=shx=-2"}
+{"filter": "shear", "label": "shx@max=2", "set": {"shx": 2}, "chain": "shear=shx=2"}
+{"filter": "shear", "label": "shy@min=-2", "set": {"shy": -2}, "chain": "shear=shy=-2"}
+{"filter": "shear", "label": "shy@max=2", "set": {"shy": 2}, "chain": "shear=shy=2"}
+{"filter": "shear", "label": "interp=nearest", "set": {"interp": "nearest"}, "chain": "shear=interp=nearest"}
+{"filter": "shear", "label": "interp=bilinear", "set": {}, "chain": "shear"}
+{"filter": "shear", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "shear=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "scroll", "label": "defaults", "set": {}, "chain": "scroll"}
+{"filter": "scroll", "label": "horizontal@min=-1", "set": {"horizontal": -1}, "chain": "scroll=horizontal=-1"}
+{"filter": "scroll", "label": "horizontal@max=1", "set": {"horizontal": 1}, "chain": "scroll=horizontal=1"}
+{"filter": "scroll", "label": "vertical@min=-1", "set": {"vertical": -1}, "chain": "scroll=vertical=-1"}
+{"filter": "scroll", "label": "vertical@max=1", "set": {"vertical": 1}, "chain": "scroll=vertical=1"}
+{"filter": "scroll", "label": "hpos@min=0", "set": {}, "chain": "scroll"}
+{"filter": "scroll", "label": "hpos@max=1", "set": {"hpos": 1}, "chain": "scroll=hpos=1"}
+{"filter": "scroll", "label": "vpos@min=0", "set": {}, "chain": "scroll"}
+{"filter": "scroll", "label": "vpos@max=1", "set": {"vpos": 1}, "chain": "scroll=vpos=1"}
+{"filter": "scroll", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "scroll=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "setdar", "label": "defaults", "set": {}, "chain": "setdar"}
+{"filter": "setdar", "label": "max@min=1", "set": {"max": 1}, "chain": "setdar=max=1"}
+{"filter": "setsar", "label": "defaults", "set": {}, "chain": "setsar"}
+{"filter": "setsar", "label": "max@min=1", "set": {"max": 1}, "chain": "setsar=max=1"}
+{"filter": "delogo", "label": "defaults", "set": {}, "chain": "delogo=x=10:y=10:w=100:h=60"}
+{"filter": "delogo", "label": "show=True", "set": {"show": true}, "chain": "delogo=x=10:y=10:w=100:h=60:show=1"}
+{"filter": "delogo", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "delogo=x=10:y=10:w=100:h=60:enable=between(t\\,0.5\\,1.5)"}
+{"filter": "vignette", "label": "defaults", "set": {}, "chain": "vignette"}
+{"filter": "vignette", "label": "mode=forward", "set": {}, "chain": "vignette"}
+{"filter": "vignette", "label": "mode=backward", "set": {"mode": "backward"}, "chain": "vignette=mode=backward"}
+{"filter": "vignette", "label": "eval=init", "set": {}, "chain": "vignette"}
+{"filter": "vignette", "label": "eval=frame", "set": {"eval": "frame"}, "chain": "vignette=eval=frame"}
+{"filter": "vignette", "label": "dither=False", "set": {"dither": false}, "chain": "vignette=dither=0"}
+{"filter": "vignette", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "vignette=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "noise", "label": "defaults", "set": {}, "chain": "noise"}
+{"filter": "noise", "label": "all_seed@min=-1", "set": {}, "chain": "noise"}
+{"filter": "noise", "label": "all_strength@min=0", "set": {}, "chain": "noise"}
+{"filter": "noise", "label": "all_strength@max=100", "set": {"all_strength": 100}, "chain": "noise=all_strength=100"}
+{"filter": "noise", "label": "all_flags=0", "set": {}, "chain": "noise"}
+{"filter": "noise", "label": "all_flags=t", "set": {"all_flags": "t"}, "chain": "noise=all_flags=t"}
+{"filter": "noise", "label": "all_flags=t+u", "set": {"all_flags": "t+u"}, "chain": "noise=all_flags=t+u"}
+{"filter": "noise", "label": "all_flags=a+t", "set": {"all_flags": "a+t"}, "chain": "noise=all_flags=a+t"}
+{"filter": "noise", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "noise=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "edgedetect", "label": "defaults", "set": {}, "chain": "edgedetect"}
+{"filter": "edgedetect", "label": "high@min=0", "set": {"high": 0}, "chain": "edgedetect=high=0"}
+{"filter": "edgedetect", "label": "high@max=1", "set": {"high": 1}, "chain": "edgedetect=high=1"}
+{"filter": "edgedetect", "label": "low@min=0", "set": {"low": 0}, "chain": "edgedetect=low=0"}
+{"filter": "edgedetect", "label": "low@max=1", "set": {"low": 1}, "chain": "edgedetect=low=1"}
+{"filter": "edgedetect", "label": "mode=wires", "set": {}, "chain": "edgedetect"}
+{"filter": "edgedetect", "label": "mode=colormix", "set": {"mode": "colormix"}, "chain": "edgedetect=mode=colormix"}
+{"filter": "edgedetect", "label": "mode=canny", "set": {"mode": "canny"}, "chain": "edgedetect=mode=canny"}
+{"filter": "edgedetect", "label": "planes=1", "set": {}, "chain": "edgedetect"}
+{"filter": "edgedetect", "label": "planes=6", "set": {"planes": "6"}, "chain": "edgedetect=planes=6"}
+{"filter": "edgedetect", "label": "planes=7", "set": {"planes": "7"}, "chain": "edgedetect=planes=7"}
+{"filter": "edgedetect", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "edgedetect=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "pixelize", "label": "defaults", "set": {}, "chain": "pixelize"}
+{"filter": "pixelize", "label": "width@min=1", "set": {"width": 1}, "chain": "pixelize=width=1"}
+{"filter": "pixelize", "label": "width@max=1024", "set": {"width": 1024}, "chain": "pixelize=width=1024"}
+{"filter": "pixelize", "label": "height@min=1", "set": {"height": 1}, "chain": "pixelize=height=1"}
+{"filter": "pixelize", "label": "height@max=1024", "set": {"height": 1024}, "chain": "pixelize=height=1024"}
+{"filter": "pixelize", "label": "mode=avg", "set": {}, "chain": "pixelize"}
+{"filter": "pixelize", "label": "mode=min", "set": {"mode": "min"}, "chain": "pixelize=mode=min"}
+{"filter": "pixelize", "label": "mode=max", "set": {"mode": "max"}, "chain": "pixelize=mode=max"}
+{"filter": "pixelize", "label": "planes=15", "set": {}, "chain": "pixelize"}
+{"filter": "pixelize", "label": "planes=1", "set": {"planes": "1"}, "chain": "pixelize=planes=1"}
+{"filter": "pixelize", "label": "planes=6", "set": {"planes": "6"}, "chain": "pixelize=planes=6"}
+{"filter": "pixelize", "label": "planes=7", "set": {"planes": "7"}, "chain": "pixelize=planes=7"}
+{"filter": "pixelize", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "pixelize=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "chromashift", "label": "defaults", "set": {}, "chain": "chromashift"}
+{"filter": "chromashift", "label": "cbh@min=-255", "set": {"cbh": -255}, "chain": "chromashift=cbh=-255"}
+{"filter": "chromashift", "label": "cbh@max=255", "set": {"cbh": 255}, "chain": "chromashift=cbh=255"}
+{"filter": "chromashift", "label": "cbv@min=-255", "set": {"cbv": -255}, "chain": "chromashift=cbv=-255"}
+{"filter": "chromashift", "label": "cbv@max=255", "set": {"cbv": 255}, "chain": "chromashift=cbv=255"}
+{"filter": "chromashift", "label": "crh@min=-255", "set": {"crh": -255}, "chain": "chromashift=crh=-255"}
+{"filter": "chromashift", "label": "crh@max=255", "set": {"crh": 255}, "chain": "chromashift=crh=255"}
+{"filter": "chromashift", "label": "crv@min=-255", "set": {"crv": -255}, "chain": "chromashift=crv=-255"}
+{"filter": "chromashift", "label": "crv@max=255", "set": {"crv": 255}, "chain": "chromashift=crv=255"}
+{"filter": "chromashift", "label": "edge=smear", "set": {}, "chain": "chromashift"}
+{"filter": "chromashift", "label": "edge=wrap", "set": {"edge": "wrap"}, "chain": "chromashift=edge=wrap"}
+{"filter": "chromashift", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "chromashift=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "rgbashift", "label": "defaults", "set": {}, "chain": "rgbashift"}
+{"filter": "rgbashift", "label": "rh@min=-255", "set": {"rh": -255}, "chain": "rgbashift=rh=-255"}
+{"filter": "rgbashift", "label": "rh@max=255", "set": {"rh": 255}, "chain": "rgbashift=rh=255"}
+{"filter": "rgbashift", "label": "rv@min=-255", "set": {"rv": -255}, "chain": "rgbashift=rv=-255"}
+{"filter": "rgbashift", "label": "rv@max=255", "set": {"rv": 255}, "chain": "rgbashift=rv=255"}
+{"filter": "rgbashift", "label": "gh@min=-255", "set": {"gh": -255}, "chain": "rgbashift=gh=-255"}
+{"filter": "rgbashift", "label": "gh@max=255", "set": {"gh": 255}, "chain": "rgbashift=gh=255"}
+{"filter": "rgbashift", "label": "gv@min=-255", "set": {"gv": -255}, "chain": "rgbashift=gv=-255"}
+{"filter": "rgbashift", "label": "gv@max=255", "set": {"gv": 255}, "chain": "rgbashift=gv=255"}
+{"filter": "rgbashift", "label": "bh@min=-255", "set": {"bh": -255}, "chain": "rgbashift=bh=-255"}
+{"filter": "rgbashift", "label": "bh@max=255", "set": {"bh": 255}, "chain": "rgbashift=bh=255"}
+{"filter": "rgbashift", "label": "bv@min=-255", "set": {"bv": -255}, "chain": "rgbashift=bv=-255"}
+{"filter": "rgbashift", "label": "bv@max=255", "set": {"bv": 255}, "chain": "rgbashift=bv=255"}
+{"filter": "rgbashift", "label": "ah@min=-255", "set": {"ah": -255}, "chain": "rgbashift=ah=-255"}
+{"filter": "rgbashift", "label": "ah@max=255", "set": {"ah": 255}, "chain": "rgbashift=ah=255"}
+{"filter": "rgbashift", "label": "av@min=-255", "set": {"av": -255}, "chain": "rgbashift=av=-255"}
+{"filter": "rgbashift", "label": "av@max=255", "set": {"av": 255}, "chain": "rgbashift=av=255"}
+{"filter": "rgbashift", "label": "edge=smear", "set": {}, "chain": "rgbashift"}
+{"filter": "rgbashift", "label": "edge=wrap", "set": {"edge": "wrap"}, "chain": "rgbashift=edge=wrap"}
+{"filter": "rgbashift", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "rgbashift=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "drawbox", "label": "defaults", "set": {}, "chain": "drawbox=width=iw/4:height=ih/4"}
+{"filter": "drawbox", "label": "replace=True", "set": {"replace": true}, "chain": "drawbox=width=iw/4:height=ih/4:replace=1"}
+{"filter": "drawbox", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "drawbox=width=iw/4:height=ih/4:enable=between(t\\,0.5\\,1.5)"}
+{"filter": "drawgrid", "label": "defaults", "set": {}, "chain": "drawgrid=width=iw/3:height=ih/3"}
+{"filter": "drawgrid", "label": "replace=True", "set": {"replace": true}, "chain": "drawgrid=width=iw/3:height=ih/3:replace=1"}
+{"filter": "drawgrid", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "drawgrid=width=iw/3:height=ih/3:enable=between(t\\,0.5\\,1.5)"}
+{"filter": "lagfun", "label": "defaults", "set": {}, "chain": "lagfun"}
+{"filter": "lagfun", "label": "decay@min=0", "set": {"decay": 0}, "chain": "lagfun=decay=0"}
+{"filter": "lagfun", "label": "decay@max=1", "set": {"decay": 1}, "chain": "lagfun=decay=1"}
+{"filter": "lagfun", "label": "planes=15", "set": {}, "chain": "lagfun"}
+{"filter": "lagfun", "label": "planes=1", "set": {"planes": "1"}, "chain": "lagfun=planes=1"}
+{"filter": "lagfun", "label": "planes=6", "set": {"planes": "6"}, "chain": "lagfun=planes=6"}
+{"filter": "lagfun", "label": "planes=7", "set": {"planes": "7"}, "chain": "lagfun=planes=7"}
+{"filter": "lagfun", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "lagfun=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "geq", "label": "defaults", "set": {}, "chain": "geq=lum_expr=lum(X\\,Y)"}
+{"filter": "geq", "label": "interpolation=nearest", "set": {"interpolation": "nearest"}, "chain": "geq=lum_expr=lum(X\\,Y):interpolation=nearest"}
+{"filter": "geq", "label": "interpolation=bilinear", "set": {}, "chain": "geq=lum_expr=lum(X\\,Y)"}
+{"filter": "geq", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "geq=lum_expr=lum(X\\,Y):enable=between(t\\,0.5\\,1.5)"}
+{"filter": "waveform", "label": "defaults", "set": {}, "chain": "waveform"}
+{"filter": "waveform", "label": "mode=row", "set": {"mode": "row"}, "chain": "waveform=mode=row"}
+{"filter": "waveform", "label": "mode=column", "set": {}, "chain": "waveform"}
+{"filter": "waveform", "label": "intensity@min=0", "set": {"intensity": 0}, "chain": "waveform=intensity=0"}
+{"filter": "waveform", "label": "intensity@max=1", "set": {"intensity": 1}, "chain": "waveform=intensity=1"}
+{"filter": "waveform", "label": "mirror=False", "set": {"mirror": false}, "chain": "waveform=mirror=0"}
+{"filter": "waveform", "label": "display=overlay", "set": {"display": "overlay"}, "chain": "waveform=display=overlay"}
+{"filter": "waveform", "label": "display=stack", "set": {}, "chain": "waveform"}
+{"filter": "waveform", "label": "display=parade", "set": {"display": "parade"}, "chain": "waveform=display=parade"}
+{"filter": "waveform", "label": "components@min=1", "set": {}, "chain": "waveform"}
+{"filter": "waveform", "label": "components@max=15", "set": {"components": 15}, "chain": "waveform=components=15"}
+{"filter": "waveform", "label": "envelope=none", "set": {}, "chain": "waveform"}
+{"filter": "waveform", "label": "envelope=instant", "set": {"envelope": "instant"}, "chain": "waveform=envelope=instant"}
+{"filter": "waveform", "label": "envelope=peak", "set": {"envelope": "peak"}, "chain": "waveform=envelope=peak"}
+{"filter": "waveform", "label": "envelope=peak+instant", "set": {"envelope": "peak+instant"}, "chain": "waveform=envelope=peak+instant"}
+{"filter": "waveform", "label": "filter=lowpass", "set": {}, "chain": "waveform"}
+{"filter": "waveform", "label": "filter=flat", "set": {"filter": "flat"}, "chain": "waveform=filter=flat"}
+{"filter": "waveform", "label": "filter=aflat", "set": {"filter": "aflat"}, "chain": "waveform=filter=aflat"}
+{"filter": "waveform", "label": "filter=chroma", "set": {"filter": "chroma"}, "chain": "waveform=filter=chroma"}
+{"filter": "waveform", "label": "filter=color", "set": {"filter": "color"}, "chain": "waveform=filter=color"}
+{"filter": "waveform", "label": "filter=acolor", "set": {"filter": "acolor"}, "chain": "waveform=filter=acolor"}
+{"filter": "waveform", "label": "filter=xflat", "set": {"filter": "xflat"}, "chain": "waveform=filter=xflat"}
+{"filter": "waveform", "label": "filter=yflat", "set": {"filter": "yflat"}, "chain": "waveform=filter=yflat"}
+{"filter": "waveform", "label": "graticule=none", "set": {}, "chain": "waveform"}
+{"filter": "waveform", "label": "graticule=green", "set": {"graticule": "green"}, "chain": "waveform=graticule=green"}
+{"filter": "waveform", "label": "graticule=orange", "set": {"graticule": "orange"}, "chain": "waveform=graticule=orange"}
+{"filter": "waveform", "label": "graticule=invert", "set": {"graticule": "invert"}, "chain": "waveform=graticule=invert"}
+{"filter": "waveform", "label": "opacity@min=0", "set": {"opacity": 0}, "chain": "waveform=opacity=0"}
+{"filter": "waveform", "label": "opacity@max=1", "set": {"opacity": 1}, "chain": "waveform=opacity=1"}
+{"filter": "waveform", "label": "scale=digital", "set": {}, "chain": "waveform"}
+{"filter": "waveform", "label": "scale=millivolts", "set": {"scale": "millivolts"}, "chain": "waveform=scale=millivolts"}
+{"filter": "waveform", "label": "scale=ire", "set": {"scale": "ire"}, "chain": "waveform=scale=ire"}
+{"filter": "waveform", "label": "bgopacity@min=0", "set": {"bgopacity": 0}, "chain": "waveform=bgopacity=0"}
+{"filter": "waveform", "label": "bgopacity@max=1", "set": {"bgopacity": 1}, "chain": "waveform=bgopacity=1"}
+{"filter": "waveform", "label": "tint0@min=-1", "set": {"tint0": -1}, "chain": "waveform=tint0=-1"}
+{"filter": "waveform", "label": "tint0@max=1", "set": {"tint0": 1}, "chain": "waveform=tint0=1"}
+{"filter": "waveform", "label": "tint1@min=-1", "set": {"tint1": -1}, "chain": "waveform=tint1=-1"}
+{"filter": "waveform", "label": "tint1@max=1", "set": {"tint1": 1}, "chain": "waveform=tint1=1"}
+{"filter": "waveform", "label": "fitmode=none", "set": {}, "chain": "waveform"}
+{"filter": "waveform", "label": "fitmode=size", "set": {"fitmode": "size"}, "chain": "waveform=fitmode=size"}
+{"filter": "waveform", "label": "input=all", "set": {"input": "all"}, "chain": "waveform=input=all"}
+{"filter": "waveform", "label": "input=first", "set": {}, "chain": "waveform"}
+{"filter": "vectorscope", "label": "defaults", "set": {}, "chain": "vectorscope"}
+{"filter": "vectorscope", "label": "mode=gray", "set": {}, "chain": "vectorscope"}
+{"filter": "vectorscope", "label": "mode=color", "set": {"mode": "color"}, "chain": "vectorscope=mode=color"}
+{"filter": "vectorscope", "label": "mode=color2", "set": {"mode": "color2"}, "chain": "vectorscope=mode=color2"}
+{"filter": "vectorscope", "label": "mode=color3", "set": {"mode": "color3"}, "chain": "vectorscope=mode=color3"}
+{"filter": "vectorscope", "label": "mode=color4", "set": {"mode": "color4"}, "chain": "vectorscope=mode=color4"}
+{"filter": "vectorscope", "label": "mode=color5", "set": {"mode": "color5"}, "chain": "vectorscope=mode=color5"}
+{"filter": "vectorscope", "label": "x@min=0", "set": {"x": 0}, "chain": "vectorscope=x=0"}
+{"filter": "vectorscope", "label": "x@max=2", "set": {"x": 2}, "chain": "vectorscope=x=2"}
+{"filter": "vectorscope", "label": "y@min=0", "set": {"y": 0}, "chain": "vectorscope=y=0"}
+{"filter": "vectorscope", "label": "y@max=2", "set": {}, "chain": "vectorscope"}
+{"filter": "vectorscope", "label": "intensity@min=0", "set": {"intensity": 0}, "chain": "vectorscope=intensity=0"}
+{"filter": "vectorscope", "label": "intensity@max=1", "set": {"intensity": 1}, "chain": "vectorscope=intensity=1"}
+{"filter": "vectorscope", "label": "envelope=none", "set": {}, "chain": "vectorscope"}
+{"filter": "vectorscope", "label": "envelope=instant", "set": {"envelope": "instant"}, "chain": "vectorscope=envelope=instant"}
+{"filter": "vectorscope", "label": "envelope=peak", "set": {"envelope": "peak"}, "chain": "vectorscope=envelope=peak"}
+{"filter": "vectorscope", "label": "envelope=peak+instant", "set": {"envelope": "peak+instant"}, "chain": "vectorscope=envelope=peak+instant"}
+{"filter": "vectorscope", "label": "graticule=none", "set": {}, "chain": "vectorscope"}
+{"filter": "vectorscope", "label": "graticule=green", "set": {"graticule": "green"}, "chain": "vectorscope=graticule=green"}
+{"filter": "vectorscope", "label": "graticule=color", "set": {"graticule": "color"}, "chain": "vectorscope=graticule=color"}
+{"filter": "vectorscope", "label": "graticule=invert", "set": {"graticule": "invert"}, "chain": "vectorscope=graticule=invert"}
+{"filter": "vectorscope", "label": "opacity@min=0", "set": {"opacity": 0}, "chain": "vectorscope=opacity=0"}
+{"filter": "vectorscope", "label": "opacity@max=1", "set": {"opacity": 1}, "chain": "vectorscope=opacity=1"}
+{"filter": "vectorscope", "label": "bgopacity@min=0", "set": {"bgopacity": 0}, "chain": "vectorscope=bgopacity=0"}
+{"filter": "vectorscope", "label": "bgopacity@max=1", "set": {"bgopacity": 1}, "chain": "vectorscope=bgopacity=1"}
+{"filter": "vectorscope", "label": "lthreshold@min=0", "set": {}, "chain": "vectorscope"}
+{"filter": "vectorscope", "label": "lthreshold@max=1", "set": {"lthreshold": 1}, "chain": "vectorscope=lthreshold=1"}
+{"filter": "vectorscope", "label": "hthreshold@min=0", "set": {"hthreshold": 0}, "chain": "vectorscope=hthreshold=0"}
+{"filter": "vectorscope", "label": "hthreshold@max=1", "set": {}, "chain": "vectorscope"}
+{"filter": "vectorscope", "label": "colorspace=auto", "set": {}, "chain": "vectorscope"}
+{"filter": "vectorscope", "label": "colorspace=601", "set": {"colorspace": "601"}, "chain": "vectorscope=colorspace=601"}
+{"filter": "vectorscope", "label": "colorspace=709", "set": {"colorspace": "709"}, "chain": "vectorscope=colorspace=709"}
+{"filter": "vectorscope", "label": "tint0@min=-1", "set": {"tint0": -1}, "chain": "vectorscope=tint0=-1"}
+{"filter": "vectorscope", "label": "tint0@max=1", "set": {"tint0": 1}, "chain": "vectorscope=tint0=1"}
+{"filter": "vectorscope", "label": "tint1@min=-1", "set": {"tint1": -1}, "chain": "vectorscope=tint1=-1"}
+{"filter": "vectorscope", "label": "tint1@max=1", "set": {"tint1": 1}, "chain": "vectorscope=tint1=1"}
+{"filter": "histogram", "label": "defaults", "set": {}, "chain": "histogram"}
+{"filter": "histogram", "label": "level_height@min=50", "set": {"level_height": 50}, "chain": "histogram=level_height=50"}
+{"filter": "histogram", "label": "level_height@max=2048", "set": {"level_height": 2048}, "chain": "histogram=level_height=2048"}
+{"filter": "histogram", "label": "scale_height@min=0", "set": {"scale_height": 0}, "chain": "histogram=scale_height=0"}
+{"filter": "histogram", "label": "scale_height@max=40", "set": {"scale_height": 40}, "chain": "histogram=scale_height=40"}
+{"filter": "histogram", "label": "display_mode=overlay", "set": {"display_mode": "overlay"}, "chain": "histogram=display_mode=overlay"}
+{"filter": "histogram", "label": "display_mode=parade", "set": {"display_mode": "parade"}, "chain": "histogram=display_mode=parade"}
+{"filter": "histogram", "label": "display_mode=stack", "set": {}, "chain": "histogram"}
+{"filter": "histogram", "label": "levels_mode=linear", "set": {}, "chain": "histogram"}
+{"filter": "histogram", "label": "levels_mode=logarithmic", "set": {"levels_mode": "logarithmic"}, "chain": "histogram=levels_mode=logarithmic"}
+{"filter": "histogram", "label": "components@min=1", "set": {"components": 1}, "chain": "histogram=components=1"}
+{"filter": "histogram", "label": "components@max=15", "set": {"components": 15}, "chain": "histogram=components=15"}
+{"filter": "histogram", "label": "fgopacity@min=0", "set": {"fgopacity": 0}, "chain": "histogram=fgopacity=0"}
+{"filter": "histogram", "label": "fgopacity@max=1", "set": {"fgopacity": 1}, "chain": "histogram=fgopacity=1"}
+{"filter": "histogram", "label": "bgopacity@min=0", "set": {"bgopacity": 0}, "chain": "histogram=bgopacity=0"}
+{"filter": "histogram", "label": "bgopacity@max=1", "set": {"bgopacity": 1}, "chain": "histogram=bgopacity=1"}
+{"filter": "histogram", "label": "colors_mode=whiteonblack", "set": {}, "chain": "histogram"}
+{"filter": "histogram", "label": "colors_mode=blackonwhite", "set": {"colors_mode": "blackonwhite"}, "chain": "histogram=colors_mode=blackonwhite"}
+{"filter": "histogram", "label": "colors_mode=whiteongray", "set": {"colors_mode": "whiteongray"}, "chain": "histogram=colors_mode=whiteongray"}
+{"filter": "histogram", "label": "colors_mode=blackongray", "set": {"colors_mode": "blackongray"}, "chain": "histogram=colors_mode=blackongray"}
+{"filter": "histogram", "label": "colors_mode=coloronblack", "set": {"colors_mode": "coloronblack"}, "chain": "histogram=colors_mode=coloronblack"}
+{"filter": "histogram", "label": "colors_mode=coloronwhite", "set": {"colors_mode": "coloronwhite"}, "chain": "histogram=colors_mode=coloronwhite"}
+{"filter": "histogram", "label": "colors_mode=colorongray", "set": {"colors_mode": "colorongray"}, "chain": "histogram=colors_mode=colorongray"}
+{"filter": "histogram", "label": "colors_mode=blackoncolor", "set": {"colors_mode": "blackoncolor"}, "chain": "histogram=colors_mode=blackoncolor"}
+{"filter": "histogram", "label": "colors_mode=whiteoncolor", "set": {"colors_mode": "whiteoncolor"}, "chain": "histogram=colors_mode=whiteoncolor"}
+{"filter": "histogram", "label": "colors_mode=grayoncolor", "set": {"colors_mode": "grayoncolor"}, "chain": "histogram=colors_mode=grayoncolor"}
+{"filter": "chromakey", "label": "defaults", "set": {}, "chain": "chromakey"}
+{"filter": "chromakey", "label": "similarity@min=1e-05", "set": {"similarity": 1e-05}, "chain": "chromakey=similarity=0.00001"}
+{"filter": "chromakey", "label": "similarity@max=1", "set": {"similarity": 1}, "chain": "chromakey=similarity=1"}
+{"filter": "chromakey", "label": "blend@min=0", "set": {}, "chain": "chromakey"}
+{"filter": "chromakey", "label": "blend@max=1", "set": {"blend": 1}, "chain": "chromakey=blend=1"}
+{"filter": "chromakey", "label": "yuv=True", "set": {"yuv": true}, "chain": "chromakey=yuv=1"}
+{"filter": "chromakey", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "chromakey=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "colorkey", "label": "defaults", "set": {}, "chain": "colorkey"}
+{"filter": "colorkey", "label": "similarity@min=1e-05", "set": {"similarity": 1e-05}, "chain": "colorkey=similarity=0.00001"}
+{"filter": "colorkey", "label": "similarity@max=1", "set": {"similarity": 1}, "chain": "colorkey=similarity=1"}
+{"filter": "colorkey", "label": "blend@min=0", "set": {}, "chain": "colorkey"}
+{"filter": "colorkey", "label": "blend@max=1", "set": {"blend": 1}, "chain": "colorkey=blend=1"}
+{"filter": "colorkey", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "colorkey=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "lumakey", "label": "defaults", "set": {}, "chain": "lumakey"}
+{"filter": "lumakey", "label": "threshold@min=0", "set": {}, "chain": "lumakey"}
+{"filter": "lumakey", "label": "threshold@max=1", "set": {"threshold": 1}, "chain": "lumakey=threshold=1"}
+{"filter": "lumakey", "label": "tolerance@min=0", "set": {"tolerance": 0}, "chain": "lumakey=tolerance=0"}
+{"filter": "lumakey", "label": "tolerance@max=1", "set": {"tolerance": 1}, "chain": "lumakey=tolerance=1"}
+{"filter": "lumakey", "label": "softness@min=0", "set": {}, "chain": "lumakey"}
+{"filter": "lumakey", "label": "softness@max=1", "set": {"softness": 1}, "chain": "lumakey=softness=1"}
+{"filter": "lumakey", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "lumakey=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "despill", "label": "defaults", "set": {}, "chain": "despill"}
+{"filter": "despill", "label": "type=green", "set": {}, "chain": "despill"}
+{"filter": "despill", "label": "type=blue", "set": {"type": "blue"}, "chain": "despill=type=blue"}
+{"filter": "despill", "label": "mix@min=0", "set": {"mix": 0}, "chain": "despill=mix=0"}
+{"filter": "despill", "label": "mix@max=1", "set": {"mix": 1}, "chain": "despill=mix=1"}
+{"filter": "despill", "label": "expand@min=0", "set": {}, "chain": "despill"}
+{"filter": "despill", "label": "expand@max=1", "set": {"expand": 1}, "chain": "despill=expand=1"}
+{"filter": "despill", "label": "red@min=-100", "set": {"red": -100}, "chain": "despill=red=-100"}
+{"filter": "despill", "label": "red@max=100", "set": {"red": 100}, "chain": "despill=red=100"}
+{"filter": "despill", "label": "green@min=-100", "set": {"green": -100}, "chain": "despill=green=-100"}
+{"filter": "despill", "label": "green@max=100", "set": {"green": 100}, "chain": "despill=green=100"}
+{"filter": "despill", "label": "blue@min=-100", "set": {"blue": -100}, "chain": "despill=blue=-100"}
+{"filter": "despill", "label": "blue@max=100", "set": {"blue": 100}, "chain": "despill=blue=100"}
+{"filter": "despill", "label": "brightness@min=-10", "set": {"brightness": -10}, "chain": "despill=brightness=-10"}
+{"filter": "despill", "label": "brightness@max=10", "set": {"brightness": 10}, "chain": "despill=brightness=10"}
+{"filter": "despill", "label": "alpha=True", "set": {"alpha": true}, "chain": "despill=alpha=1"}
+{"filter": "despill", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "despill=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "hsvkey", "label": "defaults", "set": {}, "chain": "hsvkey"}
+{"filter": "hsvkey", "label": "hue@min=-360", "set": {"hue": -360}, "chain": "hsvkey=hue=-360"}
+{"filter": "hsvkey", "label": "hue@max=360", "set": {"hue": 360}, "chain": "hsvkey=hue=360"}
+{"filter": "hsvkey", "label": "sat@min=-1", "set": {"sat": -1}, "chain": "hsvkey=sat=-1"}
+{"filter": "hsvkey", "label": "sat@max=1", "set": {"sat": 1}, "chain": "hsvkey=sat=1"}
+{"filter": "hsvkey", "label": "val@min=-1", "set": {"val": -1}, "chain": "hsvkey=val=-1"}
+{"filter": "hsvkey", "label": "val@max=1", "set": {"val": 1}, "chain": "hsvkey=val=1"}
+{"filter": "hsvkey", "label": "similarity@min=1e-05", "set": {"similarity": 1e-05}, "chain": "hsvkey=similarity=0.00001"}
+{"filter": "hsvkey", "label": "similarity@max=1", "set": {"similarity": 1}, "chain": "hsvkey=similarity=1"}
+{"filter": "hsvkey", "label": "blend@min=0", "set": {}, "chain": "hsvkey"}
+{"filter": "hsvkey", "label": "blend@max=1", "set": {"blend": 1}, "chain": "hsvkey=blend=1"}
+{"filter": "hsvkey", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "hsvkey=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "backgroundkey", "label": "defaults", "set": {}, "chain": "backgroundkey"}
+{"filter": "backgroundkey", "label": "threshold@min=0", "set": {"threshold": 0}, "chain": "backgroundkey=threshold=0"}
+{"filter": "backgroundkey", "label": "threshold@max=1", "set": {"threshold": 1}, "chain": "backgroundkey=threshold=1"}
+{"filter": "backgroundkey", "label": "similarity@min=0", "set": {"similarity": 0}, "chain": "backgroundkey=similarity=0"}
+{"filter": "backgroundkey", "label": "similarity@max=1", "set": {"similarity": 1}, "chain": "backgroundkey=similarity=1"}
+{"filter": "backgroundkey", "label": "blend@min=0", "set": {}, "chain": "backgroundkey"}
+{"filter": "backgroundkey", "label": "blend@max=1", "set": {"blend": 1}, "chain": "backgroundkey=blend=1"}
+{"filter": "backgroundkey", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "backgroundkey=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "chromahold", "label": "defaults", "set": {}, "chain": "chromahold"}
+{"filter": "chromahold", "label": "similarity@min=1e-05", "set": {"similarity": 1e-05}, "chain": "chromahold=similarity=0.00001"}
+{"filter": "chromahold", "label": "similarity@max=1", "set": {"similarity": 1}, "chain": "chromahold=similarity=1"}
+{"filter": "chromahold", "label": "blend@min=0", "set": {}, "chain": "chromahold"}
+{"filter": "chromahold", "label": "blend@max=1", "set": {"blend": 1}, "chain": "chromahold=blend=1"}
+{"filter": "chromahold", "label": "yuv=True", "set": {"yuv": true}, "chain": "chromahold=yuv=1"}
+{"filter": "chromahold", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "chromahold=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "colorhold", "label": "defaults", "set": {}, "chain": "colorhold"}
+{"filter": "colorhold", "label": "similarity@min=1e-05", "set": {"similarity": 1e-05}, "chain": "colorhold=similarity=0.00001"}
+{"filter": "colorhold", "label": "similarity@max=1", "set": {"similarity": 1}, "chain": "colorhold=similarity=1"}
+{"filter": "colorhold", "label": "blend@min=0", "set": {}, "chain": "colorhold"}
+{"filter": "colorhold", "label": "blend@max=1", "set": {"blend": 1}, "chain": "colorhold=blend=1"}
+{"filter": "colorhold", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "colorhold=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "reverse", "label": "defaults", "set": {}, "chain": "reverse"}
+{"filter": "loop", "label": "defaults", "set": {}, "chain": "loop=size=30"}
+{"filter": "loop", "label": "loop@min=-1", "set": {"loop": -1}, "chain": "loop=loop=-1:size=30"}
+{"filter": "loop", "label": "size@min=0", "set": {"size": 0}, "chain": "loop=size=0"}
+{"filter": "loop", "label": "size@max=32767", "set": {"size": 32767}, "chain": "loop=size=32767"}
+{"filter": "loop", "label": "start@min=-1", "set": {"start": -1}, "chain": "loop=size=30:start=-1"}
+{"filter": "tpad", "label": "defaults", "set": {}, "chain": "tpad"}
+{"filter": "tpad", "label": "start@min=0", "set": {}, "chain": "tpad"}
+{"filter": "tpad", "label": "stop@min=-1", "set": {"stop": -1}, "chain": "tpad=stop=-1"}
+{"filter": "tpad", "label": "start_mode=add", "set": {}, "chain": "tpad"}
+{"filter": "tpad", "label": "start_mode=clone", "set": {"start_mode": "clone"}, "chain": "tpad=start_mode=clone"}
+{"filter": "tpad", "label": "stop_mode=add", "set": {}, "chain": "tpad"}
+{"filter": "tpad", "label": "stop_mode=clone", "set": {"stop_mode": "clone"}, "chain": "tpad=stop_mode=clone"}
+{"filter": "framestep", "label": "defaults", "set": {}, "chain": "framestep"}
+{"filter": "framestep", "label": "step@min=1", "set": {}, "chain": "framestep"}
+{"filter": "framestep", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "framestep=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "minterpolate", "label": "defaults", "set": {}, "chain": "minterpolate=fps=60"}
+{"filter": "minterpolate", "label": "mi_mode=dup", "set": {"mi_mode": "dup"}, "chain": "minterpolate=fps=60:mi_mode=dup"}
+{"filter": "minterpolate", "label": "mi_mode=blend", "set": {"mi_mode": "blend"}, "chain": "minterpolate=fps=60:mi_mode=blend"}
+{"filter": "minterpolate", "label": "mi_mode=mci", "set": {}, "chain": "minterpolate=fps=60"}
+{"filter": "minterpolate", "label": "mc_mode=obmc", "set": {}, "chain": "minterpolate=fps=60"}
+{"filter": "minterpolate", "label": "mc_mode=aobmc", "set": {"mc_mode": "aobmc"}, "chain": "minterpolate=fps=60:mc_mode=aobmc"}
+{"filter": "minterpolate", "label": "me_mode=bidir", "set": {"me_mode": "bidir"}, "chain": "minterpolate=fps=60:me_mode=bidir"}
+{"filter": "minterpolate", "label": "me_mode=bilat", "set": {}, "chain": "minterpolate=fps=60"}
+{"filter": "minterpolate", "label": "me=esa", "set": {"me": "esa"}, "chain": "minterpolate=fps=60:me=esa"}
+{"filter": "minterpolate", "label": "me=tss", "set": {"me": "tss"}, "chain": "minterpolate=fps=60:me=tss"}
+{"filter": "minterpolate", "label": "me=tdls", "set": {"me": "tdls"}, "chain": "minterpolate=fps=60:me=tdls"}
+{"filter": "minterpolate", "label": "me=ntss", "set": {"me": "ntss"}, "chain": "minterpolate=fps=60:me=ntss"}
+{"filter": "minterpolate", "label": "me=fss", "set": {"me": "fss"}, "chain": "minterpolate=fps=60:me=fss"}
+{"filter": "minterpolate", "label": "me=ds", "set": {"me": "ds"}, "chain": "minterpolate=fps=60:me=ds"}
+{"filter": "minterpolate", "label": "me=hexbs", "set": {"me": "hexbs"}, "chain": "minterpolate=fps=60:me=hexbs"}
+{"filter": "minterpolate", "label": "me=epzs", "set": {}, "chain": "minterpolate=fps=60"}
+{"filter": "minterpolate", "label": "me=umh", "set": {"me": "umh"}, "chain": "minterpolate=fps=60:me=umh"}
+{"filter": "minterpolate", "label": "mb_size@min=4", "set": {"mb_size": 4}, "chain": "minterpolate=fps=60:mb_size=4"}
+{"filter": "minterpolate", "label": "mb_size@max=16", "set": {}, "chain": "minterpolate=fps=60"}
+{"filter": "minterpolate", "label": "search_param@min=4", "set": {"search_param": 4}, "chain": "minterpolate=fps=60:search_param=4"}
+{"filter": "minterpolate", "label": "vsbmc@min=0", "set": {}, "chain": "minterpolate=fps=60"}
+{"filter": "minterpolate", "label": "vsbmc@max=1", "set": {"vsbmc": 1}, "chain": "minterpolate=fps=60:vsbmc=1"}
+{"filter": "minterpolate", "label": "scd=none", "set": {"scd": "none"}, "chain": "minterpolate=fps=60:scd=none"}
+{"filter": "minterpolate", "label": "scd=fdiff", "set": {}, "chain": "minterpolate=fps=60"}
+{"filter": "minterpolate", "label": "scd_threshold@min=0", "set": {"scd_threshold": 0}, "chain": "minterpolate=fps=60:scd_threshold=0"}
+{"filter": "minterpolate", "label": "scd_threshold@max=100", "set": {"scd_threshold": 100}, "chain": "minterpolate=fps=60:scd_threshold=100"}
+{"filter": "tmix", "label": "defaults", "set": {}, "chain": "tmix"}
+{"filter": "tmix", "label": "frames@min=1", "set": {"frames": 1}, "chain": "tmix=frames=1"}
+{"filter": "tmix", "label": "frames@max=1024", "set": {"frames": 1024}, "chain": "tmix=frames=1024"}
+{"filter": "tmix", "label": "scale@min=0", "set": {}, "chain": "tmix"}
+{"filter": "tmix", "label": "scale@max=32767", "set": {"scale": 32767}, "chain": "tmix=scale=32767"}
+{"filter": "tmix", "label": "planes=15", "set": {}, "chain": "tmix"}
+{"filter": "tmix", "label": "planes=1", "set": {"planes": "1"}, "chain": "tmix=planes=1"}
+{"filter": "tmix", "label": "planes=6", "set": {"planes": "6"}, "chain": "tmix=planes=6"}
+{"filter": "tmix", "label": "planes=7", "set": {"planes": "7"}, "chain": "tmix=planes=7"}
+{"filter": "tmix", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "tmix=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "tmedian", "label": "defaults", "set": {}, "chain": "tmedian"}
+{"filter": "tmedian", "label": "radius@min=1", "set": {}, "chain": "tmedian"}
+{"filter": "tmedian", "label": "radius@max=127", "set": {"radius": 127}, "chain": "tmedian=radius=127"}
+{"filter": "tmedian", "label": "planes=15", "set": {}, "chain": "tmedian"}
+{"filter": "tmedian", "label": "planes=1", "set": {"planes": "1"}, "chain": "tmedian=planes=1"}
+{"filter": "tmedian", "label": "planes=6", "set": {"planes": "6"}, "chain": "tmedian=planes=6"}
+{"filter": "tmedian", "label": "planes=7", "set": {"planes": "7"}, "chain": "tmedian=planes=7"}
+{"filter": "tmedian", "label": "percentile@min=0", "set": {"percentile": 0}, "chain": "tmedian=percentile=0"}
+{"filter": "tmedian", "label": "percentile@max=1", "set": {"percentile": 1}, "chain": "tmedian=percentile=1"}
+{"filter": "tmedian", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "tmedian=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "mpdecimate", "label": "defaults", "set": {}, "chain": "mpdecimate"}
+{"filter": "mpdecimate", "label": "keep@min=0", "set": {}, "chain": "mpdecimate"}
+{"filter": "mpdecimate", "label": "frac@min=0", "set": {"frac": 0}, "chain": "mpdecimate=frac=0"}
+{"filter": "mpdecimate", "label": "frac@max=1", "set": {"frac": 1}, "chain": "mpdecimate=frac=1"}
+{"filter": "telecine", "label": "defaults", "set": {}, "chain": "telecine"}
+{"filter": "telecine", "label": "first_field=top", "set": {}, "chain": "telecine"}
+{"filter": "telecine", "label": "first_field=bottom", "set": {"first_field": "bottom"}, "chain": "telecine=first_field=bottom"}
+{"filter": "acompressor", "label": "defaults", "set": {}, "chain": "acompressor"}
+{"filter": "acompressor", "label": "level_in@min=0.015625", "set": {"level_in": 0.015625}, "chain": "acompressor=level_in=0.015625"}
+{"filter": "acompressor", "label": "level_in@max=64", "set": {"level_in": 64}, "chain": "acompressor=level_in=64"}
+{"filter": "acompressor", "label": "mode=downward", "set": {}, "chain": "acompressor"}
+{"filter": "acompressor", "label": "mode=upward", "set": {"mode": "upward"}, "chain": "acompressor=mode=upward"}
+{"filter": "acompressor", "label": "threshold@min=0.000976563", "set": {"threshold": 0.000976563}, "chain": "acompressor=threshold=0.000977"}
+{"filter": "acompressor", "label": "threshold@max=1", "set": {"threshold": 1}, "chain": "acompressor=threshold=1"}
+{"filter": "acompressor", "label": "ratio@min=1", "set": {"ratio": 1}, "chain": "acompressor=ratio=1"}
+{"filter": "acompressor", "label": "ratio@max=20", "set": {"ratio": 20}, "chain": "acompressor=ratio=20"}
+{"filter": "acompressor", "label": "attack@min=0.01", "set": {"attack": 0.01}, "chain": "acompressor=attack=0.01"}
+{"filter": "acompressor", "label": "attack@max=2000", "set": {"attack": 2000}, "chain": "acompressor=attack=2000"}
+{"filter": "acompressor", "label": "release@min=0.01", "set": {"release": 0.01}, "chain": "acompressor=release=0.01"}
+{"filter": "acompressor", "label": "release@max=9000", "set": {"release": 9000}, "chain": "acompressor=release=9000"}
+{"filter": "acompressor", "label": "makeup@min=1", "set": {}, "chain": "acompressor"}
+{"filter": "acompressor", "label": "makeup@max=64", "set": {"makeup": 64}, "chain": "acompressor=makeup=64"}
+{"filter": "acompressor", "label": "knee@min=1", "set": {"knee": 1}, "chain": "acompressor=knee=1"}
+{"filter": "acompressor", "label": "knee@max=8", "set": {"knee": 8}, "chain": "acompressor=knee=8"}
+{"filter": "acompressor", "label": "link=average", "set": {}, "chain": "acompressor"}
+{"filter": "acompressor", "label": "link=maximum", "set": {"link": "maximum"}, "chain": "acompressor=link=maximum"}
+{"filter": "acompressor", "label": "detection=peak", "set": {"detection": "peak"}, "chain": "acompressor=detection=peak"}
+{"filter": "acompressor", "label": "detection=rms", "set": {}, "chain": "acompressor"}
+{"filter": "acompressor", "label": "level_sc@min=0.015625", "set": {"level_sc": 0.015625}, "chain": "acompressor=level_sc=0.015625"}
+{"filter": "acompressor", "label": "level_sc@max=64", "set": {"level_sc": 64}, "chain": "acompressor=level_sc=64"}
+{"filter": "acompressor", "label": "mix@min=0", "set": {"mix": 0}, "chain": "acompressor=mix=0"}
+{"filter": "acompressor", "label": "mix@max=1", "set": {}, "chain": "acompressor"}
+{"filter": "alimiter", "label": "defaults", "set": {}, "chain": "alimiter"}
+{"filter": "alimiter", "label": "level_in@min=0.015625", "set": {"level_in": 0.015625}, "chain": "alimiter=level_in=0.015625"}
+{"filter": "alimiter", "label": "level_in@max=64", "set": {"level_in": 64}, "chain": "alimiter=level_in=64"}
+{"filter": "alimiter", "label": "level_out@min=0.015625", "set": {"level_out": 0.015625}, "chain": "alimiter=level_out=0.015625"}
+{"filter": "alimiter", "label": "level_out@max=64", "set": {"level_out": 64}, "chain": "alimiter=level_out=64"}
+{"filter": "alimiter", "label": "limit@min=0.0625", "set": {"limit": 0.0625}, "chain": "alimiter=limit=0.0625"}
+{"filter": "alimiter", "label": "limit@max=1", "set": {}, "chain": "alimiter"}
+{"filter": "alimiter", "label": "attack@min=0.1", "set": {"attack": 0.1}, "chain": "alimiter=attack=0.1"}
+{"filter": "alimiter", "label": "attack@max=80", "set": {"attack": 80}, "chain": "alimiter=attack=80"}
+{"filter": "alimiter", "label": "release@min=1", "set": {"release": 1}, "chain": "alimiter=release=1"}
+{"filter": "alimiter", "label": "release@max=8000", "set": {"release": 8000}, "chain": "alimiter=release=8000"}
+{"filter": "alimiter", "label": "asc=True", "set": {"asc": true}, "chain": "alimiter=asc=1"}
+{"filter": "alimiter", "label": "asc_level@min=0", "set": {"asc_level": 0}, "chain": "alimiter=asc_level=0"}
+{"filter": "alimiter", "label": "asc_level@max=1", "set": {"asc_level": 1}, "chain": "alimiter=asc_level=1"}
+{"filter": "alimiter", "label": "level=False", "set": {"level": false}, "chain": "alimiter=level=0"}
+{"filter": "alimiter", "label": "latency=True", "set": {"latency": true}, "chain": "alimiter=latency=1"}
+{"filter": "alimiter", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "alimiter=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "agate", "label": "defaults", "set": {}, "chain": "agate"}
+{"filter": "agate", "label": "level_in@min=0.015625", "set": {"level_in": 0.015625}, "chain": "agate=level_in=0.015625"}
+{"filter": "agate", "label": "level_in@max=64", "set": {"level_in": 64}, "chain": "agate=level_in=64"}
+{"filter": "agate", "label": "mode=downward", "set": {}, "chain": "agate"}
+{"filter": "agate", "label": "mode=upward", "set": {"mode": "upward"}, "chain": "agate=mode=upward"}
+{"filter": "agate", "label": "range@min=0", "set": {"range": 0}, "chain": "agate=range=0"}
+{"filter": "agate", "label": "range@max=1", "set": {"range": 1}, "chain": "agate=range=1"}
+{"filter": "agate", "label": "threshold@min=0", "set": {"threshold": 0}, "chain": "agate=threshold=0"}
+{"filter": "agate", "label": "threshold@max=1", "set": {"threshold": 1}, "chain": "agate=threshold=1"}
+{"filter": "agate", "label": "ratio@min=1", "set": {"ratio": 1}, "chain": "agate=ratio=1"}
+{"filter": "agate", "label": "ratio@max=9000", "set": {"ratio": 9000}, "chain": "agate=ratio=9000"}
+{"filter": "agate", "label": "attack@min=0.01", "set": {"attack": 0.01}, "chain": "agate=attack=0.01"}
+{"filter": "agate", "label": "attack@max=9000", "set": {"attack": 9000}, "chain": "agate=attack=9000"}
+{"filter": "agate", "label": "release@min=0.01", "set": {"release": 0.01}, "chain": "agate=release=0.01"}
+{"filter": "agate", "label": "release@max=9000", "set": {"release": 9000}, "chain": "agate=release=9000"}
+{"filter": "agate", "label": "makeup@min=1", "set": {}, "chain": "agate"}
+{"filter": "agate", "label": "makeup@max=64", "set": {"makeup": 64}, "chain": "agate=makeup=64"}
+{"filter": "agate", "label": "knee@min=1", "set": {"knee": 1}, "chain": "agate=knee=1"}
+{"filter": "agate", "label": "knee@max=8", "set": {"knee": 8}, "chain": "agate=knee=8"}
+{"filter": "agate", "label": "detection=peak", "set": {"detection": "peak"}, "chain": "agate=detection=peak"}
+{"filter": "agate", "label": "detection=rms", "set": {}, "chain": "agate"}
+{"filter": "agate", "label": "link=average", "set": {}, "chain": "agate"}
+{"filter": "agate", "label": "link=maximum", "set": {"link": "maximum"}, "chain": "agate=link=maximum"}
+{"filter": "agate", "label": "level_sc@min=0.015625", "set": {"level_sc": 0.015625}, "chain": "agate=level_sc=0.015625"}
+{"filter": "agate", "label": "level_sc@max=64", "set": {"level_sc": 64}, "chain": "agate=level_sc=64"}
+{"filter": "agate", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "agate=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "compand", "label": "defaults", "set": {}, "chain": "compand"}
+{"filter": "compand", "label": "soft-knee@min=0.01", "set": {}, "chain": "compand"}
+{"filter": "compand", "label": "soft-knee@max=900", "set": {"soft-knee": 900}, "chain": "compand=soft-knee=900"}
+{"filter": "compand", "label": "gain@min=-900", "set": {"gain": -900}, "chain": "compand=gain=-900"}
+{"filter": "compand", "label": "gain@max=900", "set": {"gain": 900}, "chain": "compand=gain=900"}
+{"filter": "compand", "label": "volume@min=-900", "set": {"volume": -900}, "chain": "compand=volume=-900"}
+{"filter": "compand", "label": "volume@max=0", "set": {}, "chain": "compand"}
+{"filter": "compand", "label": "delay@min=0", "set": {}, "chain": "compand"}
+{"filter": "compand", "label": "delay@max=20", "set": {"delay": 20}, "chain": "compand=delay=20"}
+{"filter": "dynaudnorm", "label": "defaults", "set": {}, "chain": "dynaudnorm"}
+{"filter": "dynaudnorm", "label": "framelen@min=10", "set": {"framelen": 10}, "chain": "dynaudnorm=framelen=10"}
+{"filter": "dynaudnorm", "label": "framelen@max=8000", "set": {"framelen": 8000}, "chain": "dynaudnorm=framelen=8000"}
+{"filter": "dynaudnorm", "label": "gausssize@min=3", "set": {"gausssize": 3}, "chain": "dynaudnorm=gausssize=3"}
+{"filter": "dynaudnorm", "label": "gausssize@max=301", "set": {"gausssize": 301}, "chain": "dynaudnorm=gausssize=301"}
+{"filter": "dynaudnorm", "label": "peak@min=0", "set": {"peak": 0}, "chain": "dynaudnorm=peak=0"}
+{"filter": "dynaudnorm", "label": "peak@max=1", "set": {"peak": 1}, "chain": "dynaudnorm=peak=1"}
+{"filter": "dynaudnorm", "label": "maxgain@min=1", "set": {"maxgain": 1}, "chain": "dynaudnorm=maxgain=1"}
+{"filter": "dynaudnorm", "label": "maxgain@max=100", "set": {"maxgain": 100}, "chain": "dynaudnorm=maxgain=100"}
+{"filter": "dynaudnorm", "label": "targetrms@min=0", "set": {}, "chain": "dynaudnorm"}
+{"filter": "dynaudnorm", "label": "targetrms@max=1", "set": {"targetrms": 1}, "chain": "dynaudnorm=targetrms=1"}
+{"filter": "dynaudnorm", "label": "coupling=False", "set": {"coupling": false}, "chain": "dynaudnorm=coupling=0"}
+{"filter": "dynaudnorm", "label": "correctdc=True", "set": {"correctdc": true}, "chain": "dynaudnorm=correctdc=1"}
+{"filter": "dynaudnorm", "label": "altboundary=True", "set": {"altboundary": true}, "chain": "dynaudnorm=altboundary=1"}
+{"filter": "dynaudnorm", "label": "compress@min=0", "set": {}, "chain": "dynaudnorm"}
+{"filter": "dynaudnorm", "label": "compress@max=30", "set": {"compress": 30}, "chain": "dynaudnorm=compress=30"}
+{"filter": "dynaudnorm", "label": "threshold@min=0", "set": {}, "chain": "dynaudnorm"}
+{"filter": "dynaudnorm", "label": "threshold@max=1", "set": {"threshold": 1}, "chain": "dynaudnorm=threshold=1"}
+{"filter": "dynaudnorm", "label": "overlap@min=0", "set": {}, "chain": "dynaudnorm"}
+{"filter": "dynaudnorm", "label": "overlap@max=1", "set": {"overlap": 1}, "chain": "dynaudnorm=overlap=1"}
+{"filter": "dynaudnorm", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "dynaudnorm=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "speechnorm", "label": "defaults", "set": {}, "chain": "speechnorm"}
+{"filter": "speechnorm", "label": "peak@min=0", "set": {"peak": 0}, "chain": "speechnorm=peak=0"}
+{"filter": "speechnorm", "label": "peak@max=1", "set": {"peak": 1}, "chain": "speechnorm=peak=1"}
+{"filter": "speechnorm", "label": "expansion@min=1", "set": {"expansion": 1}, "chain": "speechnorm=expansion=1"}
+{"filter": "speechnorm", "label": "expansion@max=50", "set": {"expansion": 50}, "chain": "speechnorm=expansion=50"}
+{"filter": "speechnorm", "label": "compression@min=1", "set": {"compression": 1}, "chain": "speechnorm=compression=1"}
+{"filter": "speechnorm", "label": "compression@max=50", "set": {"compression": 50}, "chain": "speechnorm=compression=50"}
+{"filter": "speechnorm", "label": "threshold@min=0", "set": {}, "chain": "speechnorm"}
+{"filter": "speechnorm", "label": "threshold@max=1", "set": {"threshold": 1}, "chain": "speechnorm=threshold=1"}
+{"filter": "speechnorm", "label": "raise@min=0", "set": {"raise": 0}, "chain": "speechnorm=raise=0"}
+{"filter": "speechnorm", "label": "raise@max=1", "set": {"raise": 1}, "chain": "speechnorm=raise=1"}
+{"filter": "speechnorm", "label": "fall@min=0", "set": {"fall": 0}, "chain": "speechnorm=fall=0"}
+{"filter": "speechnorm", "label": "fall@max=1", "set": {"fall": 1}, "chain": "speechnorm=fall=1"}
+{"filter": "speechnorm", "label": "invert=True", "set": {"invert": true}, "chain": "speechnorm=invert=1"}
+{"filter": "speechnorm", "label": "link=True", "set": {"link": true}, "chain": "speechnorm=link=1"}
+{"filter": "speechnorm", "label": "rms@min=0", "set": {}, "chain": "speechnorm"}
+{"filter": "speechnorm", "label": "rms@max=1", "set": {"rms": 1}, "chain": "speechnorm=rms=1"}
+{"filter": "speechnorm", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "speechnorm=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "asoftclip", "label": "defaults", "set": {}, "chain": "asoftclip"}
+{"filter": "asoftclip", "label": "type=hard", "set": {"type": "hard"}, "chain": "asoftclip=type=hard"}
+{"filter": "asoftclip", "label": "type=tanh", "set": {}, "chain": "asoftclip"}
+{"filter": "asoftclip", "label": "type=atan", "set": {"type": "atan"}, "chain": "asoftclip=type=atan"}
+{"filter": "asoftclip", "label": "type=cubic", "set": {"type": "cubic"}, "chain": "asoftclip=type=cubic"}
+{"filter": "asoftclip", "label": "type=exp", "set": {"type": "exp"}, "chain": "asoftclip=type=exp"}
+{"filter": "asoftclip", "label": "type=alg", "set": {"type": "alg"}, "chain": "asoftclip=type=alg"}
+{"filter": "asoftclip", "label": "type=quintic", "set": {"type": "quintic"}, "chain": "asoftclip=type=quintic"}
+{"filter": "asoftclip", "label": "type=sin", "set": {"type": "sin"}, "chain": "asoftclip=type=sin"}
+{"filter": "asoftclip", "label": "type=erf", "set": {"type": "erf"}, "chain": "asoftclip=type=erf"}
+{"filter": "asoftclip", "label": "threshold@min=1e-06", "set": {"threshold": 1e-06}, "chain": "asoftclip=threshold=0.000001"}
+{"filter": "asoftclip", "label": "threshold@max=1", "set": {}, "chain": "asoftclip"}
+{"filter": "asoftclip", "label": "output@min=1e-06", "set": {"output": 1e-06}, "chain": "asoftclip=output=0.000001"}
+{"filter": "asoftclip", "label": "output@max=16", "set": {"output": 16}, "chain": "asoftclip=output=16"}
+{"filter": "asoftclip", "label": "param@min=0.01", "set": {"param": 0.01}, "chain": "asoftclip=param=0.01"}
+{"filter": "asoftclip", "label": "param@max=3", "set": {"param": 3}, "chain": "asoftclip=param=3"}
+{"filter": "asoftclip", "label": "oversample@min=1", "set": {}, "chain": "asoftclip"}
+{"filter": "asoftclip", "label": "oversample@max=64", "set": {"oversample": 64}, "chain": "asoftclip=oversample=64"}
+{"filter": "asoftclip", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "asoftclip=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "equalizer", "label": "defaults", "set": {}, "chain": "equalizer=frequency=1000"}
+{"filter": "equalizer", "label": "frequency@min=0", "set": {"frequency": 0}, "chain": "equalizer"}
+{"filter": "equalizer", "label": "frequency@max=999999", "set": {"frequency": 999999}, "chain": "equalizer=frequency=999999"}
+{"filter": "equalizer", "label": "width_type=h", "set": {"width_type": "h"}, "chain": "equalizer=frequency=1000:width_type=h"}
+{"filter": "equalizer", "label": "width_type=q", "set": {}, "chain": "equalizer=frequency=1000"}
+{"filter": "equalizer", "label": "width_type=o", "set": {"width_type": "o"}, "chain": "equalizer=frequency=1000:width_type=o"}
+{"filter": "equalizer", "label": "width_type=s", "set": {"width_type": "s"}, "chain": "equalizer=frequency=1000:width_type=s"}
+{"filter": "equalizer", "label": "width_type=k", "set": {"width_type": "k"}, "chain": "equalizer=frequency=1000:width_type=k"}
+{"filter": "equalizer", "label": "width@min=0", "set": {"width": 0}, "chain": "equalizer=frequency=1000:width=0"}
+{"filter": "equalizer", "label": "width@max=99999", "set": {"width": 99999}, "chain": "equalizer=frequency=1000:width=99999"}
+{"filter": "equalizer", "label": "gain@min=-900", "set": {"gain": -900}, "chain": "equalizer=frequency=1000:gain=-900"}
+{"filter": "equalizer", "label": "gain@max=900", "set": {"gain": 900}, "chain": "equalizer=frequency=1000:gain=900"}
+{"filter": "equalizer", "label": "mix@min=0", "set": {"mix": 0}, "chain": "equalizer=frequency=1000:mix=0"}
+{"filter": "equalizer", "label": "mix@max=1", "set": {}, "chain": "equalizer=frequency=1000"}
+{"filter": "equalizer", "label": "normalize=True", "set": {"normalize": true}, "chain": "equalizer=frequency=1000:normalize=1"}
+{"filter": "equalizer", "label": "transform=di", "set": {}, "chain": "equalizer=frequency=1000"}
+{"filter": "equalizer", "label": "transform=dii", "set": {"transform": "dii"}, "chain": "equalizer=frequency=1000:transform=dii"}
+{"filter": "equalizer", "label": "transform=tdi", "set": {"transform": "tdi"}, "chain": "equalizer=frequency=1000:transform=tdi"}
+{"filter": "equalizer", "label": "transform=tdii", "set": {"transform": "tdii"}, "chain": "equalizer=frequency=1000:transform=tdii"}
+{"filter": "equalizer", "label": "transform=latt", "set": {"transform": "latt"}, "chain": "equalizer=frequency=1000:transform=latt"}
+{"filter": "equalizer", "label": "transform=svf", "set": {"transform": "svf"}, "chain": "equalizer=frequency=1000:transform=svf"}
+{"filter": "equalizer", "label": "transform=zdf", "set": {"transform": "zdf"}, "chain": "equalizer=frequency=1000:transform=zdf"}
+{"filter": "equalizer", "label": "precision=auto", "set": {}, "chain": "equalizer=frequency=1000"}
+{"filter": "equalizer", "label": "precision=s16", "set": {"precision": "s16"}, "chain": "equalizer=frequency=1000:precision=s16"}
+{"filter": "equalizer", "label": "precision=s32", "set": {"precision": "s32"}, "chain": "equalizer=frequency=1000:precision=s32"}
+{"filter": "equalizer", "label": "precision=f32", "set": {"precision": "f32"}, "chain": "equalizer=frequency=1000:precision=f32"}
+{"filter": "equalizer", "label": "precision=f64", "set": {"precision": "f64"}, "chain": "equalizer=frequency=1000:precision=f64"}
+{"filter": "equalizer", "label": "blocksize@min=0", "set": {}, "chain": "equalizer=frequency=1000"}
+{"filter": "equalizer", "label": "blocksize@max=32768", "set": {"blocksize": 32768}, "chain": "equalizer=frequency=1000:blocksize=32768"}
+{"filter": "equalizer", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "equalizer=frequency=1000:enable=between(t\\,0.5\\,1.5)"}
+{"filter": "bass", "label": "defaults", "set": {}, "chain": "bass"}
+{"filter": "bass", "label": "frequency@min=0", "set": {"frequency": 0}, "chain": "bass=frequency=0"}
+{"filter": "bass", "label": "frequency@max=999999", "set": {"frequency": 999999}, "chain": "bass=frequency=999999"}
+{"filter": "bass", "label": "width_type=h", "set": {"width_type": "h"}, "chain": "bass=width_type=h"}
+{"filter": "bass", "label": "width_type=q", "set": {}, "chain": "bass"}
+{"filter": "bass", "label": "width_type=o", "set": {"width_type": "o"}, "chain": "bass=width_type=o"}
+{"filter": "bass", "label": "width_type=s", "set": {"width_type": "s"}, "chain": "bass=width_type=s"}
+{"filter": "bass", "label": "width_type=k", "set": {"width_type": "k"}, "chain": "bass=width_type=k"}
+{"filter": "bass", "label": "width@min=0", "set": {"width": 0}, "chain": "bass=width=0"}
+{"filter": "bass", "label": "width@max=99999", "set": {"width": 99999}, "chain": "bass=width=99999"}
+{"filter": "bass", "label": "gain@min=-900", "set": {"gain": -900}, "chain": "bass=gain=-900"}
+{"filter": "bass", "label": "gain@max=900", "set": {"gain": 900}, "chain": "bass=gain=900"}
+{"filter": "bass", "label": "poles@min=1", "set": {"poles": 1}, "chain": "bass=poles=1"}
+{"filter": "bass", "label": "poles@max=2", "set": {}, "chain": "bass"}
+{"filter": "bass", "label": "mix@min=0", "set": {"mix": 0}, "chain": "bass=mix=0"}
+{"filter": "bass", "label": "mix@max=1", "set": {}, "chain": "bass"}
+{"filter": "bass", "label": "normalize=True", "set": {"normalize": true}, "chain": "bass=normalize=1"}
+{"filter": "bass", "label": "transform=di", "set": {}, "chain": "bass"}
+{"filter": "bass", "label": "transform=dii", "set": {"transform": "dii"}, "chain": "bass=transform=dii"}
+{"filter": "bass", "label": "transform=tdi", "set": {"transform": "tdi"}, "chain": "bass=transform=tdi"}
+{"filter": "bass", "label": "transform=tdii", "set": {"transform": "tdii"}, "chain": "bass=transform=tdii"}
+{"filter": "bass", "label": "transform=latt", "set": {"transform": "latt"}, "chain": "bass=transform=latt"}
+{"filter": "bass", "label": "transform=svf", "set": {"transform": "svf"}, "chain": "bass=transform=svf"}
+{"filter": "bass", "label": "transform=zdf", "set": {"transform": "zdf"}, "chain": "bass=transform=zdf"}
+{"filter": "bass", "label": "precision=auto", "set": {}, "chain": "bass"}
+{"filter": "bass", "label": "precision=s16", "set": {"precision": "s16"}, "chain": "bass=precision=s16"}
+{"filter": "bass", "label": "precision=s32", "set": {"precision": "s32"}, "chain": "bass=precision=s32"}
+{"filter": "bass", "label": "precision=f32", "set": {"precision": "f32"}, "chain": "bass=precision=f32"}
+{"filter": "bass", "label": "precision=f64", "set": {"precision": "f64"}, "chain": "bass=precision=f64"}
+{"filter": "bass", "label": "blocksize@min=0", "set": {}, "chain": "bass"}
+{"filter": "bass", "label": "blocksize@max=32768", "set": {"blocksize": 32768}, "chain": "bass=blocksize=32768"}
+{"filter": "bass", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "bass=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "treble", "label": "defaults", "set": {}, "chain": "treble"}
+{"filter": "treble", "label": "frequency@min=0", "set": {"frequency": 0}, "chain": "treble=frequency=0"}
+{"filter": "treble", "label": "frequency@max=999999", "set": {"frequency": 999999}, "chain": "treble=frequency=999999"}
+{"filter": "treble", "label": "width_type=h", "set": {"width_type": "h"}, "chain": "treble=width_type=h"}
+{"filter": "treble", "label": "width_type=q", "set": {}, "chain": "treble"}
+{"filter": "treble", "label": "width_type=o", "set": {"width_type": "o"}, "chain": "treble=width_type=o"}
+{"filter": "treble", "label": "width_type=s", "set": {"width_type": "s"}, "chain": "treble=width_type=s"}
+{"filter": "treble", "label": "width_type=k", "set": {"width_type": "k"}, "chain": "treble=width_type=k"}
+{"filter": "treble", "label": "width@min=0", "set": {"width": 0}, "chain": "treble=width=0"}
+{"filter": "treble", "label": "width@max=99999", "set": {"width": 99999}, "chain": "treble=width=99999"}
+{"filter": "treble", "label": "gain@min=-900", "set": {"gain": -900}, "chain": "treble=gain=-900"}
+{"filter": "treble", "label": "gain@max=900", "set": {"gain": 900}, "chain": "treble=gain=900"}
+{"filter": "treble", "label": "poles@min=1", "set": {"poles": 1}, "chain": "treble=poles=1"}
+{"filter": "treble", "label": "poles@max=2", "set": {}, "chain": "treble"}
+{"filter": "treble", "label": "mix@min=0", "set": {"mix": 0}, "chain": "treble=mix=0"}
+{"filter": "treble", "label": "mix@max=1", "set": {}, "chain": "treble"}
+{"filter": "treble", "label": "normalize=True", "set": {"normalize": true}, "chain": "treble=normalize=1"}
+{"filter": "treble", "label": "transform=di", "set": {}, "chain": "treble"}
+{"filter": "treble", "label": "transform=dii", "set": {"transform": "dii"}, "chain": "treble=transform=dii"}
+{"filter": "treble", "label": "transform=tdi", "set": {"transform": "tdi"}, "chain": "treble=transform=tdi"}
+{"filter": "treble", "label": "transform=tdii", "set": {"transform": "tdii"}, "chain": "treble=transform=tdii"}
+{"filter": "treble", "label": "transform=latt", "set": {"transform": "latt"}, "chain": "treble=transform=latt"}
+{"filter": "treble", "label": "transform=svf", "set": {"transform": "svf"}, "chain": "treble=transform=svf"}
+{"filter": "treble", "label": "transform=zdf", "set": {"transform": "zdf"}, "chain": "treble=transform=zdf"}
+{"filter": "treble", "label": "precision=auto", "set": {}, "chain": "treble"}
+{"filter": "treble", "label": "precision=s16", "set": {"precision": "s16"}, "chain": "treble=precision=s16"}
+{"filter": "treble", "label": "precision=s32", "set": {"precision": "s32"}, "chain": "treble=precision=s32"}
+{"filter": "treble", "label": "precision=f32", "set": {"precision": "f32"}, "chain": "treble=precision=f32"}
+{"filter": "treble", "label": "precision=f64", "set": {"precision": "f64"}, "chain": "treble=precision=f64"}
+{"filter": "treble", "label": "blocksize@min=0", "set": {}, "chain": "treble"}
+{"filter": "treble", "label": "blocksize@max=32768", "set": {"blocksize": 32768}, "chain": "treble=blocksize=32768"}
+{"filter": "treble", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "treble=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "highpass", "label": "defaults", "set": {}, "chain": "highpass"}
+{"filter": "highpass", "label": "frequency@min=0", "set": {"frequency": 0}, "chain": "highpass=frequency=0"}
+{"filter": "highpass", "label": "frequency@max=999999", "set": {"frequency": 999999}, "chain": "highpass=frequency=999999"}
+{"filter": "highpass", "label": "width_type=h", "set": {"width_type": "h"}, "chain": "highpass=width_type=h"}
+{"filter": "highpass", "label": "width_type=q", "set": {}, "chain": "highpass"}
+{"filter": "highpass", "label": "width_type=o", "set": {"width_type": "o"}, "chain": "highpass=width_type=o"}
+{"filter": "highpass", "label": "width_type=s", "set": {"width_type": "s"}, "chain": "highpass=width_type=s"}
+{"filter": "highpass", "label": "width_type=k", "set": {"width_type": "k"}, "chain": "highpass=width_type=k"}
+{"filter": "highpass", "label": "width@min=0", "set": {"width": 0}, "chain": "highpass=width=0"}
+{"filter": "highpass", "label": "width@max=99999", "set": {"width": 99999}, "chain": "highpass=width=99999"}
+{"filter": "highpass", "label": "poles@min=1", "set": {"poles": 1}, "chain": "highpass=poles=1"}
+{"filter": "highpass", "label": "poles@max=2", "set": {}, "chain": "highpass"}
+{"filter": "highpass", "label": "mix@min=0", "set": {"mix": 0}, "chain": "highpass=mix=0"}
+{"filter": "highpass", "label": "mix@max=1", "set": {}, "chain": "highpass"}
+{"filter": "highpass", "label": "normalize=True", "set": {"normalize": true}, "chain": "highpass=normalize=1"}
+{"filter": "highpass", "label": "transform=di", "set": {}, "chain": "highpass"}
+{"filter": "highpass", "label": "transform=dii", "set": {"transform": "dii"}, "chain": "highpass=transform=dii"}
+{"filter": "highpass", "label": "transform=tdi", "set": {"transform": "tdi"}, "chain": "highpass=transform=tdi"}
+{"filter": "highpass", "label": "transform=tdii", "set": {"transform": "tdii"}, "chain": "highpass=transform=tdii"}
+{"filter": "highpass", "label": "transform=latt", "set": {"transform": "latt"}, "chain": "highpass=transform=latt"}
+{"filter": "highpass", "label": "transform=svf", "set": {"transform": "svf"}, "chain": "highpass=transform=svf"}
+{"filter": "highpass", "label": "transform=zdf", "set": {"transform": "zdf"}, "chain": "highpass=transform=zdf"}
+{"filter": "highpass", "label": "precision=auto", "set": {}, "chain": "highpass"}
+{"filter": "highpass", "label": "precision=s16", "set": {"precision": "s16"}, "chain": "highpass=precision=s16"}
+{"filter": "highpass", "label": "precision=s32", "set": {"precision": "s32"}, "chain": "highpass=precision=s32"}
+{"filter": "highpass", "label": "precision=f32", "set": {"precision": "f32"}, "chain": "highpass=precision=f32"}
+{"filter": "highpass", "label": "precision=f64", "set": {"precision": "f64"}, "chain": "highpass=precision=f64"}
+{"filter": "highpass", "label": "blocksize@min=0", "set": {}, "chain": "highpass"}
+{"filter": "highpass", "label": "blocksize@max=32768", "set": {"blocksize": 32768}, "chain": "highpass=blocksize=32768"}
+{"filter": "highpass", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "highpass=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "lowpass", "label": "defaults", "set": {}, "chain": "lowpass"}
+{"filter": "lowpass", "label": "frequency@min=0", "set": {"frequency": 0}, "chain": "lowpass=frequency=0"}
+{"filter": "lowpass", "label": "frequency@max=999999", "set": {"frequency": 999999}, "chain": "lowpass=frequency=999999"}
+{"filter": "lowpass", "label": "width_type=h", "set": {"width_type": "h"}, "chain": "lowpass=width_type=h"}
+{"filter": "lowpass", "label": "width_type=q", "set": {}, "chain": "lowpass"}
+{"filter": "lowpass", "label": "width_type=o", "set": {"width_type": "o"}, "chain": "lowpass=width_type=o"}
+{"filter": "lowpass", "label": "width_type=s", "set": {"width_type": "s"}, "chain": "lowpass=width_type=s"}
+{"filter": "lowpass", "label": "width_type=k", "set": {"width_type": "k"}, "chain": "lowpass=width_type=k"}
+{"filter": "lowpass", "label": "width@min=0", "set": {"width": 0}, "chain": "lowpass=width=0"}
+{"filter": "lowpass", "label": "width@max=99999", "set": {"width": 99999}, "chain": "lowpass=width=99999"}
+{"filter": "lowpass", "label": "poles@min=1", "set": {"poles": 1}, "chain": "lowpass=poles=1"}
+{"filter": "lowpass", "label": "poles@max=2", "set": {}, "chain": "lowpass"}
+{"filter": "lowpass", "label": "mix@min=0", "set": {"mix": 0}, "chain": "lowpass=mix=0"}
+{"filter": "lowpass", "label": "mix@max=1", "set": {}, "chain": "lowpass"}
+{"filter": "lowpass", "label": "normalize=True", "set": {"normalize": true}, "chain": "lowpass=normalize=1"}
+{"filter": "lowpass", "label": "transform=di", "set": {}, "chain": "lowpass"}
+{"filter": "lowpass", "label": "transform=dii", "set": {"transform": "dii"}, "chain": "lowpass=transform=dii"}
+{"filter": "lowpass", "label": "transform=tdi", "set": {"transform": "tdi"}, "chain": "lowpass=transform=tdi"}
+{"filter": "lowpass", "label": "transform=tdii", "set": {"transform": "tdii"}, "chain": "lowpass=transform=tdii"}
+{"filter": "lowpass", "label": "transform=latt", "set": {"transform": "latt"}, "chain": "lowpass=transform=latt"}
+{"filter": "lowpass", "label": "transform=svf", "set": {"transform": "svf"}, "chain": "lowpass=transform=svf"}
+{"filter": "lowpass", "label": "transform=zdf", "set": {"transform": "zdf"}, "chain": "lowpass=transform=zdf"}
+{"filter": "lowpass", "label": "precision=auto", "set": {}, "chain": "lowpass"}
+{"filter": "lowpass", "label": "precision=s16", "set": {"precision": "s16"}, "chain": "lowpass=precision=s16"}
+{"filter": "lowpass", "label": "precision=s32", "set": {"precision": "s32"}, "chain": "lowpass=precision=s32"}
+{"filter": "lowpass", "label": "precision=f32", "set": {"precision": "f32"}, "chain": "lowpass=precision=f32"}
+{"filter": "lowpass", "label": "precision=f64", "set": {"precision": "f64"}, "chain": "lowpass=precision=f64"}
+{"filter": "lowpass", "label": "blocksize@min=0", "set": {}, "chain": "lowpass"}
+{"filter": "lowpass", "label": "blocksize@max=32768", "set": {"blocksize": 32768}, "chain": "lowpass=blocksize=32768"}
+{"filter": "lowpass", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "lowpass=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "bandpass", "label": "defaults", "set": {}, "chain": "bandpass"}
+{"filter": "bandpass", "label": "frequency@min=0", "set": {"frequency": 0}, "chain": "bandpass=frequency=0"}
+{"filter": "bandpass", "label": "frequency@max=999999", "set": {"frequency": 999999}, "chain": "bandpass=frequency=999999"}
+{"filter": "bandpass", "label": "width_type=h", "set": {"width_type": "h"}, "chain": "bandpass=width_type=h"}
+{"filter": "bandpass", "label": "width_type=q", "set": {}, "chain": "bandpass"}
+{"filter": "bandpass", "label": "width_type=o", "set": {"width_type": "o"}, "chain": "bandpass=width_type=o"}
+{"filter": "bandpass", "label": "width_type=s", "set": {"width_type": "s"}, "chain": "bandpass=width_type=s"}
+{"filter": "bandpass", "label": "width_type=k", "set": {"width_type": "k"}, "chain": "bandpass=width_type=k"}
+{"filter": "bandpass", "label": "width@min=0", "set": {"width": 0}, "chain": "bandpass=width=0"}
+{"filter": "bandpass", "label": "width@max=99999", "set": {"width": 99999}, "chain": "bandpass=width=99999"}
+{"filter": "bandpass", "label": "csg=True", "set": {"csg": true}, "chain": "bandpass=csg=1"}
+{"filter": "bandpass", "label": "mix@min=0", "set": {"mix": 0}, "chain": "bandpass=mix=0"}
+{"filter": "bandpass", "label": "mix@max=1", "set": {}, "chain": "bandpass"}
+{"filter": "bandpass", "label": "normalize=True", "set": {"normalize": true}, "chain": "bandpass=normalize=1"}
+{"filter": "bandpass", "label": "transform=di", "set": {}, "chain": "bandpass"}
+{"filter": "bandpass", "label": "transform=dii", "set": {"transform": "dii"}, "chain": "bandpass=transform=dii"}
+{"filter": "bandpass", "label": "transform=tdi", "set": {"transform": "tdi"}, "chain": "bandpass=transform=tdi"}
+{"filter": "bandpass", "label": "transform=tdii", "set": {"transform": "tdii"}, "chain": "bandpass=transform=tdii"}
+{"filter": "bandpass", "label": "transform=latt", "set": {"transform": "latt"}, "chain": "bandpass=transform=latt"}
+{"filter": "bandpass", "label": "transform=svf", "set": {"transform": "svf"}, "chain": "bandpass=transform=svf"}
+{"filter": "bandpass", "label": "transform=zdf", "set": {"transform": "zdf"}, "chain": "bandpass=transform=zdf"}
+{"filter": "bandpass", "label": "precision=auto", "set": {}, "chain": "bandpass"}
+{"filter": "bandpass", "label": "precision=s16", "set": {"precision": "s16"}, "chain": "bandpass=precision=s16"}
+{"filter": "bandpass", "label": "precision=s32", "set": {"precision": "s32"}, "chain": "bandpass=precision=s32"}
+{"filter": "bandpass", "label": "precision=f32", "set": {"precision": "f32"}, "chain": "bandpass=precision=f32"}
+{"filter": "bandpass", "label": "precision=f64", "set": {"precision": "f64"}, "chain": "bandpass=precision=f64"}
+{"filter": "bandpass", "label": "blocksize@min=0", "set": {}, "chain": "bandpass"}
+{"filter": "bandpass", "label": "blocksize@max=32768", "set": {"blocksize": 32768}, "chain": "bandpass=blocksize=32768"}
+{"filter": "bandpass", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "bandpass=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "bandreject", "label": "defaults", "set": {}, "chain": "bandreject"}
+{"filter": "bandreject", "label": "frequency@min=0", "set": {"frequency": 0}, "chain": "bandreject=frequency=0"}
+{"filter": "bandreject", "label": "frequency@max=999999", "set": {"frequency": 999999}, "chain": "bandreject=frequency=999999"}
+{"filter": "bandreject", "label": "width_type=h", "set": {"width_type": "h"}, "chain": "bandreject=width_type=h"}
+{"filter": "bandreject", "label": "width_type=q", "set": {}, "chain": "bandreject"}
+{"filter": "bandreject", "label": "width_type=o", "set": {"width_type": "o"}, "chain": "bandreject=width_type=o"}
+{"filter": "bandreject", "label": "width_type=s", "set": {"width_type": "s"}, "chain": "bandreject=width_type=s"}
+{"filter": "bandreject", "label": "width_type=k", "set": {"width_type": "k"}, "chain": "bandreject=width_type=k"}
+{"filter": "bandreject", "label": "width@min=0", "set": {"width": 0}, "chain": "bandreject=width=0"}
+{"filter": "bandreject", "label": "width@max=99999", "set": {"width": 99999}, "chain": "bandreject=width=99999"}
+{"filter": "bandreject", "label": "mix@min=0", "set": {"mix": 0}, "chain": "bandreject=mix=0"}
+{"filter": "bandreject", "label": "mix@max=1", "set": {}, "chain": "bandreject"}
+{"filter": "bandreject", "label": "normalize=True", "set": {"normalize": true}, "chain": "bandreject=normalize=1"}
+{"filter": "bandreject", "label": "transform=di", "set": {}, "chain": "bandreject"}
+{"filter": "bandreject", "label": "transform=dii", "set": {"transform": "dii"}, "chain": "bandreject=transform=dii"}
+{"filter": "bandreject", "label": "transform=tdi", "set": {"transform": "tdi"}, "chain": "bandreject=transform=tdi"}
+{"filter": "bandreject", "label": "transform=tdii", "set": {"transform": "tdii"}, "chain": "bandreject=transform=tdii"}
+{"filter": "bandreject", "label": "transform=latt", "set": {"transform": "latt"}, "chain": "bandreject=transform=latt"}
+{"filter": "bandreject", "label": "transform=svf", "set": {"transform": "svf"}, "chain": "bandreject=transform=svf"}
+{"filter": "bandreject", "label": "transform=zdf", "set": {"transform": "zdf"}, "chain": "bandreject=transform=zdf"}
+{"filter": "bandreject", "label": "precision=auto", "set": {}, "chain": "bandreject"}
+{"filter": "bandreject", "label": "precision=s16", "set": {"precision": "s16"}, "chain": "bandreject=precision=s16"}
+{"filter": "bandreject", "label": "precision=s32", "set": {"precision": "s32"}, "chain": "bandreject=precision=s32"}
+{"filter": "bandreject", "label": "precision=f32", "set": {"precision": "f32"}, "chain": "bandreject=precision=f32"}
+{"filter": "bandreject", "label": "precision=f64", "set": {"precision": "f64"}, "chain": "bandreject=precision=f64"}
+{"filter": "bandreject", "label": "blocksize@min=0", "set": {}, "chain": "bandreject"}
+{"filter": "bandreject", "label": "blocksize@max=32768", "set": {"blocksize": 32768}, "chain": "bandreject=blocksize=32768"}
+{"filter": "bandreject", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "bandreject=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "allpass", "label": "defaults", "set": {}, "chain": "allpass"}
+{"filter": "allpass", "label": "frequency@min=0", "set": {"frequency": 0}, "chain": "allpass=frequency=0"}
+{"filter": "allpass", "label": "frequency@max=999999", "set": {"frequency": 999999}, "chain": "allpass=frequency=999999"}
+{"filter": "allpass", "label": "width_type=h", "set": {"width_type": "h"}, "chain": "allpass=width_type=h"}
+{"filter": "allpass", "label": "width_type=q", "set": {}, "chain": "allpass"}
+{"filter": "allpass", "label": "width_type=o", "set": {"width_type": "o"}, "chain": "allpass=width_type=o"}
+{"filter": "allpass", "label": "width_type=s", "set": {"width_type": "s"}, "chain": "allpass=width_type=s"}
+{"filter": "allpass", "label": "width_type=k", "set": {"width_type": "k"}, "chain": "allpass=width_type=k"}
+{"filter": "allpass", "label": "width@min=0", "set": {"width": 0}, "chain": "allpass=width=0"}
+{"filter": "allpass", "label": "width@max=99999", "set": {"width": 99999}, "chain": "allpass=width=99999"}
+{"filter": "allpass", "label": "mix@min=0", "set": {"mix": 0}, "chain": "allpass=mix=0"}
+{"filter": "allpass", "label": "mix@max=1", "set": {}, "chain": "allpass"}
+{"filter": "allpass", "label": "normalize=True", "set": {"normalize": true}, "chain": "allpass=normalize=1"}
+{"filter": "allpass", "label": "order@min=1", "set": {"order": 1}, "chain": "allpass=order=1"}
+{"filter": "allpass", "label": "order@max=2", "set": {}, "chain": "allpass"}
+{"filter": "allpass", "label": "transform=di", "set": {}, "chain": "allpass"}
+{"filter": "allpass", "label": "transform=dii", "set": {"transform": "dii"}, "chain": "allpass=transform=dii"}
+{"filter": "allpass", "label": "transform=tdi", "set": {"transform": "tdi"}, "chain": "allpass=transform=tdi"}
+{"filter": "allpass", "label": "transform=tdii", "set": {"transform": "tdii"}, "chain": "allpass=transform=tdii"}
+{"filter": "allpass", "label": "transform=latt", "set": {"transform": "latt"}, "chain": "allpass=transform=latt"}
+{"filter": "allpass", "label": "transform=svf", "set": {"transform": "svf"}, "chain": "allpass=transform=svf"}
+{"filter": "allpass", "label": "transform=zdf", "set": {"transform": "zdf"}, "chain": "allpass=transform=zdf"}
+{"filter": "allpass", "label": "precision=auto", "set": {}, "chain": "allpass"}
+{"filter": "allpass", "label": "precision=s16", "set": {"precision": "s16"}, "chain": "allpass=precision=s16"}
+{"filter": "allpass", "label": "precision=s32", "set": {"precision": "s32"}, "chain": "allpass=precision=s32"}
+{"filter": "allpass", "label": "precision=f32", "set": {"precision": "f32"}, "chain": "allpass=precision=f32"}
+{"filter": "allpass", "label": "precision=f64", "set": {"precision": "f64"}, "chain": "allpass=precision=f64"}
+{"filter": "allpass", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "allpass=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "lowshelf", "label": "defaults", "set": {}, "chain": "lowshelf"}
+{"filter": "lowshelf", "label": "frequency@min=0", "set": {"frequency": 0}, "chain": "lowshelf=frequency=0"}
+{"filter": "lowshelf", "label": "frequency@max=999999", "set": {"frequency": 999999}, "chain": "lowshelf=frequency=999999"}
+{"filter": "lowshelf", "label": "width_type=h", "set": {"width_type": "h"}, "chain": "lowshelf=width_type=h"}
+{"filter": "lowshelf", "label": "width_type=q", "set": {}, "chain": "lowshelf"}
+{"filter": "lowshelf", "label": "width_type=o", "set": {"width_type": "o"}, "chain": "lowshelf=width_type=o"}
+{"filter": "lowshelf", "label": "width_type=s", "set": {"width_type": "s"}, "chain": "lowshelf=width_type=s"}
+{"filter": "lowshelf", "label": "width_type=k", "set": {"width_type": "k"}, "chain": "lowshelf=width_type=k"}
+{"filter": "lowshelf", "label": "width@min=0", "set": {"width": 0}, "chain": "lowshelf=width=0"}
+{"filter": "lowshelf", "label": "width@max=99999", "set": {"width": 99999}, "chain": "lowshelf=width=99999"}
+{"filter": "lowshelf", "label": "gain@min=-900", "set": {"gain": -900}, "chain": "lowshelf=gain=-900"}
+{"filter": "lowshelf", "label": "gain@max=900", "set": {"gain": 900}, "chain": "lowshelf=gain=900"}
+{"filter": "lowshelf", "label": "poles@min=1", "set": {"poles": 1}, "chain": "lowshelf=poles=1"}
+{"filter": "lowshelf", "label": "poles@max=2", "set": {}, "chain": "lowshelf"}
+{"filter": "lowshelf", "label": "mix@min=0", "set": {"mix": 0}, "chain": "lowshelf=mix=0"}
+{"filter": "lowshelf", "label": "mix@max=1", "set": {}, "chain": "lowshelf"}
+{"filter": "lowshelf", "label": "normalize=True", "set": {"normalize": true}, "chain": "lowshelf=normalize=1"}
+{"filter": "lowshelf", "label": "transform=di", "set": {}, "chain": "lowshelf"}
+{"filter": "lowshelf", "label": "transform=dii", "set": {"transform": "dii"}, "chain": "lowshelf=transform=dii"}
+{"filter": "lowshelf", "label": "transform=tdi", "set": {"transform": "tdi"}, "chain": "lowshelf=transform=tdi"}
+{"filter": "lowshelf", "label": "transform=tdii", "set": {"transform": "tdii"}, "chain": "lowshelf=transform=tdii"}
+{"filter": "lowshelf", "label": "transform=latt", "set": {"transform": "latt"}, "chain": "lowshelf=transform=latt"}
+{"filter": "lowshelf", "label": "transform=svf", "set": {"transform": "svf"}, "chain": "lowshelf=transform=svf"}
+{"filter": "lowshelf", "label": "transform=zdf", "set": {"transform": "zdf"}, "chain": "lowshelf=transform=zdf"}
+{"filter": "lowshelf", "label": "precision=auto", "set": {}, "chain": "lowshelf"}
+{"filter": "lowshelf", "label": "precision=s16", "set": {"precision": "s16"}, "chain": "lowshelf=precision=s16"}
+{"filter": "lowshelf", "label": "precision=s32", "set": {"precision": "s32"}, "chain": "lowshelf=precision=s32"}
+{"filter": "lowshelf", "label": "precision=f32", "set": {"precision": "f32"}, "chain": "lowshelf=precision=f32"}
+{"filter": "lowshelf", "label": "precision=f64", "set": {"precision": "f64"}, "chain": "lowshelf=precision=f64"}
+{"filter": "lowshelf", "label": "blocksize@min=0", "set": {}, "chain": "lowshelf"}
+{"filter": "lowshelf", "label": "blocksize@max=32768", "set": {"blocksize": 32768}, "chain": "lowshelf=blocksize=32768"}
+{"filter": "lowshelf", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "lowshelf=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "highshelf", "label": "defaults", "set": {}, "chain": "highshelf"}
+{"filter": "highshelf", "label": "frequency@min=0", "set": {"frequency": 0}, "chain": "highshelf=frequency=0"}
+{"filter": "highshelf", "label": "frequency@max=999999", "set": {"frequency": 999999}, "chain": "highshelf=frequency=999999"}
+{"filter": "highshelf", "label": "width_type=h", "set": {"width_type": "h"}, "chain": "highshelf=width_type=h"}
+{"filter": "highshelf", "label": "width_type=q", "set": {}, "chain": "highshelf"}
+{"filter": "highshelf", "label": "width_type=o", "set": {"width_type": "o"}, "chain": "highshelf=width_type=o"}
+{"filter": "highshelf", "label": "width_type=s", "set": {"width_type": "s"}, "chain": "highshelf=width_type=s"}
+{"filter": "highshelf", "label": "width_type=k", "set": {"width_type": "k"}, "chain": "highshelf=width_type=k"}
+{"filter": "highshelf", "label": "width@min=0", "set": {"width": 0}, "chain": "highshelf=width=0"}
+{"filter": "highshelf", "label": "width@max=99999", "set": {"width": 99999}, "chain": "highshelf=width=99999"}
+{"filter": "highshelf", "label": "gain@min=-900", "set": {"gain": -900}, "chain": "highshelf=gain=-900"}
+{"filter": "highshelf", "label": "gain@max=900", "set": {"gain": 900}, "chain": "highshelf=gain=900"}
+{"filter": "highshelf", "label": "poles@min=1", "set": {"poles": 1}, "chain": "highshelf=poles=1"}
+{"filter": "highshelf", "label": "poles@max=2", "set": {}, "chain": "highshelf"}
+{"filter": "highshelf", "label": "mix@min=0", "set": {"mix": 0}, "chain": "highshelf=mix=0"}
+{"filter": "highshelf", "label": "mix@max=1", "set": {}, "chain": "highshelf"}
+{"filter": "highshelf", "label": "normalize=True", "set": {"normalize": true}, "chain": "highshelf=normalize=1"}
+{"filter": "highshelf", "label": "transform=di", "set": {}, "chain": "highshelf"}
+{"filter": "highshelf", "label": "transform=dii", "set": {"transform": "dii"}, "chain": "highshelf=transform=dii"}
+{"filter": "highshelf", "label": "transform=tdi", "set": {"transform": "tdi"}, "chain": "highshelf=transform=tdi"}
+{"filter": "highshelf", "label": "transform=tdii", "set": {"transform": "tdii"}, "chain": "highshelf=transform=tdii"}
+{"filter": "highshelf", "label": "transform=latt", "set": {"transform": "latt"}, "chain": "highshelf=transform=latt"}
+{"filter": "highshelf", "label": "transform=svf", "set": {"transform": "svf"}, "chain": "highshelf=transform=svf"}
+{"filter": "highshelf", "label": "transform=zdf", "set": {"transform": "zdf"}, "chain": "highshelf=transform=zdf"}
+{"filter": "highshelf", "label": "precision=auto", "set": {}, "chain": "highshelf"}
+{"filter": "highshelf", "label": "precision=s16", "set": {"precision": "s16"}, "chain": "highshelf=precision=s16"}
+{"filter": "highshelf", "label": "precision=s32", "set": {"precision": "s32"}, "chain": "highshelf=precision=s32"}
+{"filter": "highshelf", "label": "precision=f32", "set": {"precision": "f32"}, "chain": "highshelf=precision=f32"}
+{"filter": "highshelf", "label": "precision=f64", "set": {"precision": "f64"}, "chain": "highshelf=precision=f64"}
+{"filter": "highshelf", "label": "blocksize@min=0", "set": {}, "chain": "highshelf"}
+{"filter": "highshelf", "label": "blocksize@max=32768", "set": {"blocksize": 32768}, "chain": "highshelf=blocksize=32768"}
+{"filter": "highshelf", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "highshelf=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "aecho", "label": "defaults", "set": {}, "chain": "aecho"}
+{"filter": "aecho", "label": "in_gain@min=0", "set": {"in_gain": 0}, "chain": "aecho=in_gain=0"}
+{"filter": "aecho", "label": "in_gain@max=1", "set": {"in_gain": 1}, "chain": "aecho=in_gain=1"}
+{"filter": "aecho", "label": "out_gain@min=0", "set": {"out_gain": 0}, "chain": "aecho=out_gain=0"}
+{"filter": "aecho", "label": "out_gain@max=1", "set": {"out_gain": 1}, "chain": "aecho=out_gain=1"}
+{"filter": "chorus", "label": "defaults", "set": {}, "chain": "chorus=delays=55:decays=0.4:speeds=0.25:depths=2"}
+{"filter": "chorus", "label": "in_gain@min=0", "set": {"in_gain": 0}, "chain": "chorus=in_gain=0:delays=55:decays=0.4:speeds=0.25:depths=2"}
+{"filter": "chorus", "label": "in_gain@max=1", "set": {"in_gain": 1}, "chain": "chorus=in_gain=1:delays=55:decays=0.4:speeds=0.25:depths=2"}
+{"filter": "chorus", "label": "out_gain@min=0", "set": {"out_gain": 0}, "chain": "chorus=out_gain=0:delays=55:decays=0.4:speeds=0.25:depths=2"}
+{"filter": "chorus", "label": "out_gain@max=1", "set": {"out_gain": 1}, "chain": "chorus=out_gain=1:delays=55:decays=0.4:speeds=0.25:depths=2"}
+{"filter": "flanger", "label": "defaults", "set": {}, "chain": "flanger"}
+{"filter": "flanger", "label": "delay@min=0", "set": {}, "chain": "flanger"}
+{"filter": "flanger", "label": "delay@max=30", "set": {"delay": 30}, "chain": "flanger=delay=30"}
+{"filter": "flanger", "label": "depth@min=0", "set": {"depth": 0}, "chain": "flanger=depth=0"}
+{"filter": "flanger", "label": "depth@max=10", "set": {"depth": 10}, "chain": "flanger=depth=10"}
+{"filter": "flanger", "label": "regen@min=-95", "set": {"regen": -95}, "chain": "flanger=regen=-95"}
+{"filter": "flanger", "label": "regen@max=95", "set": {"regen": 95}, "chain": "flanger=regen=95"}
+{"filter": "flanger", "label": "width@min=0", "set": {"width": 0}, "chain": "flanger=width=0"}
+{"filter": "flanger", "label": "width@max=100", "set": {"width": 100}, "chain": "flanger=width=100"}
+{"filter": "flanger", "label": "speed@min=0.1", "set": {"speed": 0.1}, "chain": "flanger=speed=0.1"}
+{"filter": "flanger", "label": "speed@max=10", "set": {"speed": 10}, "chain": "flanger=speed=10"}
+{"filter": "flanger", "label": "shape=triangular", "set": {"shape": "triangular"}, "chain": "flanger=shape=triangular"}
+{"filter": "flanger", "label": "shape=sinusoidal", "set": {}, "chain": "flanger"}
+{"filter": "flanger", "label": "phase@min=0", "set": {"phase": 0}, "chain": "flanger=phase=0"}
+{"filter": "flanger", "label": "phase@max=100", "set": {"phase": 100}, "chain": "flanger=phase=100"}
+{"filter": "flanger", "label": "interp=linear", "set": {}, "chain": "flanger"}
+{"filter": "flanger", "label": "interp=quadratic", "set": {"interp": "quadratic"}, "chain": "flanger=interp=quadratic"}
+{"filter": "aphaser", "label": "defaults", "set": {}, "chain": "aphaser"}
+{"filter": "aphaser", "label": "in_gain@min=0", "set": {"in_gain": 0}, "chain": "aphaser=in_gain=0"}
+{"filter": "aphaser", "label": "in_gain@max=1", "set": {"in_gain": 1}, "chain": "aphaser=in_gain=1"}
+{"filter": "aphaser", "label": "out_gain@min=0", "set": {"out_gain": 0}, "chain": "aphaser=out_gain=0"}
+{"filter": "aphaser", "label": "delay@min=0.1", "set": {"delay": 0.1}, "chain": "aphaser=delay=0.1"}
+{"filter": "aphaser", "label": "delay@max=5", "set": {"delay": 5}, "chain": "aphaser=delay=5"}
+{"filter": "aphaser", "label": "decay@min=0", "set": {"decay": 0}, "chain": "aphaser=decay=0"}
+{"filter": "aphaser", "label": "decay@max=0.99", "set": {"decay": 0.99}, "chain": "aphaser=decay=0.99"}
+{"filter": "aphaser", "label": "speed@min=0.1", "set": {"speed": 0.1}, "chain": "aphaser=speed=0.1"}
+{"filter": "aphaser", "label": "speed@max=2", "set": {"speed": 2}, "chain": "aphaser=speed=2"}
+{"filter": "aphaser", "label": "type=triangular", "set": {}, "chain": "aphaser"}
+{"filter": "aphaser", "label": "type=sinusoidal", "set": {"type": "sinusoidal"}, "chain": "aphaser=type=sinusoidal"}
+{"filter": "tremolo", "label": "defaults", "set": {}, "chain": "tremolo"}
+{"filter": "tremolo", "label": "f@min=0.1", "set": {"f": 0.1}, "chain": "tremolo=f=0.1"}
+{"filter": "tremolo", "label": "f@max=20000", "set": {"f": 20000}, "chain": "tremolo=f=20000"}
+{"filter": "tremolo", "label": "d@min=0", "set": {"d": 0}, "chain": "tremolo=d=0"}
+{"filter": "tremolo", "label": "d@max=1", "set": {"d": 1}, "chain": "tremolo=d=1"}
+{"filter": "tremolo", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "tremolo=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "vibrato", "label": "defaults", "set": {}, "chain": "vibrato"}
+{"filter": "vibrato", "label": "f@min=0.1", "set": {"f": 0.1}, "chain": "vibrato=f=0.1"}
+{"filter": "vibrato", "label": "f@max=20000", "set": {"f": 20000}, "chain": "vibrato=f=20000"}
+{"filter": "vibrato", "label": "d@min=0", "set": {"d": 0}, "chain": "vibrato=d=0"}
+{"filter": "vibrato", "label": "d@max=1", "set": {"d": 1}, "chain": "vibrato=d=1"}
+{"filter": "vibrato", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "vibrato=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "apulsator", "label": "defaults", "set": {}, "chain": "apulsator"}
+{"filter": "apulsator", "label": "level_in@min=0.015625", "set": {"level_in": 0.015625}, "chain": "apulsator=level_in=0.015625"}
+{"filter": "apulsator", "label": "level_in@max=64", "set": {"level_in": 64}, "chain": "apulsator=level_in=64"}
+{"filter": "apulsator", "label": "level_out@min=0.015625", "set": {"level_out": 0.015625}, "chain": "apulsator=level_out=0.015625"}
+{"filter": "apulsator", "label": "level_out@max=64", "set": {"level_out": 64}, "chain": "apulsator=level_out=64"}
+{"filter": "apulsator", "label": "mode=sine", "set": {}, "chain": "apulsator"}
+{"filter": "apulsator", "label": "mode=triangle", "set": {"mode": "triangle"}, "chain": "apulsator=mode=triangle"}
+{"filter": "apulsator", "label": "mode=square", "set": {"mode": "square"}, "chain": "apulsator=mode=square"}
+{"filter": "apulsator", "label": "mode=sawup", "set": {"mode": "sawup"}, "chain": "apulsator=mode=sawup"}
+{"filter": "apulsator", "label": "mode=sawdown", "set": {"mode": "sawdown"}, "chain": "apulsator=mode=sawdown"}
+{"filter": "apulsator", "label": "amount@min=0", "set": {"amount": 0}, "chain": "apulsator=amount=0"}
+{"filter": "apulsator", "label": "amount@max=1", "set": {}, "chain": "apulsator"}
+{"filter": "apulsator", "label": "offset_l@min=0", "set": {}, "chain": "apulsator"}
+{"filter": "apulsator", "label": "offset_l@max=1", "set": {"offset_l": 1}, "chain": "apulsator=offset_l=1"}
+{"filter": "apulsator", "label": "offset_r@min=0", "set": {"offset_r": 0}, "chain": "apulsator=offset_r=0"}
+{"filter": "apulsator", "label": "offset_r@max=1", "set": {"offset_r": 1}, "chain": "apulsator=offset_r=1"}
+{"filter": "apulsator", "label": "width@min=0", "set": {"width": 0}, "chain": "apulsator=width=0"}
+{"filter": "apulsator", "label": "width@max=2", "set": {"width": 2}, "chain": "apulsator=width=2"}
+{"filter": "apulsator", "label": "timing=bpm", "set": {"timing": "bpm"}, "chain": "apulsator=timing=bpm"}
+{"filter": "apulsator", "label": "timing=ms", "set": {"timing": "ms"}, "chain": "apulsator=timing=ms"}
+{"filter": "apulsator", "label": "timing=hz", "set": {}, "chain": "apulsator"}
+{"filter": "apulsator", "label": "bpm@min=30", "set": {"bpm": 30}, "chain": "apulsator=bpm=30"}
+{"filter": "apulsator", "label": "bpm@max=300", "set": {"bpm": 300}, "chain": "apulsator=bpm=300"}
+{"filter": "apulsator", "label": "ms@min=10", "set": {"ms": 10}, "chain": "apulsator=ms=10"}
+{"filter": "apulsator", "label": "ms@max=2000", "set": {"ms": 2000}, "chain": "apulsator=ms=2000"}
+{"filter": "apulsator", "label": "hz@min=0.01", "set": {"hz": 0.01}, "chain": "apulsator=hz=0.01"}
+{"filter": "apulsator", "label": "hz@max=100", "set": {"hz": 100}, "chain": "apulsator=hz=100"}
+{"filter": "acrusher", "label": "defaults", "set": {}, "chain": "acrusher"}
+{"filter": "acrusher", "label": "level_in@min=0.015625", "set": {"level_in": 0.015625}, "chain": "acrusher=level_in=0.015625"}
+{"filter": "acrusher", "label": "level_in@max=64", "set": {"level_in": 64}, "chain": "acrusher=level_in=64"}
+{"filter": "acrusher", "label": "level_out@min=0.015625", "set": {"level_out": 0.015625}, "chain": "acrusher=level_out=0.015625"}
+{"filter": "acrusher", "label": "level_out@max=64", "set": {"level_out": 64}, "chain": "acrusher=level_out=64"}
+{"filter": "acrusher", "label": "bits@min=1", "set": {"bits": 1}, "chain": "acrusher=bits=1"}
+{"filter": "acrusher", "label": "bits@max=64", "set": {"bits": 64}, "chain": "acrusher=bits=64"}
+{"filter": "acrusher", "label": "mix@min=0", "set": {"mix": 0}, "chain": "acrusher=mix=0"}
+{"filter": "acrusher", "label": "mix@max=1", "set": {"mix": 1}, "chain": "acrusher=mix=1"}
+{"filter": "acrusher", "label": "mode=lin", "set": {}, "chain": "acrusher"}
+{"filter": "acrusher", "label": "mode=log", "set": {"mode": "log"}, "chain": "acrusher=mode=log"}
+{"filter": "acrusher", "label": "dc@min=0.25", "set": {"dc": 0.25}, "chain": "acrusher=dc=0.25"}
+{"filter": "acrusher", "label": "dc@max=4", "set": {"dc": 4}, "chain": "acrusher=dc=4"}
+{"filter": "acrusher", "label": "aa@min=0", "set": {"aa": 0}, "chain": "acrusher=aa=0"}
+{"filter": "acrusher", "label": "aa@max=1", "set": {"aa": 1}, "chain": "acrusher=aa=1"}
+{"filter": "acrusher", "label": "samples@min=1", "set": {}, "chain": "acrusher"}
+{"filter": "acrusher", "label": "samples@max=250", "set": {"samples": 250}, "chain": "acrusher=samples=250"}
+{"filter": "acrusher", "label": "lfo=True", "set": {"lfo": true}, "chain": "acrusher=lfo=1"}
+{"filter": "acrusher", "label": "lforange@min=1", "set": {"lforange": 1}, "chain": "acrusher=lforange=1"}
+{"filter": "acrusher", "label": "lforange@max=250", "set": {"lforange": 250}, "chain": "acrusher=lforange=250"}
+{"filter": "acrusher", "label": "lforate@min=0.01", "set": {"lforate": 0.01}, "chain": "acrusher=lforate=0.01"}
+{"filter": "acrusher", "label": "lforate@max=200", "set": {"lforate": 200}, "chain": "acrusher=lforate=200"}
+{"filter": "acrusher", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "acrusher=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "aexciter", "label": "defaults", "set": {}, "chain": "aexciter"}
+{"filter": "aexciter", "label": "level_in@min=0", "set": {"level_in": 0}, "chain": "aexciter=level_in=0"}
+{"filter": "aexciter", "label": "level_in@max=64", "set": {"level_in": 64}, "chain": "aexciter=level_in=64"}
+{"filter": "aexciter", "label": "level_out@min=0", "set": {"level_out": 0}, "chain": "aexciter=level_out=0"}
+{"filter": "aexciter", "label": "level_out@max=64", "set": {"level_out": 64}, "chain": "aexciter=level_out=64"}
+{"filter": "aexciter", "label": "amount@min=0", "set": {"amount": 0}, "chain": "aexciter=amount=0"}
+{"filter": "aexciter", "label": "amount@max=64", "set": {"amount": 64}, "chain": "aexciter=amount=64"}
+{"filter": "aexciter", "label": "drive@min=0.1", "set": {"drive": 0.1}, "chain": "aexciter=drive=0.1"}
+{"filter": "aexciter", "label": "drive@max=10", "set": {"drive": 10}, "chain": "aexciter=drive=10"}
+{"filter": "aexciter", "label": "blend@min=-10", "set": {"blend": -10}, "chain": "aexciter=blend=-10"}
+{"filter": "aexciter", "label": "blend@max=10", "set": {"blend": 10}, "chain": "aexciter=blend=10"}
+{"filter": "aexciter", "label": "freq@min=2000", "set": {"freq": 2000}, "chain": "aexciter=freq=2000"}
+{"filter": "aexciter", "label": "freq@max=12000", "set": {"freq": 12000}, "chain": "aexciter=freq=12000"}
+{"filter": "aexciter", "label": "ceil@min=9999", "set": {}, "chain": "aexciter"}
+{"filter": "aexciter", "label": "ceil@max=20000", "set": {"ceil": 20000}, "chain": "aexciter=ceil=20000"}
+{"filter": "aexciter", "label": "listen=True", "set": {"listen": true}, "chain": "aexciter=listen=1"}
+{"filter": "aexciter", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "aexciter=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "stereowiden", "label": "defaults", "set": {}, "chain": "stereowiden"}
+{"filter": "stereowiden", "label": "delay@min=1", "set": {"delay": 1}, "chain": "stereowiden=delay=1"}
+{"filter": "stereowiden", "label": "delay@max=100", "set": {"delay": 100}, "chain": "stereowiden=delay=100"}
+{"filter": "stereowiden", "label": "feedback@min=0", "set": {"feedback": 0}, "chain": "stereowiden=feedback=0"}
+{"filter": "stereowiden", "label": "feedback@max=0.9", "set": {"feedback": 0.9}, "chain": "stereowiden=feedback=0.9"}
+{"filter": "stereowiden", "label": "crossfeed@min=0", "set": {"crossfeed": 0}, "chain": "stereowiden=crossfeed=0"}
+{"filter": "stereowiden", "label": "crossfeed@max=0.8", "set": {"crossfeed": 0.8}, "chain": "stereowiden=crossfeed=0.8"}
+{"filter": "stereowiden", "label": "drymix@min=0", "set": {"drymix": 0}, "chain": "stereowiden=drymix=0"}
+{"filter": "stereowiden", "label": "drymix@max=1", "set": {"drymix": 1}, "chain": "stereowiden=drymix=1"}
+{"filter": "stereowiden", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "stereowiden=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "extrastereo", "label": "defaults", "set": {}, "chain": "extrastereo"}
+{"filter": "extrastereo", "label": "m@min=-10", "set": {"m": -10}, "chain": "extrastereo=m=-10"}
+{"filter": "extrastereo", "label": "m@max=10", "set": {"m": 10}, "chain": "extrastereo=m=10"}
+{"filter": "extrastereo", "label": "c=False", "set": {"c": false}, "chain": "extrastereo=c=0"}
+{"filter": "extrastereo", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "extrastereo=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "crystalizer", "label": "defaults", "set": {}, "chain": "crystalizer"}
+{"filter": "crystalizer", "label": "i@min=-10", "set": {"i": -10}, "chain": "crystalizer=i=-10"}
+{"filter": "crystalizer", "label": "i@max=10", "set": {"i": 10}, "chain": "crystalizer=i=10"}
+{"filter": "crystalizer", "label": "c=False", "set": {"c": false}, "chain": "crystalizer=c=0"}
+{"filter": "crystalizer", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "crystalizer=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "asubboost", "label": "defaults", "set": {}, "chain": "asubboost"}
+{"filter": "asubboost", "label": "dry@min=0", "set": {"dry": 0}, "chain": "asubboost=dry=0"}
+{"filter": "asubboost", "label": "dry@max=1", "set": {}, "chain": "asubboost"}
+{"filter": "asubboost", "label": "wet@min=0", "set": {"wet": 0}, "chain": "asubboost=wet=0"}
+{"filter": "asubboost", "label": "wet@max=1", "set": {}, "chain": "asubboost"}
+{"filter": "asubboost", "label": "boost@min=1", "set": {"boost": 1}, "chain": "asubboost=boost=1"}
+{"filter": "asubboost", "label": "boost@max=12", "set": {"boost": 12}, "chain": "asubboost=boost=12"}
+{"filter": "asubboost", "label": "decay@min=0", "set": {}, "chain": "asubboost"}
+{"filter": "asubboost", "label": "decay@max=1", "set": {"decay": 1}, "chain": "asubboost=decay=1"}
+{"filter": "asubboost", "label": "feedback@min=0", "set": {"feedback": 0}, "chain": "asubboost=feedback=0"}
+{"filter": "asubboost", "label": "feedback@max=1", "set": {"feedback": 1}, "chain": "asubboost=feedback=1"}
+{"filter": "asubboost", "label": "cutoff@min=50", "set": {"cutoff": 50}, "chain": "asubboost=cutoff=50"}
+{"filter": "asubboost", "label": "cutoff@max=900", "set": {"cutoff": 900}, "chain": "asubboost=cutoff=900"}
+{"filter": "asubboost", "label": "slope@min=0.0001", "set": {"slope": 0.0001}, "chain": "asubboost=slope=0.0001"}
+{"filter": "asubboost", "label": "slope@max=1", "set": {"slope": 1}, "chain": "asubboost=slope=1"}
+{"filter": "asubboost", "label": "delay@min=1", "set": {"delay": 1}, "chain": "asubboost=delay=1"}
+{"filter": "asubboost", "label": "delay@max=100", "set": {"delay": 100}, "chain": "asubboost=delay=100"}
+{"filter": "asubboost", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "asubboost=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "haas", "label": "defaults", "set": {}, "chain": "haas"}
+{"filter": "haas", "label": "level_in@min=0.015625", "set": {"level_in": 0.015625}, "chain": "haas=level_in=0.015625"}
+{"filter": "haas", "label": "level_in@max=64", "set": {"level_in": 64}, "chain": "haas=level_in=64"}
+{"filter": "haas", "label": "level_out@min=0.015625", "set": {"level_out": 0.015625}, "chain": "haas=level_out=0.015625"}
+{"filter": "haas", "label": "level_out@max=64", "set": {"level_out": 64}, "chain": "haas=level_out=64"}
+{"filter": "haas", "label": "side_gain@min=0.015625", "set": {"side_gain": 0.015625}, "chain": "haas=side_gain=0.015625"}
+{"filter": "haas", "label": "side_gain@max=64", "set": {"side_gain": 64}, "chain": "haas=side_gain=64"}
+{"filter": "haas", "label": "middle_source=left", "set": {"middle_source": "left"}, "chain": "haas=middle_source=left"}
+{"filter": "haas", "label": "middle_source=right", "set": {"middle_source": "right"}, "chain": "haas=middle_source=right"}
+{"filter": "haas", "label": "middle_source=mid", "set": {}, "chain": "haas"}
+{"filter": "haas", "label": "middle_source=side", "set": {"middle_source": "side"}, "chain": "haas=middle_source=side"}
+{"filter": "haas", "label": "middle_phase=True", "set": {"middle_phase": true}, "chain": "haas=middle_phase=1"}
+{"filter": "haas", "label": "left_delay@min=0", "set": {"left_delay": 0}, "chain": "haas=left_delay=0"}
+{"filter": "haas", "label": "left_delay@max=40", "set": {"left_delay": 40}, "chain": "haas=left_delay=40"}
+{"filter": "haas", "label": "left_balance@min=-1", "set": {}, "chain": "haas"}
+{"filter": "haas", "label": "left_balance@max=1", "set": {"left_balance": 1}, "chain": "haas=left_balance=1"}
+{"filter": "haas", "label": "left_gain@min=0.015625", "set": {"left_gain": 0.015625}, "chain": "haas=left_gain=0.015625"}
+{"filter": "haas", "label": "left_gain@max=64", "set": {"left_gain": 64}, "chain": "haas=left_gain=64"}
+{"filter": "haas", "label": "left_phase=True", "set": {"left_phase": true}, "chain": "haas=left_phase=1"}
+{"filter": "haas", "label": "right_delay@min=0", "set": {"right_delay": 0}, "chain": "haas=right_delay=0"}
+{"filter": "haas", "label": "right_delay@max=40", "set": {"right_delay": 40}, "chain": "haas=right_delay=40"}
+{"filter": "haas", "label": "right_balance@min=-1", "set": {"right_balance": -1}, "chain": "haas=right_balance=-1"}
+{"filter": "haas", "label": "right_balance@max=1", "set": {}, "chain": "haas"}
+{"filter": "haas", "label": "right_gain@min=0.015625", "set": {"right_gain": 0.015625}, "chain": "haas=right_gain=0.015625"}
+{"filter": "haas", "label": "right_gain@max=64", "set": {"right_gain": 64}, "chain": "haas=right_gain=64"}
+{"filter": "haas", "label": "right_phase=False", "set": {"right_phase": false}, "chain": "haas=right_phase=0"}
+{"filter": "virtualbass", "label": "defaults", "set": {}, "chain": "virtualbass"}
+{"filter": "virtualbass", "label": "cutoff@min=100", "set": {"cutoff": 100}, "chain": "virtualbass=cutoff=100"}
+{"filter": "virtualbass", "label": "cutoff@max=500", "set": {"cutoff": 500}, "chain": "virtualbass=cutoff=500"}
+{"filter": "virtualbass", "label": "strength@min=0.5", "set": {"strength": 0.5}, "chain": "virtualbass=strength=0.5"}
+{"filter": "virtualbass", "label": "strength@max=3", "set": {}, "chain": "virtualbass"}
+{"filter": "virtualbass", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "virtualbass=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "crossfeed", "label": "defaults", "set": {}, "chain": "crossfeed"}
+{"filter": "crossfeed", "label": "strength@min=0", "set": {"strength": 0}, "chain": "crossfeed=strength=0"}
+{"filter": "crossfeed", "label": "strength@max=1", "set": {"strength": 1}, "chain": "crossfeed=strength=1"}
+{"filter": "crossfeed", "label": "range@min=0", "set": {"range": 0}, "chain": "crossfeed=range=0"}
+{"filter": "crossfeed", "label": "range@max=1", "set": {"range": 1}, "chain": "crossfeed=range=1"}
+{"filter": "crossfeed", "label": "slope@min=0.01", "set": {"slope": 0.01}, "chain": "crossfeed=slope=0.01"}
+{"filter": "crossfeed", "label": "slope@max=1", "set": {"slope": 1}, "chain": "crossfeed=slope=1"}
+{"filter": "crossfeed", "label": "level_in@min=0", "set": {"level_in": 0}, "chain": "crossfeed=level_in=0"}
+{"filter": "crossfeed", "label": "level_in@max=1", "set": {"level_in": 1}, "chain": "crossfeed=level_in=1"}
+{"filter": "crossfeed", "label": "level_out@min=0", "set": {"level_out": 0}, "chain": "crossfeed=level_out=0"}
+{"filter": "crossfeed", "label": "level_out@max=1", "set": {}, "chain": "crossfeed"}
+{"filter": "crossfeed", "label": "block_size@min=0", "set": {}, "chain": "crossfeed"}
+{"filter": "crossfeed", "label": "block_size@max=32768", "set": {"block_size": 32768}, "chain": "crossfeed=block_size=32768"}
+{"filter": "crossfeed", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "crossfeed=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "afftdn", "label": "defaults", "set": {}, "chain": "afftdn"}
+{"filter": "afftdn", "label": "noise_reduction@min=0.01", "set": {"noise_reduction": 0.01}, "chain": "afftdn=noise_reduction=0.01"}
+{"filter": "afftdn", "label": "noise_reduction@max=97", "set": {"noise_reduction": 97}, "chain": "afftdn=noise_reduction=97"}
+{"filter": "afftdn", "label": "noise_floor@min=-80", "set": {"noise_floor": -80}, "chain": "afftdn=noise_floor=-80"}
+{"filter": "afftdn", "label": "noise_floor@max=-20", "set": {"noise_floor": -20}, "chain": "afftdn=noise_floor=-20"}
+{"filter": "afftdn", "label": "noise_type=white", "set": {}, "chain": "afftdn"}
+{"filter": "afftdn", "label": "noise_type=vinyl", "set": {"noise_type": "vinyl"}, "chain": "afftdn=noise_type=vinyl"}
+{"filter": "afftdn", "label": "noise_type=shellac", "set": {"noise_type": "shellac"}, "chain": "afftdn=noise_type=shellac"}
+{"filter": "afftdn", "label": "noise_type=custom", "set": {"noise_type": "custom"}, "chain": "afftdn=noise_type=custom"}
+{"filter": "afftdn", "label": "residual_floor@min=-80", "set": {"residual_floor": -80}, "chain": "afftdn=residual_floor=-80"}
+{"filter": "afftdn", "label": "residual_floor@max=-20", "set": {"residual_floor": -20}, "chain": "afftdn=residual_floor=-20"}
+{"filter": "afftdn", "label": "track_noise=True", "set": {"track_noise": true}, "chain": "afftdn=track_noise=1"}
+{"filter": "afftdn", "label": "track_residual=True", "set": {"track_residual": true}, "chain": "afftdn=track_residual=1"}
+{"filter": "afftdn", "label": "output_mode=input", "set": {"output_mode": "input"}, "chain": "afftdn=output_mode=input"}
+{"filter": "afftdn", "label": "output_mode=output", "set": {}, "chain": "afftdn"}
+{"filter": "afftdn", "label": "output_mode=noise", "set": {"output_mode": "noise"}, "chain": "afftdn=output_mode=noise"}
+{"filter": "afftdn", "label": "adaptivity@min=0", "set": {"adaptivity": 0}, "chain": "afftdn=adaptivity=0"}
+{"filter": "afftdn", "label": "adaptivity@max=1", "set": {"adaptivity": 1}, "chain": "afftdn=adaptivity=1"}
+{"filter": "afftdn", "label": "floor_offset@min=-2", "set": {"floor_offset": -2}, "chain": "afftdn=floor_offset=-2"}
+{"filter": "afftdn", "label": "floor_offset@max=2", "set": {"floor_offset": 2}, "chain": "afftdn=floor_offset=2"}
+{"filter": "afftdn", "label": "noise_link=none", "set": {"noise_link": "none"}, "chain": "afftdn=noise_link=none"}
+{"filter": "afftdn", "label": "noise_link=min", "set": {}, "chain": "afftdn"}
+{"filter": "afftdn", "label": "noise_link=max", "set": {"noise_link": "max"}, "chain": "afftdn=noise_link=max"}
+{"filter": "afftdn", "label": "noise_link=average", "set": {"noise_link": "average"}, "chain": "afftdn=noise_link=average"}
+{"filter": "afftdn", "label": "band_multiplier@min=0.2", "set": {"band_multiplier": 0.2}, "chain": "afftdn=band_multiplier=0.2"}
+{"filter": "afftdn", "label": "band_multiplier@max=5", "set": {"band_multiplier": 5}, "chain": "afftdn=band_multiplier=5"}
+{"filter": "afftdn", "label": "sample_noise=none", "set": {}, "chain": "afftdn"}
+{"filter": "afftdn", "label": "sample_noise=start", "set": {"sample_noise": "start"}, "chain": "afftdn=sample_noise=start"}
+{"filter": "afftdn", "label": "sample_noise=stop", "set": {"sample_noise": "stop"}, "chain": "afftdn=sample_noise=stop"}
+{"filter": "afftdn", "label": "gain_smooth@min=0", "set": {}, "chain": "afftdn"}
+{"filter": "afftdn", "label": "gain_smooth@max=50", "set": {"gain_smooth": 50}, "chain": "afftdn=gain_smooth=50"}
+{"filter": "afftdn", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "afftdn=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "anlmdn", "label": "defaults", "set": {}, "chain": "anlmdn"}
+{"filter": "anlmdn", "label": "strength@min=1e-05", "set": {}, "chain": "anlmdn"}
+{"filter": "anlmdn", "label": "strength@max=10000", "set": {"strength": 10000}, "chain": "anlmdn=strength=10000"}
+{"filter": "anlmdn", "label": "output=i", "set": {"output": "i"}, "chain": "anlmdn=output=i"}
+{"filter": "anlmdn", "label": "output=o", "set": {}, "chain": "anlmdn"}
+{"filter": "anlmdn", "label": "output=n", "set": {"output": "n"}, "chain": "anlmdn=output=n"}
+{"filter": "anlmdn", "label": "smooth@min=1", "set": {"smooth": 1}, "chain": "anlmdn=smooth=1"}
+{"filter": "anlmdn", "label": "smooth@max=1000", "set": {"smooth": 1000}, "chain": "anlmdn=smooth=1000"}
+{"filter": "anlmdn", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "anlmdn=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "afwtdn", "label": "defaults", "set": {}, "chain": "afwtdn"}
+{"filter": "afwtdn", "label": "sigma@min=0", "set": {}, "chain": "afwtdn"}
+{"filter": "afwtdn", "label": "sigma@max=1", "set": {"sigma": 1}, "chain": "afwtdn=sigma=1"}
+{"filter": "afwtdn", "label": "levels@min=7", "set": {"levels": 7}, "chain": "afwtdn=levels=7"}
+{"filter": "afwtdn", "label": "levels@max=12", "set": {"levels": 12}, "chain": "afwtdn=levels=12"}
+{"filter": "afwtdn", "label": "wavet=sym2", "set": {"wavet": "sym2"}, "chain": "afwtdn=wavet=sym2"}
+{"filter": "afwtdn", "label": "wavet=sym4", "set": {"wavet": "sym4"}, "chain": "afwtdn=wavet=sym4"}
+{"filter": "afwtdn", "label": "wavet=rbior68", "set": {"wavet": "rbior68"}, "chain": "afwtdn=wavet=rbior68"}
+{"filter": "afwtdn", "label": "wavet=deb10", "set": {"wavet": "deb10"}, "chain": "afwtdn=wavet=deb10"}
+{"filter": "afwtdn", "label": "wavet=sym10", "set": {}, "chain": "afwtdn"}
+{"filter": "afwtdn", "label": "wavet=coif5", "set": {"wavet": "coif5"}, "chain": "afwtdn=wavet=coif5"}
+{"filter": "afwtdn", "label": "wavet=bl3", "set": {"wavet": "bl3"}, "chain": "afwtdn=wavet=bl3"}
+{"filter": "afwtdn", "label": "percent@min=0", "set": {"percent": 0}, "chain": "afwtdn=percent=0"}
+{"filter": "afwtdn", "label": "percent@max=100", "set": {"percent": 100}, "chain": "afwtdn=percent=100"}
+{"filter": "afwtdn", "label": "profile=True", "set": {"profile": true}, "chain": "afwtdn=profile=1"}
+{"filter": "afwtdn", "label": "adaptive=True", "set": {"adaptive": true}, "chain": "afwtdn=adaptive=1"}
+{"filter": "afwtdn", "label": "samples@min=512", "set": {"samples": 512}, "chain": "afwtdn=samples=512"}
+{"filter": "afwtdn", "label": "samples@max=32768", "set": {"samples": 32768}, "chain": "afwtdn=samples=32768"}
+{"filter": "afwtdn", "label": "softness@min=0", "set": {"softness": 0}, "chain": "afwtdn=softness=0"}
+{"filter": "afwtdn", "label": "softness@max=10", "set": {"softness": 10}, "chain": "afwtdn=softness=10"}
+{"filter": "afwtdn", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "afwtdn=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "deesser", "label": "defaults", "set": {}, "chain": "deesser"}
+{"filter": "deesser", "label": "i@min=0", "set": {}, "chain": "deesser"}
+{"filter": "deesser", "label": "i@max=1", "set": {"i": 1}, "chain": "deesser=i=1"}
+{"filter": "deesser", "label": "m@min=0", "set": {"m": 0}, "chain": "deesser=m=0"}
+{"filter": "deesser", "label": "m@max=1", "set": {"m": 1}, "chain": "deesser=m=1"}
+{"filter": "deesser", "label": "f@min=0", "set": {"f": 0}, "chain": "deesser=f=0"}
+{"filter": "deesser", "label": "f@max=1", "set": {"f": 1}, "chain": "deesser=f=1"}
+{"filter": "deesser", "label": "s=i", "set": {"s": "i"}, "chain": "deesser=s=i"}
+{"filter": "deesser", "label": "s=o", "set": {}, "chain": "deesser"}
+{"filter": "deesser", "label": "s=e", "set": {"s": "e"}, "chain": "deesser=s=e"}
+{"filter": "deesser", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "deesser=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "adeclick", "label": "defaults", "set": {}, "chain": "adeclick"}
+{"filter": "adeclick", "label": "window@min=10", "set": {"window": 10}, "chain": "adeclick=window=10"}
+{"filter": "adeclick", "label": "window@max=100", "set": {"window": 100}, "chain": "adeclick=window=100"}
+{"filter": "adeclick", "label": "overlap@min=50", "set": {"overlap": 50}, "chain": "adeclick=overlap=50"}
+{"filter": "adeclick", "label": "overlap@max=95", "set": {"overlap": 95}, "chain": "adeclick=overlap=95"}
+{"filter": "adeclick", "label": "arorder@min=0", "set": {"arorder": 0}, "chain": "adeclick=arorder=0"}
+{"filter": "adeclick", "label": "arorder@max=25", "set": {"arorder": 25}, "chain": "adeclick=arorder=25"}
+{"filter": "adeclick", "label": "threshold@min=1", "set": {"threshold": 1}, "chain": "adeclick=threshold=1"}
+{"filter": "adeclick", "label": "threshold@max=100", "set": {"threshold": 100}, "chain": "adeclick=threshold=100"}
+{"filter": "adeclick", "label": "burst@min=0", "set": {"burst": 0}, "chain": "adeclick=burst=0"}
+{"filter": "adeclick", "label": "burst@max=10", "set": {"burst": 10}, "chain": "adeclick=burst=10"}
+{"filter": "adeclick", "label": "method=add", "set": {}, "chain": "adeclick"}
+{"filter": "adeclick", "label": "method=save", "set": {"method": "save"}, "chain": "adeclick=method=save"}
+{"filter": "adeclick", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "adeclick=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "adeclip", "label": "defaults", "set": {}, "chain": "adeclip"}
+{"filter": "adeclip", "label": "window@min=10", "set": {"window": 10}, "chain": "adeclip=window=10"}
+{"filter": "adeclip", "label": "window@max=100", "set": {"window": 100}, "chain": "adeclip=window=100"}
+{"filter": "adeclip", "label": "overlap@min=50", "set": {"overlap": 50}, "chain": "adeclip=overlap=50"}
+{"filter": "adeclip", "label": "overlap@max=95", "set": {"overlap": 95}, "chain": "adeclip=overlap=95"}
+{"filter": "adeclip", "label": "arorder@min=0", "set": {"arorder": 0}, "chain": "adeclip=arorder=0"}
+{"filter": "adeclip", "label": "arorder@max=25", "set": {"arorder": 25}, "chain": "adeclip=arorder=25"}
+{"filter": "adeclip", "label": "threshold@min=1", "set": {"threshold": 1}, "chain": "adeclip=threshold=1"}
+{"filter": "adeclip", "label": "threshold@max=100", "set": {"threshold": 100}, "chain": "adeclip=threshold=100"}
+{"filter": "adeclip", "label": "hsize@min=100", "set": {"hsize": 100}, "chain": "adeclip=hsize=100"}
+{"filter": "adeclip", "label": "hsize@max=9999", "set": {"hsize": 9999}, "chain": "adeclip=hsize=9999"}
+{"filter": "adeclip", "label": "method=add", "set": {}, "chain": "adeclip"}
+{"filter": "adeclip", "label": "method=save", "set": {"method": "save"}, "chain": "adeclip=method=save"}
+{"filter": "adeclip", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "adeclip=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "silenceremove", "label": "defaults", "set": {}, "chain": "silenceremove=start_periods=1:start_threshold=0.01"}
+{"filter": "silenceremove", "label": "start_periods@min=0", "set": {"start_periods": 0}, "chain": "silenceremove=start_threshold=0.01"}
+{"filter": "silenceremove", "label": "start_periods@max=9000", "set": {"start_periods": 9000}, "chain": "silenceremove=start_periods=9000:start_threshold=0.01"}
+{"filter": "silenceremove", "label": "start_threshold@min=0", "set": {"start_threshold": 0}, "chain": "silenceremove=start_periods=1"}
+{"filter": "silenceremove", "label": "start_mode=any", "set": {}, "chain": "silenceremove=start_periods=1:start_threshold=0.01"}
+{"filter": "silenceremove", "label": "start_mode=all", "set": {"start_mode": "all"}, "chain": "silenceremove=start_periods=1:start_threshold=0.01:start_mode=all"}
+{"filter": "silenceremove", "label": "stop_periods@min=-9000", "set": {"stop_periods": -9000}, "chain": "silenceremove=start_periods=1:start_threshold=0.01:stop_periods=-9000"}
+{"filter": "silenceremove", "label": "stop_periods@max=9000", "set": {"stop_periods": 9000}, "chain": "silenceremove=start_periods=1:start_threshold=0.01:stop_periods=9000"}
+{"filter": "silenceremove", "label": "stop_threshold@min=0", "set": {}, "chain": "silenceremove=start_periods=1:start_threshold=0.01"}
+{"filter": "silenceremove", "label": "stop_mode=any", "set": {"stop_mode": "any"}, "chain": "silenceremove=start_periods=1:start_threshold=0.01:stop_mode=any"}
+{"filter": "silenceremove", "label": "stop_mode=all", "set": {}, "chain": "silenceremove=start_periods=1:start_threshold=0.01"}
+{"filter": "silenceremove", "label": "detection=avg", "set": {"detection": "avg"}, "chain": "silenceremove=start_periods=1:start_threshold=0.01:detection=avg"}
+{"filter": "silenceremove", "label": "detection=rms", "set": {}, "chain": "silenceremove=start_periods=1:start_threshold=0.01"}
+{"filter": "silenceremove", "label": "detection=peak", "set": {"detection": "peak"}, "chain": "silenceremove=start_periods=1:start_threshold=0.01:detection=peak"}
+{"filter": "silenceremove", "label": "detection=median", "set": {"detection": "median"}, "chain": "silenceremove=start_periods=1:start_threshold=0.01:detection=median"}
+{"filter": "silenceremove", "label": "detection=ptp", "set": {"detection": "ptp"}, "chain": "silenceremove=start_periods=1:start_threshold=0.01:detection=ptp"}
+{"filter": "silenceremove", "label": "detection=dev", "set": {"detection": "dev"}, "chain": "silenceremove=start_periods=1:start_threshold=0.01:detection=dev"}
+{"filter": "silenceremove", "label": "timestamp=write", "set": {}, "chain": "silenceremove=start_periods=1:start_threshold=0.01"}
+{"filter": "silenceremove", "label": "timestamp=copy", "set": {"timestamp": "copy"}, "chain": "silenceremove=start_periods=1:start_threshold=0.01:timestamp=copy"}
+{"filter": "silenceremove", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "silenceremove=start_periods=1:start_threshold=0.01:enable=between(t\\,0.5\\,1.5)"}
+{"filter": "dcshift", "label": "defaults", "set": {}, "chain": "dcshift"}
+{"filter": "dcshift", "label": "shift@min=-1", "set": {"shift": -1}, "chain": "dcshift=shift=-1"}
+{"filter": "dcshift", "label": "shift@max=1", "set": {"shift": 1}, "chain": "dcshift=shift=1"}
+{"filter": "dcshift", "label": "limitergain@min=0", "set": {}, "chain": "dcshift"}
+{"filter": "dcshift", "label": "limitergain@max=1", "set": {"limitergain": 1}, "chain": "dcshift=limitergain=1"}
+{"filter": "dcshift", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "dcshift=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "atempo", "label": "defaults", "set": {}, "chain": "atempo"}
+{"filter": "atempo", "label": "tempo@min=0.5", "set": {"tempo": 0.5}, "chain": "atempo=tempo=0.5"}
+{"filter": "atempo", "label": "tempo@max=100", "set": {"tempo": 100}, "chain": "atempo=tempo=100"}
+{"filter": "rubberband", "label": "defaults", "set": {}, "chain": "rubberband"}
+{"filter": "rubberband", "label": "tempo@min=0.01", "set": {"tempo": 0.01}, "chain": "rubberband=tempo=0.01"}
+{"filter": "rubberband", "label": "tempo@max=100", "set": {"tempo": 100}, "chain": "rubberband=tempo=100"}
+{"filter": "rubberband", "label": "pitch@min=0.01", "set": {"pitch": 0.01}, "chain": "rubberband=pitch=0.01"}
+{"filter": "rubberband", "label": "pitch@max=100", "set": {"pitch": 100}, "chain": "rubberband=pitch=100"}
+{"filter": "rubberband", "label": "transients=crisp", "set": {}, "chain": "rubberband"}
+{"filter": "rubberband", "label": "transients=mixed", "set": {"transients": "mixed"}, "chain": "rubberband=transients=mixed"}
+{"filter": "rubberband", "label": "transients=smooth", "set": {"transients": "smooth"}, "chain": "rubberband=transients=smooth"}
+{"filter": "rubberband", "label": "detector=compound", "set": {}, "chain": "rubberband"}
+{"filter": "rubberband", "label": "detector=percussive", "set": {"detector": "percussive"}, "chain": "rubberband=detector=percussive"}
+{"filter": "rubberband", "label": "detector=soft", "set": {"detector": "soft"}, "chain": "rubberband=detector=soft"}
+{"filter": "rubberband", "label": "phase=laminar", "set": {}, "chain": "rubberband"}
+{"filter": "rubberband", "label": "phase=independent", "set": {"phase": "independent"}, "chain": "rubberband=phase=independent"}
+{"filter": "rubberband", "label": "window=standard", "set": {}, "chain": "rubberband"}
+{"filter": "rubberband", "label": "window=short", "set": {"window": "short"}, "chain": "rubberband=window=short"}
+{"filter": "rubberband", "label": "window=long", "set": {"window": "long"}, "chain": "rubberband=window=long"}
+{"filter": "rubberband", "label": "smoothing=off", "set": {}, "chain": "rubberband"}
+{"filter": "rubberband", "label": "smoothing=on", "set": {"smoothing": "on"}, "chain": "rubberband=smoothing=on"}
+{"filter": "rubberband", "label": "formant=shifted", "set": {}, "chain": "rubberband"}
+{"filter": "rubberband", "label": "formant=preserved", "set": {"formant": "preserved"}, "chain": "rubberband=formant=preserved"}
+{"filter": "rubberband", "label": "pitchq=quality", "set": {"pitchq": "quality"}, "chain": "rubberband=pitchq=quality"}
+{"filter": "rubberband", "label": "pitchq=speed", "set": {}, "chain": "rubberband"}
+{"filter": "rubberband", "label": "pitchq=consistency", "set": {"pitchq": "consistency"}, "chain": "rubberband=pitchq=consistency"}
+{"filter": "rubberband", "label": "channels=apart", "set": {}, "chain": "rubberband"}
+{"filter": "rubberband", "label": "channels=together", "set": {"channels": "together"}, "chain": "rubberband=channels=together"}
+{"filter": "asetrate", "label": "defaults", "set": {}, "chain": "asetrate=sample_rate=48000"}
+{"filter": "asetrate", "label": "sample_rate@min=1", "set": {"sample_rate": 1}, "chain": "asetrate=sample_rate=1"}
+{"filter": "aresample", "label": "defaults", "set": {}, "chain": "aresample"}
+{"filter": "aresample", "label": "sample_rate@min=0", "set": {}, "chain": "aresample"}
+{"filter": "areverse", "label": "defaults", "set": {}, "chain": "areverse"}
+{"filter": "aloop", "label": "defaults", "set": {}, "chain": "aloop=size=48000"}
+{"filter": "aloop", "label": "loop@min=-1", "set": {"loop": -1}, "chain": "aloop=loop=-1:size=48000"}
+{"filter": "aloop", "label": "size@min=0", "set": {"size": 0}, "chain": "aloop=size=0"}
+{"filter": "aloop", "label": "start@min=-1", "set": {"start": -1}, "chain": "aloop=size=48000:start=-1"}
+{"filter": "apad", "label": "defaults", "set": {}, "chain": "apad=pad_dur=1"}
+{"filter": "stereotools", "label": "defaults", "set": {}, "chain": "stereotools"}
+{"filter": "stereotools", "label": "level_in@min=0.015625", "set": {"level_in": 0.015625}, "chain": "stereotools=level_in=0.015625"}
+{"filter": "stereotools", "label": "level_in@max=64", "set": {"level_in": 64}, "chain": "stereotools=level_in=64"}
+{"filter": "stereotools", "label": "level_out@min=0.015625", "set": {"level_out": 0.015625}, "chain": "stereotools=level_out=0.015625"}
+{"filter": "stereotools", "label": "level_out@max=64", "set": {"level_out": 64}, "chain": "stereotools=level_out=64"}
+{"filter": "stereotools", "label": "balance_in@min=-1", "set": {"balance_in": -1}, "chain": "stereotools=balance_in=-1"}
+{"filter": "stereotools", "label": "balance_in@max=1", "set": {"balance_in": 1}, "chain": "stereotools=balance_in=1"}
+{"filter": "stereotools", "label": "balance_out@min=-1", "set": {"balance_out": -1}, "chain": "stereotools=balance_out=-1"}
+{"filter": "stereotools", "label": "balance_out@max=1", "set": {"balance_out": 1}, "chain": "stereotools=balance_out=1"}
+{"filter": "stereotools", "label": "softclip=True", "set": {"softclip": true}, "chain": "stereotools=softclip=1"}
+{"filter": "stereotools", "label": "mutel=True", "set": {"mutel": true}, "chain": "stereotools=mutel=1"}
+{"filter": "stereotools", "label": "muter=True", "set": {"muter": true}, "chain": "stereotools=muter=1"}
+{"filter": "stereotools", "label": "phasel=True", "set": {"phasel": true}, "chain": "stereotools=phasel=1"}
+{"filter": "stereotools", "label": "phaser=True", "set": {"phaser": true}, "chain": "stereotools=phaser=1"}
+{"filter": "stereotools", "label": "mode=lr>lr", "set": {}, "chain": "stereotools"}
+{"filter": "stereotools", "label": "mode=lr>ms", "set": {"mode": "lr>ms"}, "chain": "stereotools=mode=lr>ms"}
+{"filter": "stereotools", "label": "mode=ms>lr", "set": {"mode": "ms>lr"}, "chain": "stereotools=mode=ms>lr"}
+{"filter": "stereotools", "label": "mode=lr>ll", "set": {"mode": "lr>ll"}, "chain": "stereotools=mode=lr>ll"}
+{"filter": "stereotools", "label": "mode=lr>rr", "set": {"mode": "lr>rr"}, "chain": "stereotools=mode=lr>rr"}
+{"filter": "stereotools", "label": "mode=lr>l+r", "set": {"mode": "lr>l+r"}, "chain": "stereotools=mode=lr>l+r"}
+{"filter": "stereotools", "label": "mode=lr>rl", "set": {"mode": "lr>rl"}, "chain": "stereotools=mode=lr>rl"}
+{"filter": "stereotools", "label": "mode=ms>ll", "set": {"mode": "ms>ll"}, "chain": "stereotools=mode=ms>ll"}
+{"filter": "stereotools", "label": "mode=ms>rr", "set": {"mode": "ms>rr"}, "chain": "stereotools=mode=ms>rr"}
+{"filter": "stereotools", "label": "mode=ms>rl", "set": {"mode": "ms>rl"}, "chain": "stereotools=mode=ms>rl"}
+{"filter": "stereotools", "label": "mode=lr>l-r", "set": {"mode": "lr>l-r"}, "chain": "stereotools=mode=lr>l-r"}
+{"filter": "stereotools", "label": "slev@min=0.015625", "set": {"slev": 0.015625}, "chain": "stereotools=slev=0.015625"}
+{"filter": "stereotools", "label": "slev@max=64", "set": {"slev": 64}, "chain": "stereotools=slev=64"}
+{"filter": "stereotools", "label": "sbal@min=-1", "set": {"sbal": -1}, "chain": "stereotools=sbal=-1"}
+{"filter": "stereotools", "label": "sbal@max=1", "set": {"sbal": 1}, "chain": "stereotools=sbal=1"}
+{"filter": "stereotools", "label": "mlev@min=0.015625", "set": {"mlev": 0.015625}, "chain": "stereotools=mlev=0.015625"}
+{"filter": "stereotools", "label": "mlev@max=64", "set": {"mlev": 64}, "chain": "stereotools=mlev=64"}
+{"filter": "stereotools", "label": "mpan@min=-1", "set": {"mpan": -1}, "chain": "stereotools=mpan=-1"}
+{"filter": "stereotools", "label": "mpan@max=1", "set": {"mpan": 1}, "chain": "stereotools=mpan=1"}
+{"filter": "stereotools", "label": "base@min=-1", "set": {"base": -1}, "chain": "stereotools=base=-1"}
+{"filter": "stereotools", "label": "base@max=1", "set": {"base": 1}, "chain": "stereotools=base=1"}
+{"filter": "stereotools", "label": "delay@min=-20", "set": {"delay": -20}, "chain": "stereotools=delay=-20"}
+{"filter": "stereotools", "label": "delay@max=20", "set": {"delay": 20}, "chain": "stereotools=delay=20"}
+{"filter": "stereotools", "label": "sclevel@min=1", "set": {}, "chain": "stereotools"}
+{"filter": "stereotools", "label": "sclevel@max=100", "set": {"sclevel": 100}, "chain": "stereotools=sclevel=100"}
+{"filter": "stereotools", "label": "phase@min=0", "set": {}, "chain": "stereotools"}
+{"filter": "stereotools", "label": "phase@max=360", "set": {"phase": 360}, "chain": "stereotools=phase=360"}
+{"filter": "stereotools", "label": "bmode_in=balance", "set": {}, "chain": "stereotools"}
+{"filter": "stereotools", "label": "bmode_in=amplitude", "set": {"bmode_in": "amplitude"}, "chain": "stereotools=bmode_in=amplitude"}
+{"filter": "stereotools", "label": "bmode_in=power", "set": {"bmode_in": "power"}, "chain": "stereotools=bmode_in=power"}
+{"filter": "stereotools", "label": "bmode_out=balance", "set": {}, "chain": "stereotools"}
+{"filter": "stereotools", "label": "bmode_out=amplitude", "set": {"bmode_out": "amplitude"}, "chain": "stereotools=bmode_out=amplitude"}
+{"filter": "stereotools", "label": "bmode_out=power", "set": {"bmode_out": "power"}, "chain": "stereotools=bmode_out=power"}
+{"filter": "stereotools", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "stereotools=enable=between(t\\,0.5\\,1.5)"}
+{"filter": "pan", "label": "defaults", "set": {}, "chain": "pan=args=stereo|c0=c0|c1=c1"}
+{"filter": "channelmap", "label": "defaults", "set": {}, "chain": "channelmap=map=0|1:channel_layout=stereo"}
+{"filter": "aformat", "label": "defaults", "set": {}, "chain": "aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo"}

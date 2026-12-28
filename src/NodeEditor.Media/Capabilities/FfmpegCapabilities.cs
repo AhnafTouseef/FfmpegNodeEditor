@@ -9,7 +9,11 @@ namespace NodeEditor.Media.Capabilities;
 /// </summary>
 public sealed class FfmpegCapabilities
 {
+    /// <summary>The ffmpeg program these answers came from.</summary>
+    public string? Path { get; init; }
     public string? Version { get; init; }
+    /// <summary>"FFmpeg 6.1.1 (C:\tools\ffmpeg.exe)": says which program answered.</summary>
+    public string Describe() => $"FFmpeg {Version ?? "(unknown version)"}" + (Path is null ? "" : $" at {Path}");
     public int? MajorVersion { get; init; }
     public IReadOnlySet<string> Encoders { get; init; } = new HashSet<string>();
     public IReadOnlySet<string> Decoders { get; init; } = new HashSet<string>();
@@ -141,6 +145,7 @@ public sealed class FfmpegCapabilities
         var v = ParseVersion(version.Result.StdOut);
         return new FfmpegCapabilities
         {
+            Path = ffmpegPath,
             Version = v,
             MajorVersion = ParseMajor(v),
             Encoders = ParseCodecList(encoders.Result.StdOut),

@@ -161,6 +161,24 @@ public sealed class MainViewModel : ObservableObject
 
     public void ToggleSidebar() => IsSidebarOpen = !IsSidebarOpen;
 
+    public double SidebarWidth
+    {
+        get => Math.Clamp(Settings.SidebarWidth, 240, 900);
+        set { value = Math.Clamp(value, 240, 900); if (Math.Abs(Settings.SidebarWidth - value) > 0.5) { Settings.SidebarWidth = value; Settings.Save(); Raise(); } }
+    }
+
+    /// <summary>The bottom panel: closed by default, opened by clicking one of its tabs or by anything that has something to show there.</summary>
+    public bool IsDockOpen
+    {
+        get => Settings.DockOpen;
+        set { if (Settings.DockOpen != value) { Settings.DockOpen = value; Settings.Save(); Raise(); } }
+    }
+    public double DockHeight
+    {
+        get => Math.Clamp(Settings.DockHeight, 120, 900);
+        set { value = Math.Clamp(value, 120, 900); if (Math.Abs(Settings.DockHeight - value) > 0.5) { Settings.DockHeight = value; Settings.Save(); Raise(); } }
+    }
+
     /// <summary>
     /// Closes whatever menu or popup is open (the Add menu, the quick-add search, a rename prompt). Returns true if something was open,
     /// so Escape and clicks on empty space can tell whether they have done their job.
@@ -184,14 +202,32 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>Detect the installed FFmpeg once, off the UI thread, then let every panel use the result.</summary>
     public async Task DetectFfmpegAsync()
     {
+        // Everything learned from an earlier ffmpeg is dropped first, so a failed switch can never leave the old answers in place.
         var ffmpeg = FfmpegTools.FindFfmpeg();
-        if (ffmpeg is null) { Execution.FfmpegPath = null; return; }
         var ffprobe = FfmpegTools.FindFfprobe();
-        if (ffprobe is not null) _media.SetRunner(new FfprobeRunner(ffprobe));
-        _capabilities = await FfmpegCapabilities.DetectAsync(ffmpeg);
+        _media.SetRunner(ffprobe is null ? null : new FfprobeRunner(ffprobe));
+        if (ffmpeg is null)
+        {
+            _capabilities = null; Canvas.Capabilities = null; Execution.FfmpegPath = null; DetectionError = null;
+            return;
+        }
+        try
+        {
+            var found = await FfmpegCapabilities.DetectAsync(ffmpeg);
+            DetectionError = found.Filters.Count == 0 ? $"{found.Describe()} did not list any filters, so it may not be a normal ffmpeg." : null;
+            _capabilities = found;
+        }
+        catch (Exception ex)
+        {
+            _capabilities = null;
+            DetectionError = $"Could not run {ffmpeg}: {ex.Message}";
+        }
         Canvas.Capabilities = _capabilities;
         Execution.FfmpegPath = ffmpeg;
     }
+
+    /// <summary>Why the chosen ffmpeg could not be inspected (null when it could).</summary>
+    public string? DetectionError { get; private set; }
 
     // ------------------------------------------------------------------ documents
 

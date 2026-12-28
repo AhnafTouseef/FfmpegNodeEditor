@@ -9,6 +9,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Data\filter-cases.jsonl" LogicalName="filter-cases.jsonl" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\NodeEditor.Core\NodeEditor.Core.csproj" />
     <ProjectReference Include="..\..\src\NodeEditor.Media\NodeEditor.Media.csproj" />
     <ProjectReference Include="..\..\src\NodeEditor.Ffmpeg\NodeEditor.Ffmpeg.csproj" />

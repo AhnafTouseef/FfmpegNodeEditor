@@ -23,6 +23,8 @@ internal static class Program
         bool Wanted(string name) => only is null || name.Contains(only, StringComparison.OrdinalIgnoreCase);
         if (Wanted("window")) Dispatcher.UIThread.Invoke(() => failures = WindowTests.RunAll(shots));
         if (Wanted("PreviewWindowTests")) Dispatcher.UIThread.Invoke(() => failures += PreviewWindowTests.RunAll(shots));
+        if (Wanted("PanelWindowTests")) Dispatcher.UIThread.Invoke(() => failures += PanelWindowTests.RunAll(shots));
+        if (Wanted("FilterNodeWindowTests")) Dispatcher.UIThread.Invoke(() => failures += FilterNodeWindowTests.RunAll(shots));
         if (Wanted("GraphUxWindowTests")) Dispatcher.UIThread.Invoke(() => failures += GraphUxWindowTests.RunAll(shots));
         if (Wanted("RunWindowTests")) Dispatcher.UIThread.Invoke(() => failures += RunWindowTests.RunAll(shots));
         if (Wanted("NodeBodyWindowTests")) Dispatcher.UIThread.Invoke(() => failures += NodeBodyWindowTests.RunAll(shots));

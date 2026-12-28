@@ -81,7 +81,10 @@ public sealed partial class CanvasViewModel
     /// <summary>
     /// Shift + right-drag: puts a reroute point on every line the stroke crosses, at the crossing, as one undo step. Returns how many.
     /// </summary>
-    public int AddReroutesAlong(double x1, double y1, double x2, double y2)
+    public int AddReroutesAlong(double x1, double y1, double x2, double y2) => AddReroutesAlong(new[] { (x1, y1), (x2, y2) });
+
+    /// <summary>Puts a reroute point on every line the stroke (a line that follows the mouse) crosses.</summary>
+    public int AddReroutesAlong(IReadOnlyList<(double X, double Y)> path)
     {
         var found = new List<(ConnectionViewModel Line, int Segment, double X, double Y)>();
         foreach (var c in Connections)
@@ -95,7 +98,7 @@ public sealed partial class CanvasViewModel
                 for (var i = 1; i <= 24; i++)
                 {
                     var (qx, qy) = seg.At(i / 24.0);
-                    if (SegmentsCross(x1, y1, x2, y2, px, py, qx, qy)) { found.Add((c, s, (px + qx) / 2, (py + qy) / 2)); done = true; break; }
+                    if (PathCrosses(path, px, py, qx, qy)) { found.Add((c, s, (px + qx) / 2, (py + qy) / 2)); done = true; break; }
                     px = qx; py = qy;
                 }
             }

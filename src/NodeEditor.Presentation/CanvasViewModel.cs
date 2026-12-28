@@ -91,6 +91,9 @@ public sealed partial class CanvasViewModel : ObservableObject
             RefreshNodeSettings(vm);
             desired.Add(vm);
         }
+        // The stacking order lives in this list (later = in front). It is not the document's order: nodes already here keep their place, new ones go in front.
+        var place = Nodes.Select((n, i) => (n.Id, i)).ToDictionary(t => t.Id, t => t.i);
+        desired = desired.OrderBy(n => place.TryGetValue(n.Id, out var i) ? i : int.MaxValue).ToList();
         Sync(Nodes, desired);
 
         _selected.RemoveWhere(id => desired.All(n => n.Id != id));
@@ -311,9 +314,20 @@ public sealed partial class CanvasViewModel : ObservableObject
         ApplySelection();
     }
 
+    /// <summary>Puts the selected nodes in front of all others (keeping their order among themselves). It stays that way until another node is selected.</summary>
+    private void BringSelectionToFront()
+    {
+        if (_selected.Count == 0 || Nodes.Count < 2) return;
+        var chosen = Nodes.Where(n => _selected.Contains(n.Id)).ToList();
+        var tail = Nodes.Skip(Nodes.Count - chosen.Count).ToList();
+        if (chosen.SequenceEqual(tail)) return;
+        foreach (var n in chosen) Nodes.Move(Nodes.IndexOf(n), Nodes.Count - 1);
+    }
+
     private void ApplySelection()
     {
         if (_selected.Count > 0) ClearFrameSelection();
+        BringSelectionToFront();
         foreach (var n in Nodes) n.IsSelected = _selected.Contains(n.Id);
         SelectionChanged?.Invoke();
         Invalidate();
@@ -326,15 +340,22 @@ public sealed partial class CanvasViewModel : ObservableObject
     public PortViewModel? PortAt(double x, double y, double radius = NodeLayout.PortHitRadius)
     {
         PortViewModel? best = null; var bestDistance = double.MaxValue;
-        foreach (var n in Nodes)
+        for (var i = 0; i < Nodes.Count; i++)
+        {
+            var n = Nodes[i];
             foreach (var p in n.Inputs.Concat(n.Outputs))
             {
                 if (!p.IsShown) continue;
+                // a socket lying under a node that is in front of its own node cannot be grabbed
+                var hidden = false;
+                for (var j = i + 1; j < Nodes.Count && !hidden; j++) hidden = Nodes[j].Contains(p.X, p.Y);
+                if (hidden) continue;
                 // a pill socket is a short vertical bar: distance is measured to the bar, not to its middle
                 var along = p.IsInput && p.AllowsMultiple ? Math.Max(0, Math.Abs(p.Y - y) - (NodeLayout.PillHeight / 2 - NodeLayout.PortRadius)) : Math.Abs(p.Y - y);
                 var d = Math.Sqrt((p.X - x) * (p.X - x) + along * along);
                 if (d <= radius && d < bestDistance) { best = p; bestDistance = d; }
             }
+        }
         return best;
     }
 

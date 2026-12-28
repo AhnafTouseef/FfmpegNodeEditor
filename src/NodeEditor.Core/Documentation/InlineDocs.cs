@@ -43,8 +43,20 @@ public static class InlineDocs
                 if (s.Choices is null) continue;
                 foreach (var c in s.Choices)
                     if (c.Help is not null && s.ChoiceDocId(c.Value) is { } cid && Take(cid))
-                        yield return new DocumentationEntry { Id = cid, Title = c.Label, Quick = c.Help };
+                        yield return ChoiceEntry(cid, c);
             }
         }
+    }
+
+    private static DocumentationEntry ChoiceEntry(string id, ChoiceOption c)
+    {
+        var e = new DocumentationEntry { Id = id, Title = c.Label, Quick = c.Help ?? "" };
+        if (c.Detail is { } d)
+        {
+            e.What = d.What; e.Why = d.Why; e.WhenToUse = d.WhenToUse;
+            if (d.Example is not null) e.Examples.Add(d.Example);
+            if (d.FfmpegOptions.Count > 0) e.Technical = new TechnicalReference { FfmpegOptions = d.FfmpegOptions.ToList() };
+        }
+        return e;
     }
 }

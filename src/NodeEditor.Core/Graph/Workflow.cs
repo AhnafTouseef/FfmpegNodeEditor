@@ -75,6 +75,12 @@ public sealed class NodeInstance
     /// </summary>
     public bool Muted { get; set; }
 
+    /// <summary>The node's body colour as "#RRGGBB", or null for the standard one. The header keeps its own colour. Layout only.</summary>
+    public string? Color { get; set; }
+
+    /// <summary>Names the user gave to sockets, by socket id; a socket not listed keeps its own name. Layout only.</summary>
+    public Dictionary<string, string> PortNames { get; init; } = new();
+
     /// <summary>Setting values keyed by setting id. Values are normalised: string, long, double, bool or null.</summary>
     public Dictionary<string, object?> Settings { get; init; } = new();
 
@@ -88,6 +94,8 @@ public sealed class NodeInstance
         AdvancedOpen = AdvancedOpen,
         Collapsed = Collapsed,
         Muted = Muted,
+        Color = Color,
+        PortNames = new Dictionary<string, string>(PortNames),
         Settings = new Dictionary<string, object?>(Settings),
     };
 }
@@ -118,10 +126,34 @@ public sealed class FrameBox
     public bool ContainsPoint(double x, double y) => x >= X && x <= X + Width && y >= Y && y <= Y + Height;
 }
 
+/// <summary>The colours a node body or a group can have: any "#RRGGBB" from the colour chart.</summary>
+public static class NodeColors
+{
+    /// <summary>The colour written as "#RRGGBB" (upper case), or null when the text is not a colour of that form ("#RGB" is accepted too).</summary>
+    public static string? Normalize(string? text)
+    {
+        if (text is null) return null;
+        var t = text.Trim();
+        if (t.Length == 4 && t[0] == '#') t = "#" + string.Concat(t.Skip(1).Select(c => new string(c, 2)));
+        if (t.Length != 7 || t[0] != '#') return null;
+        for (var i = 1; i < 7; i++) if (!Uri.IsHexDigit(t[i])) return null;
+        return t.ToUpperInvariant();
+    }
+}
+
 public static class FrameColors
 {
     public static readonly IReadOnlyList<string> Names = new[] { "blue", "green", "orange", "purple", "red", "gray" };
-    public static string Normalize(string? name) => Names.Contains(name ?? "") ? name! : "blue";
+    /// <summary>The colour of a group as "#RRGGBB": a named colour, or the one the colour chart made.</summary>
+    public static string Hex(string? name) => name switch
+    {
+        "green" => "#4FD18B", "orange" => "#FF9F43", "purple" => "#B28DFF", "red" => "#E5484D", "gray" => "#9AA5B1", "blue" => "#4DA3FF",
+        _ => NodeColors.Normalize(name) ?? "#4DA3FF",
+    };
+
+    /// <summary>A known colour name, or any "#RRGGBB" the colour chart made; anything else becomes blue.</summary>
+    public static string Normalize(string? name) =>
+        Names.Contains(name ?? "") ? name! : NodeColors.Normalize(name) ?? "blue";
 }
 
 public sealed class Connection
@@ -192,7 +224,8 @@ public sealed class Workflow
         var copy = new NodeInstance
         {
             Id = old.Id, TypeId = newTypeId, Label = old.Label, X = old.X, Y = old.Y, Width = old.Width, AdvancedOpen = old.AdvancedOpen,
-            Collapsed = old.Collapsed, Muted = old.Muted, Settings = new Dictionary<string, object?>(old.Settings),
+            Collapsed = old.Collapsed, Muted = old.Muted, Color = old.Color, PortNames = new Dictionary<string, string>(old.PortNames),
+            Settings = new Dictionary<string, object?>(old.Settings),
         };
         adjust?.Invoke(copy);
         _nodes[index] = copy;

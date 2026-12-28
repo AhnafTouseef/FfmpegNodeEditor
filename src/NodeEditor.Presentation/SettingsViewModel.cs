@@ -83,8 +83,13 @@ public sealed class SettingsViewModel : ObservableObject
         var saved = s.Save();
         await _main.DetectFfmpegAsync();
         var found = FfmpegTools.FindFfmpeg();
-        Status = Describe(found) + (found is not null && FfmpegTools.FindFfprobe() is null ? " (ffprobe was not found beside it, so files cannot be inspected.)" : "")
-                 + (saved ? "" : "  The settings could not be saved to disk.");
+        var caps = _main.Canvas.Capabilities;
+        Status = Describe(found)
+                 + (caps is null ? "" : $"\nIt is FFmpeg {caps.Version ?? "(unknown version)"} with {caps.Filters.Count} filters, {caps.Encoders.Count} encoders and {caps.Muxers.Count} containers.")
+                 + (_main.DetectionError is { } err ? "\n" + err : "")
+                 + (found is not null && FfmpegTools.FindFfprobe() is { } probe && Path.GetDirectoryName(probe) != Path.GetDirectoryName(found) ? $"\nNote: ffprobe comes from a different folder ({probe}), not from beside this ffmpeg." : "")
+                 + (found is not null && FfmpegTools.FindFfprobe() is null ? "\nffprobe was not found, so files cannot be inspected." : "")
+                 + (saved ? "" : "\nThe settings could not be saved to disk.");
         _main.Message = found is null ? "FFmpeg not found." : "Settings applied.";
     }
 }

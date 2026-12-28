@@ -229,7 +229,7 @@ internal static class Phase3WindowTests
         c.Editor.RemoveNodes(c.Nodes.Select(n => n.Id).ToList());
         foreach (var f in c.Frames.ToList()) c.Editor.RemoveFrame(f.Id);
         Render();
-        var input = c.AddNode("media.input", 0, 40)!; var trim = c.AddNode("clip.trim", 420, 40)!; var other = c.AddNode("clip.trim", 420, 330)!; var export = c.AddNode("clip.export", 840, 40)!;
+        var input = c.AddNode("media.input", 0, 40)!; var trim = c.AddNode("clip.trim", 420, 40)!; var other = c.AddNode("clip.trim", 420, 700)!; var export = c.AddNode("clip.export", 840, 40)!;
         Render();
         Connect(c, input, trim); Connect(c, trim, export);
         canvas.ZoomToFit(); Render();
@@ -301,6 +301,7 @@ internal static class Phase3WindowTests
         c.Undo(); Render();
 
         // the line from an output still works the usual way
+        c.SelectNodes(new[] { other.Id }); Render();     // the node that was clicked last is in front, so its sockets are never hidden by another node
         var outp = other.Outputs.First(p => p.Id == "clip"); var expIn = export.Inputs.First(p => p.Id == "clip");
         Drag(Screen(outp.X, outp.Y), Screen(expIn.X, expIn.Y));
         Check(c.Workflow.Connections.Any(k => k.FromNode == other.Id), "dragging from an output to an input still connects");
@@ -512,7 +513,7 @@ internal static class Phase3WindowTests
         var plain = window.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == "Add ▾");
         var plainPixel = NodeBodyWindowTests.PixelColor(frame, window, Edge(plain));
         Check(Math.Abs(plainPixel.R - 0x3A) < 12 && Math.Abs(plainPixel.B - 0x45) < 12, $"a standard button has the shared grey face (#{plainPixel.R:X2}{plainPixel.G:X2}{plainPixel.B:X2})");
-        var flat = window.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == "Save");
+        var flat = window.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == "File ▾");
         var flatPixel = NodeBodyWindowTests.PixelColor(frame, window, Edge(flat));
         Check(flatPixel.R < 0x32, "a flat toolbar button has no face until it is pointed at");
         var cancel = window.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == "Cancel" && b.Classes.Contains("danger"));

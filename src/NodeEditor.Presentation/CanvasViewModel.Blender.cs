@@ -142,7 +142,18 @@ public sealed partial class CanvasViewModel
     // ------------------------------------------------------------------ cutting lines
 
     /// <summary>Removes every connection the segment (x1,y1)-(x2,y2) crosses, as one undo step. Returns how many were cut.</summary>
-    public int CutConnections(double x1, double y1, double x2, double y2)
+    public int CutConnections(double x1, double y1, double x2, double y2) => CutConnections(new[] { (x1, y1), (x2, y2) });
+
+    /// <summary>True when the stroke (a line that follows the mouse, as many points as it has) crosses the piece (px,py)-(qx,qy).</summary>
+    private static bool PathCrosses(IReadOnlyList<(double X, double Y)> path, double px, double py, double qx, double qy)
+    {
+        for (var i = 1; i < path.Count; i++)
+            if (SegmentsCross(path[i - 1].X, path[i - 1].Y, path[i].X, path[i].Y, px, py, qx, qy)) return true;
+        return false;
+    }
+
+    /// <summary>Removes every connection the stroke crosses (the stroke follows the mouse, so it can wind between lines that do not line up), as one undo step. Returns how many were cut.</summary>
+    public int CutConnections(IReadOnlyList<(double X, double Y)> path)
     {
         var hit = new List<ConnectionViewModel>();
         foreach (var c in Connections)
@@ -155,7 +166,7 @@ public sealed partial class CanvasViewModel
                 for (var i = 1; i <= 24 && !crossed; i++)
                 {
                     var (qx, qy) = seg.At(i / 24.0);
-                    crossed = SegmentsCross(x1, y1, x2, y2, px, py, qx, qy);
+                    crossed = PathCrosses(path, px, py, qx, qy);
                     px = qx; py = qy;
                 }
                 if (crossed) break;

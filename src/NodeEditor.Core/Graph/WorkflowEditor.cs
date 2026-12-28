@@ -142,6 +142,27 @@ public sealed class WorkflowEditor
         Do("Rename node", () => node.Label = label, () => node.Label = old);
     }
 
+    /// <summary>Sets the body colour of a node ("#RRGGBB"), or back to the standard one with null.</summary>
+    public void SetNodeColor(Guid nodeId, string? color)
+    {
+        var node = Require(nodeId);
+        var old = node.Color; var next = NodeColors.Normalize(color);
+        if (old == next) return;
+        Do("Colour node", () => node.Color = next, () => node.Color = old);
+    }
+
+    /// <summary>Names a socket (an empty name gives it back its own).</summary>
+    public void SetPortName(Guid nodeId, string portId, string? name)
+    {
+        var node = Require(nodeId);
+        var text = name?.Trim();
+        var had = node.PortNames.TryGetValue(portId, out var old);
+        if ((had ? old : null) == (string.IsNullOrEmpty(text) ? null : text)) return;
+        Do("Rename socket",
+            () => { if (string.IsNullOrEmpty(text)) node.PortNames.Remove(portId); else node.PortNames[portId] = text; },
+            () => { if (had) node.PortNames[portId] = old!; else node.PortNames.Remove(portId); });
+    }
+
     /// <summary>
     /// Sets a node's width (and its left edge, when resized from the left) as one undo step. The width is limited to
     /// <see cref="NodeSizing"/>; a node dragged back to the standard width goes back to "no width stored".
@@ -483,18 +504,28 @@ public sealed class WorkflowEditor
         }).ToList();
 
         var had = node.Settings.TryGetValue(settingId, out var old);
+        var namesBefore = new Dictionary<string, string>(node.PortNames);
+        var namesAfter = new Dictionary<string, string>();
+        foreach (var kv in namesBefore)
+        {
+            if (kv.Key == portId) continue;                                   // the removed socket's name goes with it
+            namesAfter[rename.TryGetValue(kv.Key, out var moved2) ? moved2 : kv.Key] = kv.Value;
+        }
+        void SetNames(Dictionary<string, string> names) { node.PortNames.Clear(); foreach (var kv in names) node.PortNames[kv.Key] = kv.Value; }
         Do(label,
             () =>
             {
                 foreach (var c in dropped.Concat(moved)) Workflow.RemoveConnection(c.Id);
                 foreach (var c in replacements) Workflow.AddExistingConnection(c);
                 node.Settings[settingId] = value;
+                SetNames(namesAfter);
             },
             () =>
             {
                 foreach (var c in replacements) Workflow.RemoveConnection(c.Id);
                 foreach (var c in dropped.Concat(moved).OrderBy(c => c.Order)) Workflow.AddExistingConnection(c);
                 if (had) node.Settings[settingId] = old; else node.Settings.Remove(settingId);
+                SetNames(namesBefore);
             });
         return true;
     }

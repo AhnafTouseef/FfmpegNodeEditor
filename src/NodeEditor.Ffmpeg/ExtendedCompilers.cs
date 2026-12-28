@@ -127,9 +127,9 @@ public static class ExtendedCompilers
 
     private static ClipFormat Swap(ClipFormat f) => f with { Width = f.Height, Height = f.Width };
 
-    private static ClipFormat Blank() => new(null, null, null, null, null, null, null);
+    internal static ClipFormat Blank() => new(null, null, null, null, null, null, null);
 
-    private static void Vfx(CompilerRegistry r, string id, Func<NodeCompileContext, ClipFormat, (string Filter, ClipFormat Format)> build) =>
+    internal static void Vfx(CompilerRegistry r, string id, Func<NodeCompileContext, ClipFormat, (string Filter, ClipFormat Format)> build) =>
         r.Register(id, c =>
         {
             var frames = c.Require<DecodedValue>("frames");
@@ -139,7 +139,7 @@ public static class ExtendedCompilers
             c.SetOutput("frames", new DecodedValue(frames.Ref.Derive(label), MediaKind.Video, format));
         });
 
-    private static void Afx(CompilerRegistry r, string id, Func<NodeCompileContext, ClipFormat, (string Filter, ClipFormat Format)> build) =>
+    internal static void Afx(CompilerRegistry r, string id, Func<NodeCompileContext, ClipFormat, (string Filter, ClipFormat Format)> build) =>
         r.Register(id, c =>
         {
             var samples = c.Require<DecodedValue>("samples");

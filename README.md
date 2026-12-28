@@ -29,6 +29,28 @@ Drag from a socket to connect; the socket under the cursor lights up green (will
 a sentence says why. Drop a line on empty canvas to get a list of nodes that can take it, already wired.
 A connection that only needs a bridge node (frames → clip) gets it added for you.
 
+**Properties panel (N)** — select a node and the panel on the right shows two collapsible sections. *Node*: its name,
+its **body colour** (a full colour wheel with a brightness slider and a hex box; the header keeps its colour; "back to the
+standard colour" resets it), and a list of every socket with an editable name and **+ / −** buttons where the node can grow
+or shrink (Concatenate, Mix, Stream inputs…; the buttons are greyed out for nodes whose sockets are fixed). Renamed sockets
+show the new name on the node and are saved with the project. *Settings*: an exact second copy of the node's own body, so
+every setting including the ramp, rollers, colour wheels, curves and sockets-as-fields is there and stays in step with the
+node. A selected frame shows only the Node section (name and colour). Drag the thin bar between the canvas and the panel to
+resize it; the width is remembered. **N never fires while you type** in a text box, dropdown, roller or number field.
+
+**Bottom panel** — Preview, Ask, Problems, FFmpeg command and Run log live in a panel that is a thin strip until
+something needs it (a Viewer starts, an error is clicked, Developer mode shows the command) and can be pulled taller or
+closed with the arrow; its state is remembered. All Preview controls sit in one row under the picture.
+
+**Toolbar** — File ▾ (new / open / save / save as), undo / redo, Arrange ▾, View ▾ (snap to grid, minimap, properties panel,
+bottom panel, fit all / selection, socket chart, shortcuts), and Run / Cancel as the only strong buttons.
+The **Sockets** button (next to Keys) opens a chart of what every socket shape and colour means.
+
+**Selecting and noodles** — a selected node comes to the front and stays there. While you pull a noodle (or carry a node)
+the canvas scrolls when you reach its edge, faster the nearer you are, like Blender. Ctrl+right-drag cuts and
+Shift+Ctrl+right-drag adds reroutes along the **path your mouse draws** (a dashed freehand line), so one stroke can wind
+between noodles that do not line up; a cut is one undo step.
+
 **Sockets** — every socket type has one colour and one shape, the same on every node, on both ends of a line and in the
 tooltips: **circle = one item, diamond = a combined collection** (shape follows what the socket carries, never whether it
 is an input or an output).
@@ -240,6 +262,15 @@ everywhere a time is typed; frames are read at the clip's frame rate (Trim) or t
 
 **Player sound** — Settings → *Sound delay (ms)* fine-tunes sound against picture on your computer (raise it if the sound
 comes after the picture).
+
+**Filter nodes** — twelve nodes (six video, six audio) with a **Filter** dropdown: Color & Tone, Sharpness & Noise,
+Geometry, Style & Effects, Key & Isolate, Time & Frames; Dynamics, Equalizer & Filter, Audio Effects, Cleanup,
+Speed & Pitch, Channels. 125 FFmpeg filters in all. Choose a filter and the node shows exactly its settings, each with
+its real range and unit and a plain-language explanation; every dropdown value inside (blend modes, curve presets,
+scaling algorithms…) is explained too, in the tooltip, under the dropdown in the inspector and in an "Explain this
+choice" panel that also shows the FFmpeg text it produces. Settings that differ from FFmpeg's defaults are the only ones
+written to the command. The list was generated from, and checked against, the real FFmpeg. A filter your
+FFmpeg build lacks gives a clear message. The Custom Video / Audio Filter nodes remain for anything else.
 
 ## Keyboard
 

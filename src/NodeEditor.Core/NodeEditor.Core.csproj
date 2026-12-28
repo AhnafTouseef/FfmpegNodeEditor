@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Documentation\en.json" LogicalName="NodeEditor.Core.Documentation.en.json" />
+    <EmbeddedResource Include="Library\filters.json" LogicalName="NodeEditor.Core.Library.filters.json" />
   </ItemGroup>
 
 </Project>

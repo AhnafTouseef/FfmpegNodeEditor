@@ -20,6 +20,9 @@ namespace NodeEditor.App;
 /// </summary>
 public sealed class NodeCanvas : Control
 {
+    /// <summary>The path the mouse took during a cut or reroute stroke (canvas coordinates): the stroke follows the mouse, it is not a straight line.</summary>
+    private readonly List<Point> _stroke = new();
+
     private enum Gesture { None, Pan, Move, Connect, Band, Frame, FrameResize, Waypoint, Minimap, ResizeNode, Cut, Grab, Lazy, Reroute }
 
     private CanvasViewModel? _vm;
@@ -303,10 +306,8 @@ public sealed class NodeCanvas : Control
         {
             DrawGuides(context);
             DrawDraft(context);
-            if (_gesture == Gesture.Cut)
-                context.DrawLine(new Pen(new SolidColorBrush(Color.Parse("#FF6B6B")), 2 / _scale, DashStyle.Dash, PenLineCap.Round), _cutStart, _cutEnd);
-            else if (_gesture == Gesture.Reroute)
-                context.DrawLine(new Pen(new SolidColorBrush(Color.Parse("#5AA9FF")), 2 / _scale, DashStyle.Dash, PenLineCap.Round), _cutStart, _cutEnd);
+            if (_gesture is Gesture.Cut or Gesture.Reroute)
+                DrawStroke(context, new Pen(new SolidColorBrush(Color.Parse(_gesture == Gesture.Cut ? "#FF6B6B" : "#5AA9FF")), 2 / _scale, DashStyle.Dash, PenLineCap.Round));
             else if (_gesture == Gesture.Lazy)
             {
                 var from = _vm.NodeAt(_cutStart.X, _cutStart.Y); var over = _vm.NodeAt(_cutEnd.X, _cutEnd.Y);
@@ -326,11 +327,7 @@ public sealed class NodeCanvas : Control
     /// <summary>The minimap's rectangle in this control's coordinates, or null when it is hidden. Node controls stay clear of it.</summary>
     public Rect? MinimapBounds => _vm is { ShowMinimap: true } ? MapRect : null;
 
-    private static Color FrameColor(string name) => name switch
-    {
-        "green" => Color.Parse("#4FD18B"), "orange" => Color.Parse("#FF9F43"), "purple" => Color.Parse("#B28DFF"),
-        "red" => Color.Parse("#E5484D"), "gray" => Color.Parse("#9AA5B1"), _ => Color.Parse("#4DA3FF"),
-    };
+    private static Color FrameColor(string name) => Color.Parse(NodeEditor.Core.Graph.FrameColors.Hex(name));
 
     private void DrawFrame(DrawingContext context, FrameViewModel f)
     {
@@ -522,7 +519,8 @@ public sealed class NodeCanvas : Control
         var thickness = n.IsSelected ? 2.5 : 1.5;
 
         var viewer = n.Definition?.IsViewer == true;
-        context.DrawRectangle(new SolidColorBrush(n.IsUnknown ? Color.Parse("#3A2E2E") : NodeBackground),
+        var fill = n.IsUnknown ? Color.Parse("#3A2E2E") : n.BodyColor is { } custom ? Color.Parse(custom) : NodeBackground;
+        context.DrawRectangle(new SolidColorBrush(fill),
             new Pen(new SolidColorBrush(border), thickness, n.IsUnknown || n.IsMuted ? DashStyle.Dash : null), body, 7, 7);
         context.DrawRectangle(new SolidColorBrush(Color.Parse(viewer ? "#244049" : "#2C2D34")), null, new Rect(n.X + 1, n.Y + 1, n.Width - 2, NodeLayout.HeaderHeight - 2), 6, 6);
         if (viewer)
@@ -598,7 +596,7 @@ public sealed class NodeCanvas : Control
     }
 
     /// <summary>The solid-filled marker for a socket: a circle for one item, a diamond for a collection.</summary>
-    private static void DrawSocketShape(DrawingContext context, Point centre, double radius, SocketShape shape, IBrush fill, IPen? pen)
+    internal static void DrawSocketShape(DrawingContext context, Point centre, double radius, SocketShape shape, IBrush fill, IPen? pen)
     {
         if (shape == SocketShape.Circle) { context.DrawEllipse(fill, pen, centre, radius, radius); return; }
         var r = radius * 1.38;                       // a diamond's half-diagonal, sized to look as large as the circle
@@ -677,6 +675,20 @@ public sealed class NodeCanvas : Control
         label.MaxLineCount = 1; label.Trimming = TextTrimming.CharacterEllipsis;
         var y = p.Y - label.Height / 2;
         context.DrawText(label, new Point(p.IsInput ? p.X + 13 : p.X - 13 - label.Width, y));
+    }
+
+    /// <summary>The stroke drawn as the path the mouse took.</summary>
+    private void DrawStroke(DrawingContext context, IPen pen)
+    {
+        if (_stroke.Count < 2) { context.DrawLine(pen, _cutStart, _cutEnd); return; }
+        var g = new StreamGeometry();
+        using (var ctx = g.Open())
+        {
+            ctx.BeginFigure(_stroke[0], false);
+            for (var i = 1; i < _stroke.Count; i++) ctx.LineTo(_stroke[i]);
+            ctx.EndFigure(false);
+        }
+        context.DrawGeometry(null, pen, g);
     }
 
     private void DrawDraft(DrawingContext context)
@@ -850,12 +862,12 @@ public sealed class NodeCanvas : Control
         else if (kind == PointerUpdateKind.RightButtonPressed && e.KeyModifiers == KeyModifiers.Shift)
         {
             // Shift + right-drag puts a reroute point on every line the stroke crosses.
-            _gesture = Gesture.Reroute; _cutStart = _cutEnd = p;
+            _gesture = Gesture.Reroute; _cutStart = _cutEnd = p; _stroke.Clear(); _stroke.Add(p);
         }
         else if (kind == PointerUpdateKind.RightButtonPressed && e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
-            // Ctrl + right-drag cuts every line the stroke crosses.
-            _gesture = Gesture.Cut; _cutStart = _cutEnd = p;
+            // Ctrl + right-drag cuts every line the stroke crosses: the stroke follows the mouse, so it can wind between lines that do not line up.
+            _gesture = Gesture.Cut; _cutStart = _cutEnd = p; _stroke.Clear(); _stroke.Add(p);
         }
         else if (kind == PointerUpdateKind.RightButtonPressed)
         {
@@ -914,6 +926,48 @@ public sealed class NodeCanvas : Control
         return items;
     }
 
+    // ---- edge scrolling: pulling a noodle (or a node) to the edge of the work area scrolls the view, so far-away nodes can be reached
+
+    private const double EdgeMargin = 44, EdgeStep = 20;
+    private Avalonia.Threading.DispatcherTimer? _edgeTimer;
+
+    private static double EdgeRamp(double pos, double length)
+    {
+        if (pos < EdgeMargin) return -Math.Min(1.6, (EdgeMargin - pos) / EdgeMargin);
+        if (pos > length - EdgeMargin) return Math.Min(1.6, (pos - (length - EdgeMargin)) / EdgeMargin);
+        return 0;
+    }
+
+    /// <summary>How far the view scrolls per tick (screen pixels) when the pointer is at <paramref name="screen"/>: nothing in the middle, faster the closer to (or beyond) an edge.</summary>
+    public static Vector EdgePanStep(Point screen, Size size) => new(EdgeRamp(screen.X, size.Width) * EdgeStep, EdgeRamp(screen.Y, size.Height) * EdgeStep);
+
+    /// <summary>One step of edge scrolling for the gesture in progress. Returns true if the view moved. (A timer calls this while a noodle or node is being dragged.)</summary>
+    public bool TickEdgePan()
+    {
+        if (_vm is null || Bounds.Width < 2 || Bounds.Height < 2) return false;
+        if (!(_gesture == Gesture.Connect || (_gesture == Gesture.Move && _moved))) return false;
+        var step = EdgePanStep(_pointerScreen, Bounds.Size);
+        if (step == default) return false;
+        _offset -= step;                                           // the view goes toward the edge, so the content goes the other way
+        var p = ToCanvas(_pointerScreen); _pointerCanvas = p;
+        if (_gesture == Gesture.Connect) _vm.UpdateConnection(p.X, p.Y, _vm.PortAt(p.X, p.Y));
+        else _vm.MoveTotal(p.X - _moveStart.X, p.Y - _moveStart.Y, 7 / _scale);
+        Redraw();
+        return true;
+    }
+
+    private void StartEdgeTimer()
+    {
+        if (_edgeTimer is not null) return;
+        _edgeTimer = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
+        _edgeTimer.Tick += (_, _) =>
+        {
+            if (!(_gesture == Gesture.Connect || (_gesture == Gesture.Move && _moved))) { _edgeTimer?.Stop(); _edgeTimer = null; return; }
+            TickEdgePan();
+        };
+        _edgeTimer.Start();
+    }
+
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
@@ -921,6 +975,7 @@ public sealed class NodeCanvas : Control
         var screen = e.GetPosition(this);
         var p = ToCanvas(screen);
         _pointerCanvas = p; _pointerScreen = screen;
+        if (_gesture == Gesture.Connect || (_gesture == Gesture.Move && _moved)) StartEdgeTimer();
 
         switch (_gesture)
         {
@@ -958,8 +1013,12 @@ public sealed class NodeCanvas : Control
                 Redraw();
                 break;
             case Gesture.Cut:
-            case Gesture.Lazy:
             case Gesture.Reroute:
+                _cutEnd = p;
+                if (_stroke.Count == 0 || Math.Sqrt(Math.Pow(p.X - _stroke[^1].X, 2) + Math.Pow(p.Y - _stroke[^1].Y, 2)) * _scale >= 2.5) _stroke.Add(p);     // a point every few pixels is plenty to follow the hand
+                Redraw();
+                break;
+            case Gesture.Lazy:
                 _cutEnd = p;
                 Redraw();
                 break;
@@ -997,8 +1056,8 @@ public sealed class NodeCanvas : Control
             case Gesture.ResizeNode: _vm.EndResize(); _resizeNode = null; break;
             case Gesture.Connect: _vm.CompleteConnection(_vm.PortAt(p.X, p.Y)); break;
             case Gesture.Band: _vm.SelectInRect(_bandStart.X, _bandStart.Y, _bandEnd.X, _bandEnd.Y, extend); break;
-            case Gesture.Cut: _cutEnd = p; _vm.CutConnections(_cutStart.X, _cutStart.Y, _cutEnd.X, _cutEnd.Y); break;
-            case Gesture.Reroute: _cutEnd = p; _vm.AddReroutesAlong(_cutStart.X, _cutStart.Y, _cutEnd.X, _cutEnd.Y); break;
+            case Gesture.Cut: _cutEnd = p; _stroke.Add(p); _vm.CutConnections(_stroke.Select(q => (q.X, q.Y)).ToList()); _stroke.Clear(); break;
+            case Gesture.Reroute: _cutEnd = p; _stroke.Add(p); _vm.AddReroutesAlong(_stroke.Select(q => (q.X, q.Y)).ToList()); _stroke.Clear(); break;
             case Gesture.Lazy:
                 _cutEnd = p;
                 if (_vm.NodeAt(_cutStart.X, _cutStart.Y) is { } lazyFrom && _vm.NodeAt(p.X, p.Y) is { } lazyTo)

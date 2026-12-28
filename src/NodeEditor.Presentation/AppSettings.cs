@@ -19,6 +19,11 @@ public sealed class AppSettings
     public bool AlignGuides { get; set; } = true;
     /// <summary>Whether the properties panel on the right is shown (N toggles it).</summary>
     public bool ShowSidebar { get; set; } = true;
+    /// <summary>Width of the properties panel after the person dragged its edge.</summary>
+    public double SidebarWidth { get; set; } = 330;
+    /// <summary>Whether the bottom panel (preview, problems, command, log) is open. It starts closed so the canvas gets the room.</summary>
+    public bool DockOpen { get; set; }
+    public double DockHeight { get; set; } = 340;
     public string LastFolder { get; set; } = "";
     /// <summary>How the player writes times and copies timecodes: with milliseconds (00:01:02.250) or with frames at the end (00:01:02:06).</summary>
     /// <summary>Fine tuning of sound against picture in the player, in milliseconds: more when the sound comes late, less (negative) when it comes early.</summary>

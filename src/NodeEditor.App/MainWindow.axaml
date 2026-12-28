@@ -9,45 +9,44 @@
 
   <DockPanel>
 
-    <!-- Toolbar -->
+    <!-- Toolbar: the menus are built in code (MainWindow.BuildToolbarMenus); Run and Cancel are the only strong buttons -->
     <Border DockPanel.Dock="Top" Padding="8,6" BorderThickness="0,0,0,1" BorderBrush="{StaticResource Stroke}" Background="{StaticResource Surface1}">
-      <StackPanel Orientation="Horizontal" Spacing="4">
-        <Button Classes="flat" Content="New" Click="OnNew" />
-        <Button Classes="flat" Content="Open…" Click="OnOpen" />
-        <Button Classes="flat" Content="Save" Click="OnSave" />
-        <Button Classes="flat" Content="Save as…" Click="OnSaveAs" />
-        <Border Width="1" Background="{StaticResource Stroke}" Margin="6,3" />
-        <Button Classes="flat" Content="Undo" Command="{Binding UndoCommand}" />
-        <Button Classes="flat" Content="Redo" Command="{Binding RedoCommand}" />
-        <Border Width="1" Background="{StaticResource Stroke}" Margin="6,3" />
-        <Button Name="ArrangeButton" Classes="flat" Content="Arrange ▾" ToolTip.Tip="Align, distribute, group and save selected nodes">
-          <Button.Flyout>
-            <MenuFlyout>
-              <MenuItem Header="Align left edges" Tag="Left" Click="OnAlign" />
-              <MenuItem Header="Align right edges" Tag="Right" Click="OnAlign" />
-              <MenuItem Header="Align top edges" Tag="Top" Click="OnAlign" />
-              <MenuItem Header="Align bottom edges" Tag="Bottom" Click="OnAlign" />
-              <MenuItem Header="Centre in a column" Tag="CenterHorizontally" Click="OnAlign" />
-              <MenuItem Header="Centre in a row" Tag="CenterVertically" Click="OnAlign" />
-              <Separator />
-              <MenuItem Header="Distribute evenly across" Tag="H" Click="OnDistribute" />
-              <MenuItem Header="Distribute evenly down" Tag="V" Click="OnDistribute" />
-              <Separator />
-              <MenuItem Header="Group selection in a frame  (Ctrl+G)" Click="OnGroupSelection" />
-              <MenuItem Header="Save selection as reusable group…" Click="OnSaveGroup" />
-            </MenuFlyout>
-          </Button.Flyout>
-        </Button>
-        <CheckBox Content="Snap to grid" IsChecked="{Binding Canvas.SnapToGrid, Mode=TwoWay}" ToolTip.Tip="Moved nodes and reroute points land on the dot grid (every 20 units). Lining up with other nodes works either way." />
-        <CheckBox Content="Minimap" IsChecked="{Binding Canvas.ShowMinimap, Mode=TwoWay}" />
-        <Button Classes="flat" Content="Fit" Click="OnFit" ToolTip.Tip="Fit everything (or the selection) in the window (Home, or . for the selection)" />
-        <Border Width="1" Background="{StaticResource Stroke}" Margin="6,3" />
-        <Button Name="RunButton" Classes="primary" MinWidth="72" Content="▶  Run" Command="{Binding Execution.RunCommand}" />
-        <Button Classes="danger" Content="Cancel" Command="{Binding Execution.CancelCommand}" />
-        <Button Name="KeysButton" Classes="flat" Content="Keys" Click="OnShortcuts" ToolTip.Tip="Keyboard and mouse shortcuts (F1)" />
-        <Button Classes="flat" Content="Settings" Click="OnSettings" ToolTip.Tip="Where FFmpeg is, and how many outputs may render at once" />
-        <TextBlock Text="{Binding Execution.Progress}" VerticalAlignment="Center" Margin="8,0" />
-      </StackPanel>
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="4">
+          <Button Name="FileButton" Classes="flat" Content="File ▾" ToolTip.Tip="New, open and save" />
+          <Button Name="UndoButton" Classes="flat" Content="↶" Command="{Binding UndoCommand}" ToolTip.Tip="Undo (Ctrl+Z)" MinWidth="34" />
+          <Button Name="RedoButton" Classes="flat" Content="↷" Command="{Binding RedoCommand}" ToolTip.Tip="Redo (Ctrl+Y)" MinWidth="34" />
+          <Border Width="1" Background="{StaticResource Stroke}" Margin="6,3" />
+          <Button Name="ArrangeButton" Classes="flat" Content="Arrange ▾" ToolTip.Tip="Align, distribute, group and save selected nodes">
+            <Button.Flyout>
+              <MenuFlyout>
+                <MenuItem Header="Align left edges" Tag="Left" Click="OnAlign" />
+                <MenuItem Header="Align right edges" Tag="Right" Click="OnAlign" />
+                <MenuItem Header="Align top edges" Tag="Top" Click="OnAlign" />
+                <MenuItem Header="Align bottom edges" Tag="Bottom" Click="OnAlign" />
+                <MenuItem Header="Centre in a column" Tag="CenterHorizontally" Click="OnAlign" />
+                <MenuItem Header="Centre in a row" Tag="CenterVertically" Click="OnAlign" />
+                <Separator />
+                <MenuItem Header="Distribute evenly across" Tag="H" Click="OnDistribute" />
+                <MenuItem Header="Distribute evenly down" Tag="V" Click="OnDistribute" />
+                <Separator />
+                <MenuItem Header="Group selection in a frame  (Ctrl+G)" Click="OnGroupSelection" />
+                <MenuItem Header="Save selection as reusable group…" Click="OnSaveGroup" />
+              </MenuFlyout>
+            </Button.Flyout>
+          </Button>
+          <Button Name="ViewButton" Classes="flat" Content="View ▾" ToolTip.Tip="Grid snapping, minimap, panels, zoom" />
+          <Border Width="1" Background="{StaticResource Stroke}" Margin="6,3" />
+          <Button Name="RunButton" Classes="primary" MinWidth="72" Content="▶  Run" Command="{Binding Execution.RunCommand}" />
+          <Button Classes="danger" Content="Cancel" Command="{Binding Execution.CancelCommand}" />
+          <TextBlock Text="{Binding Execution.Progress}" VerticalAlignment="Center" Margin="8,0" />
+        </StackPanel>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
+          <Button Name="SocketsButton" Classes="flat" Content="Sockets" Click="OnSocketGuide" ToolTip.Tip="What the socket colours and shapes mean" />
+          <Button Name="KeysButton" Classes="flat" Content="Keys" Click="OnShortcuts" ToolTip.Tip="Keyboard and mouse shortcuts (F1)" />
+          <Button Name="SettingsButton" Classes="flat" Content="Settings" Click="OnSettings" ToolTip.Tip="Where FFmpeg is, and how many outputs may render at once" />
+        </StackPanel>
+      </Grid>
     </Border>
 
     <!-- Status bar -->
@@ -57,106 +56,14 @@
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="16">
           <TextBlock Text="{Binding Message}" />
           <TextBlock Text="{Binding Execution.Status}" />
-          <TextBlock Foreground="#E5484D" Text="{Binding Canvas.ErrorCount, StringFormat='{}{0} error(s)'}" />
+          <TextBlock Name="ErrorCount" Foreground="#E5484D" Text="{Binding Canvas.ErrorCount, StringFormat='{}{0} error(s)'}" Cursor="Hand" PointerPressed="OnErrorsClick" ToolTip.Tip="Show the list of problems" />
           <TextBlock Foreground="#F5A524" Text="{Binding Canvas.WarningCount, StringFormat='{}{0} warning(s)'}" />
         </StackPanel>
       </Grid>
     </Border>
 
-    <!-- Inspector -->
-    <Border Name="SidePanel" DockPanel.Dock="Right" Width="330" Padding="10" BorderThickness="1,0,0,0" BorderBrush="{StaticResource Stroke}" Background="{StaticResource Surface1}" IsVisible="{Binding IsSidebarOpen}">
-      <ScrollViewer DataContext="{Binding Inspector}">
-        <StackPanel Spacing="8" Margin="0,0,14,0">
-          <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Opacity="0.7" IsVisible="{Binding !HasSubject}" />
-
-          <StackPanel Spacing="8" IsVisible="{Binding HasSubject}">
-            <TextBlock Text="{Binding TypeName}" FontSize="18" FontWeight="Bold" />
-            <TextBlock Text="{Binding Quick}" TextWrapping="Wrap" Opacity="0.85" />
-            <TextBox Name="LabelBox" Watermark="Label (optional)" Text="{Binding Label, Mode=OneWay}"
-                     GotFocus="OnLabelFocus" LostFocus="OnLabelCommit" KeyDown="OnLabelKeyDown" />
-
-            <ItemsControl ItemsSource="{Binding Diagnostics}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate>
-                  <Border Padding="8" Margin="0,2" CornerRadius="4" Background="#22E5484D">
-                    <StackPanel>
-                      <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
-                      <TextBlock Text="{Binding Hint}" TextWrapping="Wrap" Opacity="0.7" />
-                    </StackPanel>
-                  </Border>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-
-            <ItemsControl ItemsSource="{Binding Settings}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate>
-                  <StackPanel Margin="0,4" Spacing="3" IsEnabled="{Binding IsEditable}">
-                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" ToolTip.Tip="{Binding Quick}" />
-                    <TextBlock IsVisible="{Binding IsDriven}" FontStyle="Italic" Foreground="#9A9CA8" TextWrapping="Wrap"
-                               Text="Filled in by the connected socket. Disconnect it to edit this here." />
-
-                    <TextBox Text="{Binding Text, Mode=OneWay}" IsVisible="{Binding IsText}" AttachedToVisualTree="OnInspectorFieldAttached"
-                             ToolTip.Tip="{Binding Quick}" GotFocus="OnSettingFocus" LostFocus="OnSettingCommit" KeyDown="OnSettingKeyDown" />
-                    <Button Content="Browse…" IsVisible="{Binding IsPath}" Click="OnBrowsePath" />
-
-                    <CheckBox IsChecked="{Binding BoolValue, Mode=TwoWay}" IsVisible="{Binding IsBool}"
-                              Content="Enabled" ToolTip.Tip="{Binding Quick}" />
-
-                    <ComboBox ItemsSource="{Binding Choices}" IsVisible="{Binding IsChoice}"
-                              SelectedValueBinding="{Binding Value}" SelectedValue="{Binding SelectedChoice, Mode=TwoWay}"
-                              HorizontalAlignment="Stretch" ToolTip.Tip="{Binding Quick}">
-                      <ComboBox.ItemTemplate>
-                        <DataTemplate>
-                          <TextBlock Text="{Binding Label}" ToolTip.Tip="{Binding Tooltip}" />
-                        </DataTemplate>
-                      </ComboBox.ItemTemplate>
-                    </ComboBox>
-
-                    <TextBlock Text="{Binding Error}" Foreground="#E5484D" TextWrapping="Wrap" IsVisible="{Binding HasError}" />
-                  </StackPanel>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-
-            <StackPanel Spacing="4" IsVisible="{Binding HasSockets}">
-              <TextBlock Text="Sockets" FontWeight="SemiBold" ToolTip.Tip="Sockets added by connecting to the dashed socket. Removing one disconnects its noodle." />
-              <ItemsControl ItemsSource="{Binding Sockets}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate>
-                    <Grid ColumnDefinitions="*,Auto" Margin="0,2">
-                      <StackPanel>
-                        <TextBlock Text="{Binding Name}" />
-                        <TextBlock Text="{Binding Detail}" FontSize="11" Opacity="0.6" TextWrapping="Wrap" />
-                      </StackPanel>
-                      <Button Grid.Column="1" Content="Remove" Padding="8,2" Click="OnRemoveSocket" VerticalAlignment="Center" />
-                    </Grid>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </StackPanel>
-
-            <Expander Header="Learn more" IsVisible="{Binding Detail, Converter={x:Static ObjectConverters.IsNotNull}}">
-              <StackPanel Spacing="6" DataContext="{Binding Detail}">
-                <TextBlock Text="{Binding What}" TextWrapping="Wrap" />
-                <TextBlock Text="Why it matters" FontWeight="SemiBold" />
-                <TextBlock Text="{Binding Why}" TextWrapping="Wrap" />
-                <TextBlock Text="When to use it" FontWeight="SemiBold" />
-                <TextBlock Text="{Binding WhenToUse}" TextWrapping="Wrap" />
-                <TextBlock Text="Limitations" FontWeight="SemiBold" />
-                <ItemsControl ItemsSource="{Binding Limitations}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,2" /></DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </StackPanel>
-            </Expander>
-          </StackPanel>
-        </StackPanel>
-      </ScrollViewer>
-    </Border>
-
-    <Grid RowDefinitions="*,Auto,340">
+    <Grid Name="MainGrid" ColumnDefinitions="*,Auto,330">
+    <Grid Name="EditorGrid" Grid.Column="0" RowDefinitions="*,Auto,38">
       <Grid Grid.Row="0">
         <app:NodeCanvas Name="Canvas" DataContext="{Binding Canvas}" />
 
@@ -174,54 +81,63 @@
                 Content="{Binding SidebarGlyph}" Click="OnSideTab" ToolTip.Tip="Show or hide the properties panel (N)" />
 
       </Grid>
-      <GridSplitter Grid.Row="1" Height="5" ResizeDirection="Rows" HorizontalAlignment="Stretch" Background="#33FFFFFF" />
-      <TabControl Grid.Row="2" Name="BottomTabs" FontSize="13">
-      <TabItem Header="Preview">
-        <Grid ColumnDefinitions="*,300" DataContext="{Binding Preview}">
-          <DockPanel Grid.Column="0">
-            <Border DockPanel.Dock="Bottom" Padding="6,4">
-              <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto,Auto">
-                <Button Grid.Column="0" Content="Start" Command="{Binding RewindCommand}" Margin="0,0,4,0" />
-                <Button Grid.Column="1" Content="◀ Frame" Command="{Binding StepBackCommand}" Margin="0,0,4,0" />
-                <Button Grid.Column="2" Content="{Binding PlayLabel}" Command="{Binding PlayPauseCommand}" MinWidth="64" Margin="0,0,4,0" />
-                <Button Grid.Column="3" Content="Frame ▶" Command="{Binding StepForwardCommand}" Margin="0,0,8,0" />
-                <Slider Grid.Column="4" Name="SeekBar" Minimum="0" Maximum="1" VerticalAlignment="Center" />
-                <SelectableTextBlock Grid.Column="5" Name="PositionLabel" Text="{Binding PositionText}" VerticalAlignment="Center" Margin="8,0"
-                                     ToolTip.Tip="Select the time with the mouse and Ctrl+C, or right-click for more ways to copy it (seconds, timecode, frame number)." />
-                <Button Grid.Column="6" Name="PreviewButton" Content="Preview" Command="{Binding PreviewCommand}" Margin="0,0,4,0"
-                        ToolTip.Tip="Plays the Viewer again from the start with the graph exactly as it is now (F5). Handy when you want to see a change at once." />
-                <Button Grid.Column="7" Content="Full screen" Click="OnPreviewFullScreen" />
-              </Grid>
-            </Border>
-            <app:VideoView Name="Video" />
-          </DockPanel>
-          <ScrollViewer Grid.Column="1">
-            <StackPanel Margin="10,4,4,4" Spacing="6">
-              <TextBlock Text="{Binding Title}" FontWeight="SemiBold" IsVisible="{Binding HasMedia}" TextTrimming="CharacterEllipsis" />
-              <Button Classes="danger" Content="Stop viewing" Command="{Binding StopCommand}" IsVisible="{Binding HasMedia}" HorizontalAlignment="Stretch"
+      <GridSplitter Grid.Row="1" Name="DockSplitter" Height="5" ResizeDirection="Rows" HorizontalAlignment="Stretch" Background="#33FFFFFF" />
+      <TabControl Grid.Row="2" Name="BottomTabs" FontSize="13" ClipToBounds="True">
+      <TabItem Header="Preview" Name="PreviewTab">
+        <DockPanel DataContext="{Binding Preview}">
+          <!-- what is playing, and what to do about it -->
+          <Border DockPanel.Dock="Top" Padding="8,3">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10">
+                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" IsVisible="{Binding HasMedia}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Status}" Opacity="0.8" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding AudioNote}" Foreground="#F5A524" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+              </StackPanel>
+              <Button Grid.Column="1" Classes="danger" Content="Stop viewing" Command="{Binding StopCommand}" IsVisible="{Binding HasMedia}"
                       ToolTip.Tip="Stops playback and everything FFmpeg is doing for it. Deleting the Viewer node does the same." />
-              <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Opacity="0.8" />
-              <TextBlock Text="Quality" FontWeight="SemiBold" />
-              <ComboBox ItemsSource="{Binding Qualities}" SelectedItem="{Binding Quality, Mode=TwoWay}" HorizontalAlignment="Stretch"
-                        ToolTip.Tip="Full: exact size (at most 1280 wide). Half and Quarter: smaller and faster. Proxy: small and light (360p, 15 fps)." />
-              <Grid ColumnDefinitions="*,*">
-                <StackPanel Grid.Column="0" Margin="0,0,3,0"><TextBlock Text="From (s)" Opacity="0.7" /><TextBox Text="{Binding RangeStart, Mode=TwoWay}" Watermark="start" /></StackPanel>
-                <StackPanel Grid.Column="1" Margin="3,0,0,0"><TextBlock Text="Length (s)" Opacity="0.7" /><TextBox Text="{Binding RangeLength, Mode=TwoWay}" Watermark="all" /></StackPanel>
-              </Grid>
-              <CheckBox Content="Loop" IsChecked="{Binding Loop, Mode=TwoWay}" />
-              <CheckBox Content="Mute" IsChecked="{Binding Muted, Mode=TwoWay}" />
-              <Slider Minimum="0" Maximum="100" Value="{Binding Volume, Mode=TwoWay}" ToolTip.Tip="Volume" />
-              <TextBlock Text="{Binding AudioNote}" TextWrapping="Wrap" Foreground="#F5A524" />
-              <Border Height="1" Background="#33FFFFFF" Margin="0,4" />
-              <TextBlock Text="Compare before / after" FontWeight="SemiBold" />
-              <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding CompareA, Mode=TwoWay}" HorizontalAlignment="Stretch" PlaceholderText="Viewer A (before)…" />
-              <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding CompareB, Mode=TwoWay}" HorizontalAlignment="Stretch" PlaceholderText="Viewer B (after)…" />
-              <ComboBox ItemsSource="{Binding CompareModes}" SelectedItem="{Binding CompareMode, Mode=TwoWay}" HorizontalAlignment="Stretch" />
-              <Button Content="Compare A and B" Command="{Binding CompareCommand}" HorizontalAlignment="Stretch"
-                      ToolTip.Tip="Plays both Viewers live and in step. Drag the line in the picture to move the split." />
-            </StackPanel>
-          </ScrollViewer>
-        </Grid>
+            </Grid>
+          </Border>
+          <!-- every control in one row under the picture -->
+          <Border DockPanel.Dock="Bottom" Padding="6,4">
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled">
+              <WrapPanel Orientation="Horizontal">
+                <WrapPanel.Styles><Style Selector="WrapPanel > Control"><Setter Property="Margin" Value="0,0,4,4" /></Style></WrapPanel.Styles>
+                <Button Content="Start" Command="{Binding RewindCommand}" />
+                <Button Content="◀ Frame" Command="{Binding StepBackCommand}" />
+                <Button Content="{Binding PlayLabel}" Command="{Binding PlayPauseCommand}" MinWidth="64" />
+                <Button Content="Frame ▶" Command="{Binding StepForwardCommand}" />
+                <Slider Name="SeekBar" Minimum="0" Maximum="1" VerticalAlignment="Center" Width="80" Margin="4,0" />
+                <SelectableTextBlock Name="PositionLabel" Text="{Binding PositionText}" VerticalAlignment="Center" Margin="2,0,8,0" MinWidth="54"
+                                     ToolTip.Tip="Select the time with the mouse and Ctrl+C, or right-click for more ways to copy it (seconds, timecode, frame number)." />
+                <ComboBox ItemsSource="{Binding Qualities}" SelectedItem="{Binding Quality, Mode=TwoWay}" MinWidth="70" VerticalAlignment="Center"
+                          ToolTip.Tip="Full: exact size (at most 1280 wide). Half and Quarter: smaller and faster. Proxy: small and light (360p, 15 fps)." />
+                <TextBox Text="{Binding RangeStart, Mode=TwoWay}" Watermark="from (s)" Width="70" VerticalAlignment="Center" ToolTip.Tip="Play from this many seconds into the clip." />
+                <TextBox Text="{Binding RangeLength, Mode=TwoWay}" Watermark="length (s)" Width="82" VerticalAlignment="Center" ToolTip.Tip="Play only this many seconds (empty: to the end)." />
+                <CheckBox Content="Loop" IsChecked="{Binding Loop, Mode=TwoWay}" VerticalAlignment="Center" Margin="4,0,8,4" />
+                <CheckBox Content="Mute" IsChecked="{Binding Muted, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,8,4" />
+                <Slider Minimum="0" Maximum="100" Value="{Binding Volume, Mode=TwoWay}" Width="48" Margin="0,0,6,4" VerticalAlignment="Center" ToolTip.Tip="Volume" />
+                <Button Name="PreviewButton" Content="Preview" Command="{Binding PreviewCommand}"
+                        ToolTip.Tip="Plays the Viewer again from the start with the graph exactly as it is now (F5). Handy when you want to see a change at once." />
+                <Button Content="Full screen" Click="OnPreviewFullScreen" />
+                <Button Name="CompareButton" Content="Compare ▾" ToolTip.Tip="Play two Viewers side by side, before and after">
+                  <Button.Flyout>
+                    <Flyout Placement="TopEdgeAlignedRight">
+                      <StackPanel Name="ComparePanel" Width="280" Spacing="6">
+                        <TextBlock Text="Compare before / after" FontWeight="SemiBold" />
+                        <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding CompareA, Mode=TwoWay}" HorizontalAlignment="Stretch" PlaceholderText="Viewer A (before)…" />
+                        <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding CompareB, Mode=TwoWay}" HorizontalAlignment="Stretch" PlaceholderText="Viewer B (after)…" />
+                        <ComboBox ItemsSource="{Binding CompareModes}" SelectedItem="{Binding CompareMode, Mode=TwoWay}" HorizontalAlignment="Stretch" />
+                        <Button Content="Compare A and B" Command="{Binding CompareCommand}" HorizontalAlignment="Stretch"
+                                ToolTip.Tip="Plays both Viewers live and in step. Drag the line in the picture to move the split." />
+                      </StackPanel>
+                    </Flyout>
+                  </Button.Flyout>
+                </Button>
+              </WrapPanel>
+            </ScrollViewer>
+          </Border>
+          <app:VideoView Name="Video" />
+        </DockPanel>
       </TabItem>
       <TabItem Header="Ask">
         <Grid ColumnDefinitions="360,*" DataContext="{Binding Ask}">
@@ -264,7 +180,7 @@
                    Text="{Binding AnswerText, Mode=OneWay}" Watermark="The answer appears here." />
         </Grid>
       </TabItem>
-      <TabItem Header="Problems">
+      <TabItem Header="Problems" Name="ProblemsTab">
         <ListBox ItemsSource="{Binding Canvas.Issues}" DoubleTapped="OnIssueDoubleTapped">
           <ListBox.ItemTemplate>
             <DataTemplate>
@@ -302,11 +218,13 @@
           </ScrollViewer>
         </DockPanel>
       </TabItem>
-      <TabItem Header="Run log">
+      <TabItem Header="Run log" Name="RunLogTab">
         <TextBox Text="{Binding Execution.LogText, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True"
                  TextWrapping="Wrap" FontFamily="Consolas, Menlo, monospace" />
       </TabItem>
     </TabControl>
+    <Button Grid.Row="2" Name="DockToggle" Classes="icon" Content="▾" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,3,8,0" MinHeight="0" Padding="10,2"
+            ToolTip.Tip="Close or open the bottom panel (preview, problems, command, log)" />
 
     <!-- Top layer: these sit above the preview / command panel too, never behind it -->
     <app:AddMenuView Name="AddMenu" Grid.RowSpan="3" DataContext="{Binding AddMenu}" />
@@ -344,6 +262,133 @@
           </StackPanel>
         </StackPanel>
       </Border>
+    </Grid>
+
+    <GridSplitter Grid.Column="1" Name="SideSplitter" Width="5" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext" HorizontalAlignment="Stretch" Background="#33FFFFFF"
+                  IsVisible="{Binding IsSidebarOpen}" ToolTip.Tip="Drag to make the panel wider or narrower" />
+
+    <!-- Properties panel: for a node, a Node section (name, colour, sockets) and a Settings section; for a group, name and colour -->
+    <Border Grid.Column="2" Name="SidePanel" Padding="10,10,4,10" BorderThickness="1,0,0,0" BorderBrush="{StaticResource Stroke}" Background="{StaticResource Surface1}" IsVisible="{Binding IsSidebarOpen}">
+      <ScrollViewer DataContext="{Binding Inspector}" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="8" Margin="0,0,14,0">
+          <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Opacity="0.7" IsVisible="{Binding !HasSubject}" />
+
+          <StackPanel Spacing="8" IsVisible="{Binding HasSubject}">
+            <TextBlock Text="{Binding TypeName}" FontSize="18" FontWeight="Bold" />
+            <TextBlock Text="{Binding Quick}" TextWrapping="Wrap" Opacity="0.85" />
+
+            <ItemsControl ItemsSource="{Binding Diagnostics}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Border Padding="8" Margin="0,2" CornerRadius="4" Background="#22E5484D">
+                    <StackPanel>
+                      <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+                      <TextBlock Text="{Binding Hint}" TextWrapping="Wrap" Opacity="0.7" />
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- Section 1: the node itself -->
+            <Expander Name="NodeSection" Header="Node" IsExpanded="{Binding NodeSectionOpen, Mode=TwoWay}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+              <StackPanel Spacing="8" Margin="0,6,0,0">
+                <TextBlock Text="Name" FontWeight="SemiBold" />
+                <TextBox Name="LabelBox" Watermark="Name (empty: the node's own name)" Text="{Binding Label, Mode=OneWay}"
+                         GotFocus="OnLabelFocus" LostFocus="OnLabelCommit" KeyDown="OnLabelKeyDown" />
+
+                <TextBlock Text="{Binding ColorCaption}" FontWeight="SemiBold" />
+                <Grid ColumnDefinitions="Auto,*">
+                  <Button Name="ColorButton" Width="44" Height="28" MinHeight="0" Padding="0" CornerRadius="5" BorderThickness="1" BorderBrush="#6A6C78"
+                          ToolTip.Tip="Open the colour chart. Any colour; the node's header keeps its own colour." />
+                  <TextBlock Grid.Column="1" Name="ColorLabel" Margin="8,0,0,0" VerticalAlignment="Center" Opacity="0.8" Text="{Binding ColorText}" />
+                </Grid>
+
+                <StackPanel Spacing="4" IsVisible="{Binding HasNode}">
+                  <TextBlock Text="Sockets" FontWeight="SemiBold" ToolTip.Tip="Every socket of this node. Click a name to rename it. + adds a socket where the node allows it, − removes the selected one." />
+                  <Border BorderBrush="#4A4B55" BorderThickness="1" CornerRadius="4" MinHeight="40">
+                    <ListBox Name="SocketList" ItemsSource="{Binding Sockets}" SelectedItem="{Binding SelectedSocket, Mode=TwoWay}" MaxHeight="230" Background="Transparent">
+                      <ListBox.ItemTemplate>
+                        <DataTemplate>
+                          <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,1" ToolTip.Tip="{Binding Detail}">
+                            <Ellipse Width="11" Height="11" Fill="{Binding ColorHex}" Stroke="#0F1013" StrokeThickness="1" Margin="0,0,8,0" VerticalAlignment="Center" />
+                            <TextBox Grid.Column="1" Name="SocketNameBox" Text="{Binding Name, Mode=OneWay}" MinHeight="0" Height="24" Padding="6,0" FontSize="12" VerticalContentAlignment="Center"
+                                     GotFocus="OnSocketNameFocus" LostFocus="OnSocketNameCommit" KeyDown="OnSocketNameKeyDown" />
+                            <TextBlock Grid.Column="2" Text="{Binding Side}" Opacity="0.55" FontSize="11" Margin="8,0,2,0" VerticalAlignment="Center" />
+                          </Grid>
+                        </DataTemplate>
+                      </ListBox.ItemTemplate>
+                    </ListBox>
+                  </Border>
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Button Name="AddSocketButton" Content="+" MinWidth="36" IsEnabled="{Binding CanAddSocket}" ToolTip.Tip="{Binding AddHint}" Click="OnAddSocket" />
+                    <Button Name="RemoveSocketButton" Content="−" MinWidth="36" IsEnabled="{Binding CanRemoveSocket}" ToolTip.Tip="{Binding RemoveHint}" Click="OnRemoveSocket" />
+                    <TextBlock Text="{Binding RemoveHint}" Opacity="0.55" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center" MaxWidth="190" />
+                  </StackPanel>
+                </StackPanel>
+              </StackPanel>
+            </Expander>
+
+            <!-- Section 2: every setting of the node, the same controls the node has -->
+            <Expander Name="SettingsSection" Header="Settings" IsExpanded="{Binding SettingsSectionOpen, Mode=TwoWay}" IsVisible="{Binding HasNode}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+              <StackPanel Spacing="6" Margin="0,6,0,0">
+                <app:PanelBodyHost Name="PanelBody" />
+                <ItemsControl ItemsSource="{Binding Settings}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <StackPanel Spacing="3" IsVisible="{Binding HasChoiceHelp}">
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding ChoiceHelp}" TextWrapping="Wrap" FontSize="12" Opacity="0.8" />
+                        <Expander Header="Explain this choice" IsVisible="{Binding HasChoiceDetail}">
+                          <StackPanel Spacing="4" DataContext="{Binding ChoiceDoc}">
+                            <TextBlock Text="{Binding What}" TextWrapping="Wrap" />
+                            <TextBlock Text="Why it matters" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding Why}" TextWrapping="Wrap" />
+                            <TextBlock Text="When to use it" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding WhenToUse}" TextWrapping="Wrap" />
+                            <TextBlock Text="Tip" FontWeight="SemiBold" />
+                            <ItemsControl ItemsSource="{Binding Examples}">
+                              <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,2" /></DataTemplate></ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="What FFmpeg is told" FontWeight="SemiBold" />
+                            <ItemsControl ItemsSource="{Binding Technical.FfmpegOptions}">
+                              <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" FontFamily="Consolas,Menlo,monospace" FontSize="11" Margin="0,0,0,2" /></DataTemplate></ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                          </StackPanel>
+                        </Expander>
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <ItemsControl ItemsSource="{Binding Settings}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <TextBlock Text="{Binding Error}" Foreground="#E5484D" TextWrapping="Wrap" IsVisible="{Binding HasError}" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Expander>
+
+            <Expander Header="Learn more" IsVisible="{Binding Detail, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <StackPanel Spacing="6" DataContext="{Binding Detail}">
+                <TextBlock Text="{Binding What}" TextWrapping="Wrap" />
+                <TextBlock Text="Why it matters" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding Why}" TextWrapping="Wrap" />
+                <TextBlock Text="When to use it" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding WhenToUse}" TextWrapping="Wrap" />
+                <TextBlock Text="Limitations" FontWeight="SemiBold" />
+                <ItemsControl ItemsSource="{Binding Limitations}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,2" /></DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Expander>
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
     </Grid>
 
   </DockPanel>

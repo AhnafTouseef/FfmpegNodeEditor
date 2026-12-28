@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using NodeEditor.Core.Documentation;
+using NodeEditor.Core.Graph;
 using NodeEditor.Core.Nodes;
 using NodeEditor.Core.Validation;
 
@@ -289,30 +290,67 @@ public sealed class SettingViewModel : ObservableObject
             foreach (var c in Choices.Where(x => x.Value != "auto")) c.Availability = _canvas.Help.EncoderAvailability(c.Value);
     }
 
+    /// <summary>The explanation of the entry chosen in a dropdown, so the dropdown itself teaches what each entry does.</summary>
+    public Core.Documentation.DocumentationEntry? ChoiceDoc =>
+        IsChoice && Definition.ChoiceGroup is { } group ? _canvas.Help.Find($"choice/{group}/{Reader.Text(Id)}") : null;
+    public string ChoiceHelp => ChoiceDoc?.Quick ?? "";
+    public bool HasChoiceHelp => ChoiceHelp.Length > 0;
+    /// <summary>Entries with a full write-up (every Filter node entry) get an expandable explanation.</summary>
+    public bool HasChoiceDetail => ChoiceDoc is { What.Length: > 0 };
+
     public void RefreshValue()
     {
         Raise(nameof(Text)); Raise(nameof(BoolValue)); Raise(nameof(SelectedChoice)); Raise(nameof(IsDefault));
+        Raise(nameof(ChoiceDoc)); Raise(nameof(ChoiceHelp)); Raise(nameof(HasChoiceHelp)); Raise(nameof(HasChoiceDetail));
         RefreshAvailability();
     }
 }
 
-/// <summary>Settings, label, help and problems for the single selected node.</summary>
-/// <summary>One removable (added) socket in the N panel's Sockets list.</summary>
-public sealed class SocketItem
+/// <summary>One socket in the panel's Node section: its name can be changed there.</summary>
+public sealed class SocketEntry : ObservableObject
 {
-    private readonly Action _remove;
-    public SocketItem(string portId, string name, string detail, bool isInput, Action remove) { PortId = portId; Name = name; Detail = detail; IsInput = isInput; _remove = remove; }
+    private readonly Action<string, string> _rename;
+    public SocketEntry(CanvasViewModel.PanelSocket socket, Action<string, string> rename)
+    {
+        PortId = socket.PortId; DefaultName = socket.DefaultName; _name = socket.Name; IsInput = socket.IsInput; TypeName = socket.TypeName;
+        ColorHex = socket.ColorHex; Removable = socket.Removable; Connected = socket.Connected; _rename = rename;
+    }
+    private string _name;
     public string PortId { get; }
-    public string Name { get; }
-    public string Detail { get; }
+    public string DefaultName { get; }
     public bool IsInput { get; }
-    public void Remove() => _remove();
+    public string TypeName { get; }
+    public string ColorHex { get; }
+    public bool Removable { get; }
+    public bool Connected { get; }
+    public string Side => IsInput ? "in" : "out";
+    public string Detail => $"{(IsInput ? "input" : "output")}, {TypeName}" + (Name != DefaultName ? $" (originally {DefaultName})" : "") + (Connected ? ", connected" : "");
+    /// <summary>The name shown on the node. Emptying it gives the socket back its own name.</summary>
+    public string Name
+    {
+        get => _name;
+        set
+        {
+            var text = (value ?? "").Trim();
+            if (text.Length == 0) text = DefaultName;
+            if (text == _name) return;
+            _name = text; Raise();
+            _rename(PortId, text == DefaultName ? "" : text);
+        }
+    }
+    internal string Key => PortId + ":" + (IsInput ? "i" : "o") + ":" + Name + ":" + Connected + ":" + Removable;
 }
 
+/// <summary>
+/// The properties panel for what is selected. A node has two sections: <b>Node</b> (name, colour, sockets) and <b>Settings</b> (every setting
+/// of the node, the same editors the node has). A group (frame) has only the first.
+/// </summary>
 public sealed class InspectorViewModel : ObservableObject
 {
     private readonly CanvasViewModel _canvas;
     private NodeViewModel? _subject;
+    private FrameViewModel? _frame;
+    private bool _nodeOpen = true, _settingsOpen = true;
 
     public InspectorViewModel(CanvasViewModel canvas)
     {
@@ -327,54 +365,121 @@ public sealed class InspectorViewModel : ObservableObject
     /// <summary>The selected node's own setting objects: the node and this panel edit the very same ones.</summary>
     public ObservableCollection<SettingViewModel> Settings => Subject?.Settings ?? NoSettings;
 
-    public NodeViewModel? Subject { get => _subject; private set { if (Set(ref _subject, value)) Raise(nameof(HasSubject)); } }
-    public bool HasSubject => _subject is not null;
+    public NodeViewModel? Subject { get => _subject; private set { if (Set(ref _subject, value)) { Raise(nameof(HasSubject)); Raise(nameof(HasNode)); } } }
+    public FrameViewModel? FrameSubject { get => _frame; private set { if (Set(ref _frame, value)) { Raise(nameof(HasSubject)); Raise(nameof(HasFrame)); } } }
+    public bool HasNode => _subject is not null;
+    public bool HasFrame => _frame is not null;
+    public bool HasSubject => HasNode || HasFrame;
     public string Message { get; private set; } = "Select a node to see and change its settings.";
 
-    public string Title => Subject?.Title ?? "";
-    public string TypeName => Subject?.TypeName ?? "";
-    public string Quick => Subject?.Quick ?? "";
+    /// <summary>The two sections can be folded; they stay as they were when another node is selected.</summary>
+    public bool NodeSectionOpen { get => _nodeOpen; set => Set(ref _nodeOpen, value); }
+    public bool SettingsSectionOpen { get => _settingsOpen; set => Set(ref _settingsOpen, value); }
+
+    public string Title => HasFrame ? _frame!.Title : Subject?.Title ?? "";
+    public string TypeName => HasFrame ? "Group" : Subject?.TypeName ?? "";
+    public string Quick => HasFrame ? "A group (frame) draws a box around nodes that belong together. It moves with them and has a name and a colour." : Subject?.Quick ?? "";
     public DocumentationEntry? Detail => Subject?.Definition is { } d ? _canvas.Help.Find(d.DocId) : null;
     public IReadOnlyList<Diagnostic> Diagnostics => Subject?.Diagnostics ?? Array.Empty<Diagnostic>();
 
+    /// <summary>The name of the node (empty: it shows its type) or of the group.</summary>
     public string Label
     {
-        get => Subject?.Node.Label ?? "";
-        set { if (Subject is not null && (Subject.Node.Label ?? "") != value) _canvas.SetLabel(Subject, value); }
+        get => HasFrame ? _frame!.Title : Subject?.Node.Label ?? "";
+        set
+        {
+            if (HasFrame) { if (_frame!.Title != value && !string.IsNullOrWhiteSpace(value)) _canvas.SetFrameTitle(_frame, value); }
+            else if (Subject is not null && (Subject.Node.Label ?? "") != value) _canvas.SetLabel(Subject, value);
+        }
     }
 
-    /// <summary>The sockets of the selected node that can be removed (the ones the dynamic add socket made, and Developer mode's numbered outputs).</summary>
-    public IReadOnlyList<SocketItem> Sockets { get; private set; } = Array.Empty<SocketItem>();
+    // ------------------------------------------------------------------ colour
+
+    /// <summary>The colour the node body or the group has, as "#RRGGBB" ("" when a node has the standard one).</summary>
+    public string ColorText => HasFrame ? FrameColors.Hex(_frame!.Color) : Subject?.BodyColor ?? "";
+    /// <summary>Where the colour chart starts.</summary>
+    public string ColorStart => HasFrame ? FrameColors.Hex(_frame!.Color) : Subject?.BodyColor ?? CanvasViewModel.StandardBodyColor;
+    public bool CanResetColor => HasNode && Subject!.BodyColor is not null;
+    public string ColorCaption => HasFrame ? "Group colour" : "Body colour";
+
+    public void SetColor(string? hex)
+    {
+        if (HasFrame) { if (hex is not null) _canvas.SetFrameColor(_frame!, hex); }
+        else if (Subject is not null) _canvas.SetNodeColor(Subject, hex);
+        Raise(nameof(ColorText)); Raise(nameof(CanResetColor));
+    }
+
+    public void ResetColor() => SetColor(null);
+
+    // ------------------------------------------------------------------ sockets
+
+    /// <summary>Every socket of the node (inputs, then outputs), each with a name that can be changed.</summary>
+    public IReadOnlyList<SocketEntry> Sockets { get; private set; } = Array.Empty<SocketEntry>();
     public bool HasSockets => Sockets.Count > 0;
+    private SocketEntry? _selectedSocket;
+    public SocketEntry? SelectedSocket { get => _selectedSocket; set { if (Set(ref _selectedSocket, value)) { Raise(nameof(CanRemoveSocket)); Raise(nameof(RemoveHint)); } } }
+    public bool CanRemoveSocket => SelectedSocket is { Removable: true };
+    public string RemoveHint => SelectedSocket is null ? "Select a socket in the list to remove it."
+        : !SelectedSocket.Removable ? "This socket comes with the node (or follows the file) and cannot be removed."
+        : SelectedSocket.Connected ? "Remove this socket. Its noodle is disconnected." : "Remove this socket.";
+
+    /// <summary>What "+" can add to this node. Empty when the node has no sockets that can grow.</summary>
+    public IReadOnlyList<(string Label, Action Add)> AddOptions { get; private set; } = Array.Empty<(string, Action)>();
+    public bool CanAddSocket => AddOptions.Count > 0;
+    public string AddHint => AddOptions.Count == 0 ? "This node's sockets are fixed."
+        : AddOptions.Count == 1 ? "Add a socket." : "Add a socket: choose which kind.";
+
+    /// <summary>Adds a socket (the only option, or the one at <paramref name="option"/>).</summary>
+    public bool AddSocket(int option = 0)
+    {
+        if (Subject is null || option < 0 || option >= AddOptions.Count) return false;
+        AddOptions[option].Add();
+        return true;
+    }
+
+    public bool RemoveSelectedSocket()
+    {
+        if (Subject is null || SelectedSocket is not { Removable: true } s) return false;
+        _canvas.RemoveSocket(Subject, s.PortId);
+        return true;
+    }
+
     private string _socketsKey = "";
 
     private void RefreshSockets()
     {
-        var list = Subject is null ? new List<SocketItem>()
-            : _canvas.RemovableSockets(Subject).Select(r => new SocketItem(r.PortId, r.Name, (r.IsInput ? "input" : "output") + (r.Connected ? ", connected: removing it disconnects the noodle" : ""),
-                r.IsInput, () => _canvas.RemoveSocket(Subject, r.PortId))).ToList();
-        var key = (Subject?.Id.ToString() ?? "") + "|" + string.Join(";", list.Select(i => i.PortId + ":" + i.Name + ":" + i.Detail));
+        var entries = Subject is null ? new List<SocketEntry>()
+            : _canvas.SocketsOf(Subject).Select(r => new SocketEntry(r, (id, name) => _canvas.SetPortName(Subject, id, name))).ToList();
+        var options = Subject is null ? new List<(string, Action)>() : _canvas.AddSocketOptions(Subject).ToList();
+        var key = (Subject?.Id.ToString() ?? "") + "|" + string.Join(";", entries.Select(e => e.Key)) + "|" + string.Join(";", options.Select(o => o.Item1));
         if (key == _socketsKey) return;
         _socketsKey = key;
-        Sockets = list;
-        Raise(nameof(Sockets)); Raise(nameof(HasSockets));
+        var keep = SelectedSocket?.PortId; var keepInput = SelectedSocket?.IsInput;
+        Sockets = entries; AddOptions = options;
+        Raise(nameof(Sockets)); Raise(nameof(HasSockets)); Raise(nameof(AddOptions)); Raise(nameof(CanAddSocket)); Raise(nameof(AddHint));
+        SelectedSocket = entries.FirstOrDefault(e => e.PortId == keep && e.IsInput == keepInput);
     }
 
     private void Refresh()
     {
         var selected = _canvas.SelectedNodes;
         var subject = selected.Count == 1 ? selected[0] : null;
+        var frame = selected.Count == 0 ? _canvas.SelectedFrame : null;
         Message = selected.Count switch
         {
-            0 => "Select a node to see and change its settings.",
+            0 when frame is null => "Select a node to see and change its settings.",
+            0 => "",
             1 => "",
             var n => $"{n} nodes selected. Select one node to edit its settings.",
         };
         Raise(nameof(Message));
 
         if (!ReferenceEquals(subject, Subject)) { Subject = subject; Raise(nameof(Settings)); }
+        if (!ReferenceEquals(frame, FrameSubject)) FrameSubject = frame;
         Raise(nameof(Title)); Raise(nameof(TypeName)); Raise(nameof(Quick)); Raise(nameof(Detail));
         Raise(nameof(Diagnostics)); Raise(nameof(Label));
+        Raise(nameof(ColorText)); Raise(nameof(ColorStart)); Raise(nameof(CanResetColor)); Raise(nameof(ColorCaption));
+        _socketsKey = "\0";
         RefreshSockets();
     }
 }
