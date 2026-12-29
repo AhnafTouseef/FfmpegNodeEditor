@@ -4674,26 +4674,26 @@
     {
      "key": "s",
      "label": "Output size",
-     "help": "Size of the output, like 1920x1080 or a name such as hd720. FFmpeg's default is hd720 (1280x720) whatever size the input has, so set this to your video's size to keep it.",
+     "help": "Size of the output, like 1920x1080 or a name such as hd720. Leave empty to keep the video's own size (FFmpeg itself would always use hd720, 1280x720).",
      "unit": null,
      "advanced": false,
      "required": false,
      "ff": "s",
      "kind": "text",
      "ffDefault": "hd720",
-     "default": "hd720"
+     "default": ""
     },
     {
      "key": "fps",
      "label": "Output frame rate",
-     "help": "Frame rate of the output, as a number like 30 or 30000/1001.",
+     "help": "Frame rate of the output, like 30 or 30000/1001. Leave empty to keep the video's own frame rate (FFmpeg itself would always use 25, which makes other videos play too fast or too slow).",
      "unit": null,
      "advanced": false,
      "required": false,
      "ff": "fps",
      "kind": "text",
      "ffDefault": "25",
-     "default": "25"
+     "default": ""
     }
    ]
   },
@@ -4705,7 +4705,7 @@
    "what": "Frames are collected in order and arranged in a grid, left to right then top to bottom; each completed grid becomes one output frame.",
    "why": "It makes contact sheets and storyboards and sprite sheets.",
    "when": "Combine with Frame Rate or Frame Step to sample one frame every second, then tile 6x5 for a 30-image overview.",
-   "tip": null,
+   "tip": "Size adds up fast: every picture is columns x rows frames big, so 6x5 on a 1280x720 video makes 7680x3600 pictures, and the frame rate and length shrink to match (30 frames become one). Scale the video down first or use a smaller grid.",
    "effect": "size,fps,duration",
    "keywords": [
     "contact sheet",
@@ -12852,7 +12852,7 @@
    "what": "For each delay a copy of the sound is added after that many milliseconds, scaled by its decay. Several delays separated by | make several echoes.",
    "why": "Echo gives a sense of space (a canyon, a large hall) or a special effect.",
    "when": "For a slap-back echo use delay 100 and decay 0.4. For a canyon, delays 500|1000 and decays 0.5|0.3. Keep Input gain 0.6 and Output gain 0.3 to avoid clipping.",
-   "tip": "Delays are in milliseconds (1000 is one second). Provide as many decays as delays.",
+   "tip": "The echoes ring on after the sound ends, so the audio gets longer by the longest delay. Provide as many decays as delays; delays are in milliseconds (1000 is one second).",
    "effect": "same",
    "keywords": [
     "reverb",
@@ -14461,7 +14461,7 @@
    "what": "Bass below the cutoff is turned into harmonics. The ear 'fills in' the missing low note from them.",
    "why": "Laptop and phone speakers cannot reproduce deep notes; virtual bass makes them seem present anyway.",
    "when": "Use cutoff 250 Hz and strength 3 for audio that will play on small speakers.",
-   "tip": null,
+   "tip": "The result always has 3 channels (left, right and a bass channel), whatever the input had. Follow it with Channel Remix (pan) for plain stereo.",
    "effect": "same",
    "keywords": [
     "bass",
@@ -16151,7 +16151,7 @@
    "what": "The samples are not changed; only the rate they are played at is. A higher rate plays faster and higher; a lower rate plays slower and lower. The clip's length changes accordingly.",
    "why": "It is the simplest way to get the 'tape' pitch-and-speed change, and combined with Tempo can shift pitch while keeping length.",
    "when": "To raise pitch by an octave: set the rate to twice the current sample rate, then use Resample to return to a normal rate, and Tempo 0.5 to restore the length.",
-   "tip": null,
+   "tip": "Speed and pitch change together, like a record played at the wrong speed. A different rate than the audio's own makes it shorter or longer, so it no longer lines up with a video.",
    "effect": "asetrate",
    "keywords": [
     "chipmunk",

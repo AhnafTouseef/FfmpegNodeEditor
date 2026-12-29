@@ -32,6 +32,18 @@ public sealed class SettingsViewModel : ObservableObject
     public int MaxHardwareJobs { get => _hardware; set => Set(ref _hardware, Math.Clamp(value, 1, 8)); }
     /// <summary>Grid lines over the dotted canvas. Takes effect at once (and is remembered), no Apply needed.</summary>
     public bool ShowGridLines { get => _main.Canvas.ShowGridLines; set { if (_main.Canvas.ShowGridLines != value) { _main.Canvas.ShowGridLines = value; Raise(); } } }
+    /// <summary>Start the copied command with the full path of the chosen ffmpeg (Studio mode). Applies at once and is remembered.</summary>
+    public bool FullPathInCommands
+    {
+        get => _main.Settings.FullPathInCommands;
+        set
+        {
+            if (_main.Settings.FullPathInCommands == value) return;
+            _main.Settings.FullPathInCommands = value; _main.Settings.Save();
+            _main.Execution.FullPathInCommands = value;
+            Raise();
+        }
+    }
     /// <summary>Write timecodes with frames at the end (00:01:02:06) instead of milliseconds (00:01:02.250) in the player and when copying times. Applies at once and is remembered.</summary>
     public bool TimecodeWithFrames
     {

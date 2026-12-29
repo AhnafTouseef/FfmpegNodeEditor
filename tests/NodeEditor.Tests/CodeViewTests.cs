@@ -66,9 +66,16 @@ public class CodeViewTests
         var exec = new ExecutionViewModel(studio, media); exec.Shell = ShellStyle.Posix;
         exec.FfmpegPath = "/opt/new ffmpeg/bin/ffmpeg";
         exec.Compile();
+        Assert.StartsWith("ffmpeg ", Assert.Single(exec.Blocks).Text);        // off by default: plain ffmpeg
+        exec.FullPathInCommands = true;
         Assert.StartsWith("'/opt/new ffmpeg/bin/ffmpeg' ", Assert.Single(exec.Blocks).Text);
 
         exec.Shell = ShellStyle.PowerShell; exec.Compile();
+        Assert.StartsWith("& '/opt/new ffmpeg/bin/ffmpeg' ", Assert.Single(exec.Blocks).Text);
+
+        exec.FullPathInCommands = false;                                   // the Settings checkbox: plain ffmpeg again, at once
+        Assert.StartsWith("ffmpeg ", Assert.Single(exec.Blocks).Text);
+        exec.FullPathInCommands = true;
         Assert.StartsWith("& '/opt/new ffmpeg/bin/ffmpeg' ", Assert.Single(exec.Blocks).Text);
 
         exec.FfmpegPath = null; exec.Compile();

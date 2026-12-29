@@ -176,20 +176,56 @@ public class FilterChainTests
 
 public class FilterNodeBehaviourTests
 {
-    private static CompileResult CompileZoompan(params (string, object?)[] settings)
+    private static CompileResult CompileFilter(string filter, MediaInfo clip, params (string, object?)[] settings)
     {
-        var spec = FilterLibrary.Find("zoompan")!;
-        var e = Fx.NewEditor(WorkflowMode.Export);      // Developer mode: the file need not exist, its length comes from the hand-made description below
-        var src = e.Add(StandardNodeIds.MediaInput, ("path", "in.mp4"));
-        var v = e.Add(ClipVideo);
-        e.Link(src, "clip", v, "clip");
-        var fx = e.Add(spec.Family, new[] { ("filter", (object?)"zoompan") }.Concat(settings).ToArray());
-        e.Link(v, "frames", fx, "frames");
-        var compose = e.Add(ClipCompose);
-        e.Link(fx, "frames", compose, "frames");
-        var export = e.Add(ClipExport, ("path", "out.mp4"));
-        e.Link(compose, "clip", export, "clip");
-        return e.Compile(Fx.Provider(CompileFx.Clip("in.mp4", fps: 25, duration: 30, audio: false)));
+        var spec = FilterLibrary.Find(filter)!;
+        var family = FilterLibrary.Family(spec.Family)!;
+        var e = Fx.NewEditor(WorkflowMode.Export);      // Developer mode: the file need not exist, its format comes from the hand-made description
+        var src = e.Add(StandardNodeIds.MediaInput, ("path", clip.Path));
+        var (frames, samples) = Real.Split(e, src);
+        var fx = e.Add(spec.Family, new[] { ("filter", (object?)filter) }.Concat(settings).ToArray());
+        if (family.IsVideo) { e.Link(frames, "frames", fx, "frames"); Real.ExportClip(e, fx, "frames", clip.OfKind(MediaKind.Audio).Any() ? samples : null, "samples", "out.mp4"); }
+        else { e.Link(samples, "samples", fx, "samples"); Real.ExportClip(e, frames, "frames", fx, "samples", "out.mp4"); }
+        return e.Compile(Fx.Provider(clip));
+    }
+
+    private static CompileResult CompileZoompan(params (string, object?)[] settings) =>
+        CompileFilter("zoompan", CompileFx.Clip("in.mp4", fps: 25, duration: 30, audio: false), settings);
+
+    [Fact]
+    public void Zoom_and_pan_keeps_the_videos_own_size_and_frame_rate_unless_told_otherwise()
+    {
+        var clip = CompileFx.Clip("in.mp4", width: 1920, height: 1080, fps: 30, duration: 30, audio: false);
+        var job = CompileFilter("zoompan", clip, ("zoompan.zoom", "2")).OnlyJob().Joined();
+        Assert.Contains("zoompan=zoom=2:d=1:s=1920x1080:fps=30", job);                  // FFmpeg alone would write 1280x720 at 25 fps
+        var set = CompileFilter("zoompan", clip, ("zoompan.s", "640x360"), ("zoompan.fps", "10")).OnlyJob().Joined();
+        Assert.Contains("zoompan=d=1:s=640x360:fps=10", set);
+        var same = CompileFilter("zoompan", CompileFx.Clip("in.mp4", width: 1280, height: 720, fps: 25, duration: 30, audio: false)).OnlyJob().Joined();
+        Assert.Contains("zoompan=d=1[", same);                                           // nothing to add when FFmpeg's own defaults already match
+    }
+
+    [Fact]
+    public void Tile_warns_when_the_picture_it_makes_is_huge()
+    {
+        var big = CompileFilter("tile", CompileFx.Clip("in.mp4", width: 1280, height: 720, fps: 25, duration: 30, audio: false));
+        var w = Assert.Single(big.Report.Items, d => d.Code == "TILE_PICTURE_IS_HUGE");
+        Assert.Contains("7680x3600", w.Message);
+        var small = CompileFilter("tile", CompileFx.Clip("in.mp4", width: 320, height: 180, fps: 25, duration: 30, audio: false));
+        Assert.DoesNotContain(small.Report.Items, d => d.Code == "TILE_PICTURE_IS_HUGE");
+    }
+
+    [Fact]
+    public void Audio_filters_that_change_the_length_or_channels_say_so()
+    {
+        var clip = CompileFx.Clip("in.mp4", fps: 25, duration: 10);
+        var echo = CompileFilter("aecho", clip);
+        Assert.Contains("1 second longer", Assert.Single(echo.Report.Items, d => d.Code == "AECHO_ADDS_TAIL").Message);
+        var bass = CompileFilter("virtualbass", clip);
+        Assert.Contains("3 channels", Assert.Single(bass.Report.Items, d => d.Code == "VIRTUALBASS_ADDS_CHANNEL").Message);
+        var rate = CompileFilter("asetrate", clip);                                      // 48000 Hz source, node default 48000: no change, no warning
+        Assert.DoesNotContain(rate.Report.Items, d => d.Code == "ASETRATE_CHANGES_SPEED");
+        var faster = CompileFilter("asetrate", clip, ("asetrate.sample_rate", 96000));
+        Assert.Contains("100% faster", Assert.Single(faster.Report.Items, d => d.Code == "ASETRATE_CHANGES_SPEED").Message);
     }
 
     [Fact]
@@ -198,17 +234,6 @@ public class FilterNodeBehaviourTests
         var r = CompileZoompan(("zoompan.zoom", "2"));
         Assert.DoesNotContain(r.Report.Items, d => d.Code == "ZOOMPAN_STRETCHES_VIDEO");
         Assert.Contains("zoompan=zoom=2:d=1", r.OnlyJob().Joined());
-    }
-
-    [Fact]
-    public void Zoom_and_pan_warns_that_it_resizes_a_video_to_its_own_output_size()
-    {
-        var r = CompileZoompan(("zoompan.zoom", "2"));          // the described clip is 1920x1080, zoompan writes hd720 unless told
-        var w = Assert.Single(r.Report.Items, d => d.Code == "ZOOMPAN_RESIZES_VIDEO");
-        Assert.Contains("1920x1080", w.Message);
-        Assert.Contains("1280x720", w.Message);
-        var same = CompileZoompan(("zoompan.zoom", "2"), ("zoompan.s", "1920x1080"));
-        Assert.DoesNotContain(same.Report.Items, d => d.Code == "ZOOMPAN_RESIZES_VIDEO");
     }
 
     [Fact]

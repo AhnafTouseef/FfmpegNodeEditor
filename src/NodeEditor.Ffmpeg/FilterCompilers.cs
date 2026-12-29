@@ -19,7 +19,7 @@ public static class FilterCompilers
                 {
                     var spec = Pick(c, family);
                     Stretch(c, spec, f);
-                    return (Chain(spec, c.Settings), Effect(spec, c.Settings, f));
+                    return (Chain(spec, c.Settings, f), Effect(spec, c.Settings, f));
                 });
             else
                 ExtendedCompilers.Afx(r, family.Id, (c, f) =>
@@ -45,15 +45,12 @@ public static class FilterCompilers
     /// <summary>Zoom &amp; Pan makes <c>d</c> frames from every input frame: fine for one photo, a disaster for a video. Say so with the real numbers.</summary>
     private static void Stretch(NodeCompileContext c, FilterSpec spec, ClipFormat f)
     {
+        if (spec.Name == "tile") { TileSize(c, spec, f); return; }
         if (spec.Name != "zoompan") return;
-        if (ZoompanSize(spec, c.Settings) is var (w, h) && f.Width is { } iw && f.Height is { } ih && (iw != w || ih != h))
-            c.Warn("ZOOMPAN_RESIZES_VIDEO",
-                $"Zoom & Pan outputs {w}x{h} whatever the input size, so this {iw}x{ih} video is resized.",
-                $"Set 'Output size' to {iw}x{ih} to keep the picture size.");
         if (f.Duration is not { } seconds || seconds < 2) return;
         var d = ZoompanFrames(spec, c.Settings);
         if (d is null or <= 1) return;
-        var outFps = OutFps(spec, c.Settings);
+        var outFps = OutFps(spec, c.Settings, f);
         var inFps = f.Fps ?? 25;
         var after = seconds * inFps * d.Value / outFps;
         c.Warn("ZOOMPAN_STRETCHES_VIDEO",
@@ -61,30 +58,69 @@ public static class FilterCompilers
             "That setting is meant for one still photo. For a video set 'Frames per input frame' to 1.");
     }
 
-    /// <summary>The picture size Zoom &amp; Pan writes: its 's' option, FFmpeg's names included (default hd720).</summary>
-    private static (int W, int H)? ZoompanSize(FilterSpec spec, SettingsReader s)
+    /// <summary>The picture size Zoom &amp; Pan writes: its 's' option (FFmpeg's names included); empty means the video's own size.</summary>
+    private static (int W, int H)? ZoompanSize(FilterSpec spec, SettingsReader s, ClipFormat f)
     {
         var t = s.String(spec.SettingId(spec.Options.First(o => o.Key == "s"))).Trim().ToLowerInvariant();
-        if (t is "" or "hd720") return (1280, 720);
+        if (t is "") return f.Width is { } w0 && f.Height is { } h0 ? (w0, h0) : null;
+        if (t == "hd720") return (1280, 720);
         if (t == "hd1080") return (1920, 1080);
         var p = t.Split('x');
         return p.Length == 2 && int.TryParse(p[0], out var w) && int.TryParse(p[1], out var h) && w > 0 && h > 0 ? (w, h) : null;
     }
 
+    /// <summary>Tile packs columns x rows frames into one picture: say so when that picture gets huge.</summary>
+    private static void TileSize(NodeCompileContext c, FilterSpec spec, ClipFormat f)
+    {
+        string T(string key) => c.Settings.String(spec.SettingId(spec.Options.First(o => o.Key == key))).Trim().ToLowerInvariant();
+        var g = T("layout").Split('x');
+        if (g.Length != 2 || !int.TryParse(g[0], out var cols) || !int.TryParse(g[1], out var rows) || cols < 1 || rows < 1 || f.Width is not { } w || f.Height is not { } h) return;
+        int.TryParse(T("margin"), out var margin); int.TryParse(T("padding"), out var pad);
+        var width = cols * w + (cols - 1) * pad + 2 * margin;
+        var height = rows * h + (rows - 1) * pad + 2 * margin;
+        if (width <= 4096 && height <= 4096) return;
+        c.Warn("TILE_PICTURE_IS_HUGE",
+            $"Tile puts {cols * rows} frames of {w}x{h} into every picture, so each picture is {width}x{height}.",
+            "Many encoders and players cannot handle pictures that big. Scale the video down first, or use a smaller grid.");
+    }
+
     private static double? ZoompanFrames(FilterSpec spec, SettingsReader s) =>
         double.TryParse(s.String(spec.SettingId(spec.Options.First(o => o.Key == "d"))).Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : null;
 
-    private static double OutFps(FilterSpec spec, SettingsReader s) =>
-        double.TryParse(s.String(spec.SettingId(spec.Options.First(o => o.Key == "fps"))).Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) && v > 0 ? v : 25;
+    /// <summary>The frame rate Zoom &amp; Pan writes: its option, or, when left empty, the video's own (FFmpeg would say 25 whatever the video is).</summary>
+    private static double OutFps(FilterSpec spec, SettingsReader s, ClipFormat f) =>
+        double.TryParse(s.String(spec.SettingId(spec.Options.First(o => o.Key == "fps"))).Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) && v > 0 ? v : f.Fps ?? 25;
 
     private static string Human(double seconds) =>
         seconds < 90 ? $"{N(Math.Round(seconds))} second" + (Math.Round(seconds) == 1 ? "" : "s")
         : seconds < 5400 ? $"{N(Math.Round(seconds / 60, 1))} minute" + (Math.Round(seconds / 60, 1) == 1 ? "" : "s")
         : $"{N(Math.Round(seconds / 3600, 1))} hours";
 
+    /// <summary>Seconds the echoes ring on after the sound ends: the longest of the delays (milliseconds, separated by |).</summary>
+    private static double EchoTail(FilterSpec spec, SettingsReader s) =>
+        s.String(spec.SettingId(spec.Options.First(o => o.Key == "delays"))).Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(t => double.TryParse(t, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : 0).DefaultIfEmpty(0).Max() / 1000;
+
     /// <summary>Mistakes FFmpeg only reports as "invalid argument": the editor knows the clip's channel count, so it can say what is wrong.</summary>
     private static void Guard(NodeCompileContext c, FilterSpec spec, ClipFormat f)
     {
+        string T(string key) => c.Settings.String(spec.SettingId(spec.Options.First(o => o.Key == key))).Trim();
+        switch (spec.Name)
+        {
+            case "aecho" when EchoTail(spec, c.Settings) is > 0 and var tail:
+                c.Warn("AECHO_ADDS_TAIL", $"Echo keeps ringing after the sound ends, so this audio becomes {N(tail)} second{(tail == 1 ? "" : "s")} longer (its longest delay).",
+                    "If the audio goes with a video, cut it back to the picture's length afterwards with a Trim.");
+                break;
+            case "virtualbass" when f.Channels is { } ch && ch != 3:
+                c.Warn("VIRTUALBASS_ADDS_CHANNEL", $"Virtual Bass always outputs 3 channels (left, right and a bass channel), so this {ch}-channel audio comes out as 3.",
+                    "Add Channel Remix (pan) after it to get back to stereo.");
+                break;
+            case "asetrate" when f.SampleRate is { } old && int.TryParse(T("sample_rate"), out var now) && now > 0 && now != old:
+                var faster = (double)now / old;
+                c.Warn("ASETRATE_CHANGES_SPEED", $"Set Sample Rate relabels {old} Hz audio as {now} Hz without resampling, so it plays {N(Math.Round(Math.Abs(faster - 1) * 100, 1))}% {(faster > 1 ? "faster" : "slower")} and its pitch shifts.",
+                    "That is how it changes pitch. To keep the speed, follow it with Tempo (atempo) set to 1 divided by that factor; to only change the sample rate, use Resample.");
+                break;
+        }
         if (spec.Name != "channelmap" || f.Channels is not { } channels) return;
         var map = c.Settings.String(spec.SettingId(spec.Options.First(o => o.Key == "map")));
         foreach (var entry in map.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
@@ -94,6 +130,18 @@ public static class FilterCompilers
                 throw c.Fail($"The channel map uses input channel {index}, but this audio has only {channels} channel{(channels == 1 ? "" : "s")} (numbered from 0).",
                     channels == 1 ? "Mono audio has just channel 0. Use the Channel Remix filter (pan) to make it stereo." : $"Use channel numbers 0 to {channels - 1}.");
         }
+    }
+
+    /// <summary>The filter text for a video of known format: Zoom &amp; Pan's empty size and frame rate mean "like the video", which FFmpeg itself would not do (hd720 at 25 fps).</summary>
+    public static string Chain(FilterSpec spec, SettingsReader s, ClipFormat f)
+    {
+        var chain = Chain(spec, s);
+        if (spec.Name != "zoompan") return chain;
+        var extra = new List<string>();
+        if (s.String(spec.SettingId(spec.Options.First(o => o.Key == "s"))).Trim().Length == 0 && f.Width is { } w && f.Height is { } h && (w != 1280 || h != 720)) extra.Add($"s={w}x{h}");
+        if (s.String(spec.SettingId(spec.Options.First(o => o.Key == "fps"))).Trim().Length == 0 && f.Fps is { } fps && Math.Abs(fps - 25) > 1e-6) extra.Add($"fps={f.FpsText ?? N(fps)}");
+        if (extra.Count == 0) return chain;
+        return chain.Contains('=') ? chain + ":" + string.Join(":", extra) : chain + "=" + string.Join(":", extra);
     }
 
     /// <summary>The filter text: <c>name</c> or <c>name=option=value:option=value</c>, with only the options that change something.</summary>
@@ -173,6 +221,12 @@ public static class FilterCompilers
                 var rate = s.Int(spec.SettingId(spec.Options.First(o => o.Key == "sample_rate")));
                 f = f with { Duration = f.SampleRate is { } old && rate > 0 && f.Duration is { } dd ? dd * old / rate : null, SampleRate = rate > 0 ? rate : null };
                 break;
+            case "aecho":
+                f = f with { Duration = f.Duration is { } ed ? ed + EchoTail(spec, s) : null };
+                break;
+            case "virtualbass":
+                f = f with { Channels = 3 };
+                break;
             case "aresample":
                 if (s.Int(spec.SettingId(spec.Options.First(o => o.Key == "sample_rate"))) is > 0 and var to) f = f with { SampleRate = to };
                 break;
@@ -192,9 +246,13 @@ public static class FilterCompilers
             case "minterpolate" or "zoompan":
                 var text = T("fps");
                 f = double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var nf) ? f with { Fps = nf, FpsText = N(nf) } : f;
-                if (spec.Name == "zoompan") f = ZoompanSize(spec, s) is var (zw, zh) ? f with { Width = zw, Height = zh } : f with { Width = null, Height = null };
+                if (spec.Name == "zoompan")
+                {
+                    f = ZoompanSize(spec, s, before) is var (zw, zh) ? f with { Width = zw, Height = zh } : f with { Width = null, Height = null };
+                    if (text.Length == 0 && before.Fps is { } same) f = f with { Fps = same, FpsText = before.FpsText ?? N(same) };      // empty: the video's own rate
+                }
                 if (spec.Name == "zoompan" && ZoompanFrames(spec, s) is { } per && per >= 1 && before.Duration is { } len && before.Fps is { } inRate)
-                    f = f with { Duration = len * inRate * per / OutFps(spec, s) };      // every input frame becomes 'per' frames
+                    f = f with { Duration = len * inRate * per / OutFps(spec, s, before) };      // every input frame becomes 'per' frames
                 break;
         }
         return f;

@@ -48,6 +48,10 @@ public sealed class ExecutionViewModel : ObservableObject
     /// <summary>Where to find ffmpeg. Null means "look on PATH / FFMPEG_PATH".</summary>
     public string? FfmpegPath { get; set; }
 
+    private bool _fullPathInCommands;
+    /// <summary>On: the copied command names the exact ffmpeg from Settings. Off (the default): it says plain "ffmpeg", like a developer's exported command.</summary>
+    public bool FullPathInCommands { get => _fullPathInCommands; set { if (Set(ref _fullPathInCommands, value)) Compile(); } }
+
     /// <summary>
     /// The program named in the command you copy. On this machine (Studio mode) it is the ffmpeg that Settings
     /// points at, so pasting the command into a terminal runs the same program the app uses, not whichever ffmpeg
@@ -56,7 +60,7 @@ public sealed class ExecutionViewModel : ObservableObject
     private string ProgramForCommands(out bool powerShellCall)
     {
         powerShellCall = false;
-        if (_canvas.Workflow.Target.Mode != WorkflowMode.Local || string.IsNullOrWhiteSpace(FfmpegPath)) return "ffmpeg";
+        if (!_fullPathInCommands || _canvas.Workflow.Target.Mode != WorkflowMode.Local || string.IsNullOrWhiteSpace(FfmpegPath)) return "ffmpeg";
         powerShellCall = _shell == ShellStyle.PowerShell && CommandLine.Quote(FfmpegPath, _shell) != FfmpegPath;
         return FfmpegPath;
     }

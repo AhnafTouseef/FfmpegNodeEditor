@@ -54,6 +54,14 @@
       </Border>
       <Border Classes="section">
         <StackPanel Spacing="8">
+      <TextBlock Text="Copied command" FontWeight="SemiBold" FontSize="16" />
+      <CheckBox Name="FullPathBox" Content="Start the command with the full path of this ffmpeg" IsChecked="{Binding FullPathInCommands, Mode=TwoWay}" />
+      <TextBlock TextWrapping="Wrap" Opacity="0.7" Text="Off (default): the command you copy begins with plain ffmpeg. On: in Studio mode it begins with the exact ffmpeg chosen above, so a terminal runs the same program as this app even if an older ffmpeg comes first on PATH. Developer mode always writes plain ffmpeg. It applies at once." />
+
+        </StackPanel>
+      </Border>
+      <Border Classes="section">
+        <StackPanel Spacing="8">
       <TextBlock Text="Time" FontWeight="SemiBold" FontSize="16" />
       <CheckBox Name="TimecodeFramesBox" Content="Timecodes with frames (HH:MM:SS:FF)" IsChecked="{Binding TimecodeWithFrames, Mode=TwoWay}" />
       <TextBlock TextWrapping="Wrap" Opacity="0.7" Text="The player shows and copies times as hours:minutes:seconds:frames instead of hours:minutes:seconds.milliseconds. Every time field accepts both: frames are read at the frame rate of the clip (Trim) or of the node (Time Convert, Timecode Math)." />

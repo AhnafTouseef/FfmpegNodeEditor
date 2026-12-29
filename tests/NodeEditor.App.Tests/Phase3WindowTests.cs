@@ -502,6 +502,12 @@ internal static class Phase3WindowTests
         Shot(window, Path.Combine(shots, "62-grid-lines.png"));
         box.IsChecked = false; Render();
         Check(!vm.Canvas.ShowGridLines, "unticking removes them again");
+        var pathBox = dialog.FindControl<CheckBox>("FullPathBox")!;
+        Check(pathBox.IsChecked == false && !vm.Execution.FullPathInCommands, "Settings has a 'full path in the command' checkbox, off by default");
+        pathBox.IsChecked = true; Render();
+        Check(vm.Settings.FullPathInCommands && vm.Execution.FullPathInCommands, "ticking it stores the choice and puts the full path in the copied command");
+        pathBox.IsChecked = false; Render();
+        Check(!vm.Settings.FullPathInCommands && !vm.Execution.FullPathInCommands, "unticking it goes back to plain ffmpeg");
         dialog.Close();
 
         // ---- one button language everywhere

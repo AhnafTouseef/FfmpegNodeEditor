@@ -16,6 +16,8 @@ public sealed class AppSettings
     public bool SnapToGrid { get; set; }
     /// <summary>Lines on top of the dotted background (off by default, like Blender).</summary>
     public bool ShowGridLines { get; set; }
+    /// <summary>Whether the command you copy in Studio mode starts with the full path of the chosen ffmpeg (on) or just "ffmpeg" (off, the default).</summary>
+    public bool FullPathInCommands { get; set; }
     public bool AlignGuides { get; set; } = true;
     /// <summary>Whether the properties panel on the right is shown (N toggles it).</summary>
     public bool ShowSidebar { get; set; } = true;
