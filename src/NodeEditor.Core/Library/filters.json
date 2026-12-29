@@ -4609,10 +4609,10 @@
    "family": "video.fx.geo",
    "title": "Zoom & Pan",
    "quick": "Animated zoom and pan across the picture, the 'Ken Burns' effect; also turns a photo into video.",
-   "what": "For every input frame it creates a number of output frames (Duration), each showing a crop chosen by the Zoom, X and Y expressions. Expressions can use the output frame number (on), the current zoom (zoom) and the input size (iw, ih).",
+   "what": "For every input frame it creates a number of output frames (Frames per input frame), each showing a crop chosen by the Zoom, X and Y expressions. Expressions can use the output frame number (on), the current zoom (zoom) and the input size (iw, ih).",
    "why": "It makes still photos move and adds slow push-ins to video.",
-   "when": "For a slow zoom in on a still: zoom 'min(zoom+0.0015,1.5)', Duration 125, X 'iw/2-(iw/zoom/2)', Y 'ih/2-(ih/zoom/2)' (keeps it centered).",
-   "tip": "X and Y are the top-left of the visible area, in input pixels. To keep the zoom centered use iw/2-(iw/zoom/2) and ih/2-(ih/zoom/2).",
+   "when": "For a slow zoom in on a still: zoom 'min(zoom+0.0015,1.5)', Frames per input frame 125, X 'iw/2-(iw/zoom/2)', Y 'ih/2-(ih/zoom/2)' (keeps it centered). For a video, keep Frames per input frame at 1.",
+   "tip": "Watch the length: every input frame becomes 'Frames per input frame' output frames, so on a video anything above 1 makes it that many times longer. X and Y are the top-left of the visible area, in input pixels; to keep the zoom centered use iw/2-(iw/zoom/2) and ih/2-(ih/zoom/2).",
    "effect": "size,fps,duration",
    "keywords": [
     "ken burns",
@@ -4662,19 +4662,19 @@
     {
      "key": "d",
      "label": "Frames per input frame",
-     "help": "How many output frames are made from each input frame. For a still photo this is the clip length in frames.",
+     "help": "How many output frames are made from EACH input frame. Leave it at 1 for a video: the length stays the same. FFmpeg's own default is 90, which suits one still photo (it becomes 90 frames) but turns every frame of a video into 90, so a 30 second clip lasts 90 times longer. For a photo, type the clip length in frames (for example 125 for 5 seconds at 25 fps).",
      "unit": "frames",
      "advanced": false,
      "required": false,
      "ff": "d",
      "kind": "text",
      "ffDefault": "90",
-     "default": "90"
+     "default": "1"
     },
     {
      "key": "s",
      "label": "Output size",
-     "help": "Size of the output, like 1920x1080 or a name such as hd720.",
+     "help": "Size of the output, like 1920x1080 or a name such as hd720. FFmpeg's default is hd720 (1280x720) whatever size the input has, so set this to your video's size to keep it.",
      "unit": null,
      "advanced": false,
      "required": false,

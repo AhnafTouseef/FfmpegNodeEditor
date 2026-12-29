@@ -8,6 +8,7 @@ using NodeEditor.Ffmpeg;
 using NodeEditor.Media;
 using Xunit;
 using static NodeEditor.Core.Library.ExtendedNodeIds;
+using static NodeEditor.Core.Library.StandardNodeIds;
 
 namespace NodeEditor.Tests;
 
@@ -167,7 +168,7 @@ public class FilterChainTests
         var spec = FilterLibrary.Find("zoompan")!;
         var def = Fx.Catalog.Find(spec.Family)!;
         var plain = new SettingsReader(new Dictionary<string, object?> { ["filter"] = "zoompan" }, def.Settings);
-        Assert.Equal("zoompan", FilterCompilers.Chain(spec, plain));
+        Assert.Equal("zoompan=d=1", FilterCompilers.Chain(spec, plain));   // 1, not FFmpeg's 90: on a video 90 would make it 90 times longer
         var set = new SettingsReader(new Dictionary<string, object?> { ["filter"] = "zoompan", ["zoompan.zoom"] = "min(zoom+0.0015,1.5)", ["zoompan.d"] = "125" }, def.Settings);
         Assert.Equal(@"zoompan=zoom=min(zoom+0.0015\,1.5):d=125", FilterCompilers.Chain(spec, set));
     }
@@ -175,6 +176,51 @@ public class FilterChainTests
 
 public class FilterNodeBehaviourTests
 {
+    private static CompileResult CompileZoompan(params (string, object?)[] settings)
+    {
+        var spec = FilterLibrary.Find("zoompan")!;
+        var e = Fx.NewEditor(WorkflowMode.Export);      // Developer mode: the file need not exist, its length comes from the hand-made description below
+        var src = e.Add(StandardNodeIds.MediaInput, ("path", "in.mp4"));
+        var v = e.Add(ClipVideo);
+        e.Link(src, "clip", v, "clip");
+        var fx = e.Add(spec.Family, new[] { ("filter", (object?)"zoompan") }.Concat(settings).ToArray());
+        e.Link(v, "frames", fx, "frames");
+        var compose = e.Add(ClipCompose);
+        e.Link(fx, "frames", compose, "frames");
+        var export = e.Add(ClipExport, ("path", "out.mp4"));
+        e.Link(compose, "clip", export, "clip");
+        return e.Compile(Fx.Provider(CompileFx.Clip("in.mp4", fps: 25, duration: 30, audio: false)));
+    }
+
+    [Fact]
+    public void Zoom_and_pan_defaults_to_one_frame_per_frame_and_says_nothing()
+    {
+        var r = CompileZoompan(("zoompan.zoom", "2"));
+        Assert.DoesNotContain(r.Report.Items, d => d.Code == "ZOOMPAN_STRETCHES_VIDEO");
+        Assert.Contains("zoompan=zoom=2:d=1", r.OnlyJob().Joined());
+    }
+
+    [Fact]
+    public void Zoom_and_pan_warns_that_it_resizes_a_video_to_its_own_output_size()
+    {
+        var r = CompileZoompan(("zoompan.zoom", "2"));          // the described clip is 1920x1080, zoompan writes hd720 unless told
+        var w = Assert.Single(r.Report.Items, d => d.Code == "ZOOMPAN_RESIZES_VIDEO");
+        Assert.Contains("1920x1080", w.Message);
+        Assert.Contains("1280x720", w.Message);
+        var same = CompileZoompan(("zoompan.zoom", "2"), ("zoompan.s", "1920x1080"));
+        Assert.DoesNotContain(same.Report.Items, d => d.Code == "ZOOMPAN_RESIZES_VIDEO");
+    }
+
+    [Fact]
+    public void Zoom_and_pan_warns_with_the_real_length_when_it_would_stretch_a_video()
+    {
+        var r = CompileZoompan(("zoompan.zoom", "2"), ("zoompan.d", "90"));
+        var w = Assert.Single(r.Report.Items, d => d.Code == "ZOOMPAN_STRETCHES_VIDEO");
+        Assert.Equal(Severity.Warning, w.Severity);
+        Assert.Contains("30 seconds", w.Message);
+        Assert.Contains("45 minutes", w.Message);     // 30 s x 25 fps x 90 frames / 25 fps = 2700 s
+    }
+
     private static (WorkflowEditor E, NodeInstance Fx) One(string type, params (string, object?)[] settings)
     {
         var e = Fx.NewEditor(WorkflowMode.Export);
@@ -232,6 +278,18 @@ public class FilterNodeBehaviourTests
 /// <summary>Every filter of every Filter node, chosen in the node and run by the real FFmpeg through the whole pipeline.</summary>
 public class FilterRealRunTests
 {
+    [SkippableFact]
+    public void Zoom_and_pan_on_a_video_keeps_its_length_with_the_default_settings()
+    {
+        TestMedia.RequireFfmpeg();
+        var spec = FilterLibrary.Find("zoompan")!;
+        var family = FilterLibrary.Family(spec.Family)!;
+        var info = RunFilter(spec, family, TestMedia.A(), ".mkv", new (string, object?)[] { ("zoompan.zoom", "2") });
+        // The 3 s test clip: FFmpeg's own default (90 frames per frame) would give about 4.5 minutes.
+        Assert.InRange(info.PrimaryVideo!.DurationSeconds ?? info.DurationSeconds ?? 0, 2.5, 3.6);
+    }
+
+
     private static string Out(string n) => TestMedia.Path_(n);
 
     private static MediaInfo RunFilter(FilterSpec spec, FilterFamily family, string source, params (string, object?)[] settings) => RunFilter(spec, family, source, ".mkv", settings);

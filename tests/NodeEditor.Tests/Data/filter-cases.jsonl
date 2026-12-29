@@ -450,7 +450,7 @@
 {"filter": "lenscorrection", "label": "i=nearest", "set": {}, "chain": "lenscorrection"}
 {"filter": "lenscorrection", "label": "i=bilinear", "set": {"i": "bilinear"}, "chain": "lenscorrection=i=bilinear"}
 {"filter": "lenscorrection", "label": "timeline", "set": {"__enable": [0.5, 1.5]}, "chain": "lenscorrection=enable=between(t\\,0.5\\,1.5)"}
-{"filter": "zoompan", "label": "defaults", "set": {}, "chain": "zoompan"}
+{"filter": "zoompan", "label": "defaults", "set": {}, "chain": "zoompan=d=1"}
 {"filter": "tile", "label": "defaults", "set": {}, "chain": "tile"}
 {"filter": "tile", "label": "nb_frames@min=0", "set": {}, "chain": "tile"}
 {"filter": "tile", "label": "margin@min=0", "set": {}, "chain": "tile"}

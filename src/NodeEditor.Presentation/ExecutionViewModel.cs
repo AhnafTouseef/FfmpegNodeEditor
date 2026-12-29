@@ -48,6 +48,19 @@ public sealed class ExecutionViewModel : ObservableObject
     /// <summary>Where to find ffmpeg. Null means "look on PATH / FFMPEG_PATH".</summary>
     public string? FfmpegPath { get; set; }
 
+    /// <summary>
+    /// The program named in the command you copy. On this machine (Studio mode) it is the ffmpeg that Settings
+    /// points at, so pasting the command into a terminal runs the same program the app uses, not whichever ffmpeg
+    /// happens to come first on PATH. A developer's exported command keeps the plain name "ffmpeg".
+    /// </summary>
+    private string ProgramForCommands(out bool powerShellCall)
+    {
+        powerShellCall = false;
+        if (_canvas.Workflow.Target.Mode != WorkflowMode.Local || string.IsNullOrWhiteSpace(FfmpegPath)) return "ffmpeg";
+        powerShellCall = _shell == ShellStyle.PowerShell && CommandLine.Quote(FfmpegPath, _shell) != FfmpegPath;
+        return FfmpegPath;
+    }
+
     public ShellStyle Shell { get => _shell; set { if (Set(ref _shell, value)) Compile(); } }
     public string CommandText { get => _commandText; private set => Set(ref _commandText, value); }
     public string Status { get => _status; private set => Set(ref _status, value); }
@@ -125,7 +138,8 @@ public sealed class ExecutionViewModel : ObservableObject
             {
                 var notes = shown.Report.Items.Where(d => (d.Severity == Severity.Warning && d.NodeId is { } w && scope.Contains(w)) || (d.Code == "DRAFT_OUTPUT" && d.NodeId == sink.Id))
                     .Select(d => d.Message).Distinct().ToList();
-                var command = job.ToCommandLine("ffmpeg", _shell);
+                var command = job.ToCommandLine(ProgramForCommands(out var call), _shell);
+                if (call) command = "& " + command;
                 blocks.Add(new CommandBlock(sink.Id, title, job.IsDraft ? "Needs a folder and a file name" : job.Kind switch
                 {
                     JobKind.Analysis => "Measures the media, writes no file; the result shows inside the node",

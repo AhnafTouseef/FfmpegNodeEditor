@@ -18,6 +18,7 @@ public static class FilterCompilers
                 ExtendedCompilers.Vfx(r, family.Id, (c, f) =>
                 {
                     var spec = Pick(c, family);
+                    Stretch(c, spec, f);
                     return (Chain(spec, c.Settings), Effect(spec, c.Settings, f));
                 });
             else
@@ -40,6 +41,46 @@ public static class FilterCompilers
                 throw c.Fail($"{spec.Title} needs a value for '{o.Label}'.", o.Help);
         return spec;
     }
+
+    /// <summary>Zoom &amp; Pan makes <c>d</c> frames from every input frame: fine for one photo, a disaster for a video. Say so with the real numbers.</summary>
+    private static void Stretch(NodeCompileContext c, FilterSpec spec, ClipFormat f)
+    {
+        if (spec.Name != "zoompan") return;
+        if (ZoompanSize(spec, c.Settings) is var (w, h) && f.Width is { } iw && f.Height is { } ih && (iw != w || ih != h))
+            c.Warn("ZOOMPAN_RESIZES_VIDEO",
+                $"Zoom & Pan outputs {w}x{h} whatever the input size, so this {iw}x{ih} video is resized.",
+                $"Set 'Output size' to {iw}x{ih} to keep the picture size.");
+        if (f.Duration is not { } seconds || seconds < 2) return;
+        var d = ZoompanFrames(spec, c.Settings);
+        if (d is null or <= 1) return;
+        var outFps = OutFps(spec, c.Settings);
+        var inFps = f.Fps ?? 25;
+        var after = seconds * inFps * d.Value / outFps;
+        c.Warn("ZOOMPAN_STRETCHES_VIDEO",
+            $"Zoom & Pan makes {d} frames from every input frame, so this {Human(seconds)} video becomes about {Human(after)} long.",
+            "That setting is meant for one still photo. For a video set 'Frames per input frame' to 1.");
+    }
+
+    /// <summary>The picture size Zoom &amp; Pan writes: its 's' option, FFmpeg's names included (default hd720).</summary>
+    private static (int W, int H)? ZoompanSize(FilterSpec spec, SettingsReader s)
+    {
+        var t = s.String(spec.SettingId(spec.Options.First(o => o.Key == "s"))).Trim().ToLowerInvariant();
+        if (t is "" or "hd720") return (1280, 720);
+        if (t == "hd1080") return (1920, 1080);
+        var p = t.Split('x');
+        return p.Length == 2 && int.TryParse(p[0], out var w) && int.TryParse(p[1], out var h) && w > 0 && h > 0 ? (w, h) : null;
+    }
+
+    private static double? ZoompanFrames(FilterSpec spec, SettingsReader s) =>
+        double.TryParse(s.String(spec.SettingId(spec.Options.First(o => o.Key == "d"))).Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : null;
+
+    private static double OutFps(FilterSpec spec, SettingsReader s) =>
+        double.TryParse(s.String(spec.SettingId(spec.Options.First(o => o.Key == "fps"))).Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) && v > 0 ? v : 25;
+
+    private static string Human(double seconds) =>
+        seconds < 90 ? $"{N(Math.Round(seconds))} second" + (Math.Round(seconds) == 1 ? "" : "s")
+        : seconds < 5400 ? $"{N(Math.Round(seconds / 60, 1))} minute" + (Math.Round(seconds / 60, 1) == 1 ? "" : "s")
+        : $"{N(Math.Round(seconds / 3600, 1))} hours";
 
     /// <summary>Mistakes FFmpeg only reports as "invalid argument": the editor knows the clip's channel count, so it can say what is wrong.</summary>
     private static void Guard(NodeCompileContext c, FilterSpec spec, ClipFormat f)
@@ -110,6 +151,7 @@ public static class FilterCompilers
     /// <summary>What the filter does to the clip's known format (size, frame rate, length, sample rate, channels).</summary>
     private static ClipFormat Effect(FilterSpec spec, SettingsReader s, ClipFormat f)
     {
+        var before = f;
         double D(string key) => s.Double(spec.SettingId(spec.Options.First(o => o.Key == key)));
         string T(string key) => s.String(spec.SettingId(spec.Options.First(o => o.Key == key))).Trim();
         foreach (var token in spec.Effect.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
@@ -150,6 +192,9 @@ public static class FilterCompilers
             case "minterpolate" or "zoompan":
                 var text = T("fps");
                 f = double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var nf) ? f with { Fps = nf, FpsText = N(nf) } : f;
+                if (spec.Name == "zoompan") f = ZoompanSize(spec, s) is var (zw, zh) ? f with { Width = zw, Height = zh } : f with { Width = null, Height = null };
+                if (spec.Name == "zoompan" && ZoompanFrames(spec, s) is { } per && per >= 1 && before.Duration is { } len && before.Fps is { } inRate)
+                    f = f with { Duration = len * inRate * per / OutFps(spec, s) };      // every input frame becomes 'per' frames
                 break;
         }
         return f;

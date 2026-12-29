@@ -54,6 +54,34 @@ public class CodeViewTests
     private static ExecutionViewModel Exec(CanvasViewModel c) => new(c, new BackgroundMediaInfo(null));
 
     [Fact]
+    public void The_copied_command_runs_the_same_ffmpeg_the_app_uses_in_studio_mode_and_plain_ffmpeg_in_developer_mode()
+    {
+        TestMedia.RequireFfmpeg();
+        var studio = Ui.NewCanvas(WorkflowMode.Local);
+        var input = studio.Add(MediaInput, 0, 0, ("path", TestMedia.A()));
+        var export = studio.Add(ClipExport, 600, 0, ("path", TestMedia.Path_("out-copy.mp4")));
+        studio.Wire(input.Out("clip"), export.In("clip"));
+        var media = new BackgroundMediaInfo(new FfprobeRunner(TestMedia.Ffprobe!));
+        media.EnsureAsync(TestMedia.A()).GetAwaiter().GetResult();
+        var exec = new ExecutionViewModel(studio, media); exec.Shell = ShellStyle.Posix;
+        exec.FfmpegPath = "/opt/new ffmpeg/bin/ffmpeg";
+        exec.Compile();
+        Assert.StartsWith("'/opt/new ffmpeg/bin/ffmpeg' ", Assert.Single(exec.Blocks).Text);
+
+        exec.Shell = ShellStyle.PowerShell; exec.Compile();
+        Assert.StartsWith("& '/opt/new ffmpeg/bin/ffmpeg' ", Assert.Single(exec.Blocks).Text);
+
+        exec.FfmpegPath = null; exec.Compile();
+        Assert.StartsWith("ffmpeg ", Assert.Single(exec.Blocks).Text);
+
+        var dev = Ui.NewCanvas(WorkflowMode.Export);
+        var i2 = dev.Add(MediaInput, 0, 0, ("path", "in.mp4")); var e2 = dev.Add(ClipExport, 600, 0, ("path", "out.mp4"));
+        dev.Wire(i2.Out("clip"), e2.In("clip"));
+        var ex2 = Exec(dev); ex2.FfmpegPath = "/opt/new/ffmpeg"; ex2.Compile();
+        Assert.StartsWith("ffmpeg ", Assert.Single(ex2.Blocks).Text);   // an exported command never carries this machine's paths
+    }
+
+    [Fact]
     public void An_output_with_no_folder_or_name_still_shows_its_command_as_a_draft_and_never_runs()
     {
         var c = Ui.NewCanvas(WorkflowMode.Export);
