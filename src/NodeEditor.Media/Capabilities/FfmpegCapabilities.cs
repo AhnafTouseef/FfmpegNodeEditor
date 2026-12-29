@@ -73,12 +73,30 @@ public sealed class FfmpegCapabilities
     }
 
     /// <summary>Parses <c>ffmpeg -filters</c> (flags "T..", name, then "A-&gt;A" style pad description).</summary>
+    private static readonly Regex PadTypes = new(@"^[VASDTN|?]*->[VASDTN|?]*$", RegexOptions.Compiled);
+
+    /// <summary>
+    /// Reads <c>ffmpeg -filters</c>. A row is "flags name pads description": the flags column has been 3 characters
+    /// ("T.C") in older builds and 2 in newer ones, so it is not counted; a row is recognised by its pad-type word
+    /// ("V->V", "AA->A", "|->V", "N->A") sitting right after the filter name. Legend lines never have one.
+    /// </summary>
     public static HashSet<string> ParseFilters(string output)
     {
         var result = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var tokens in DataRows(output))
-            if (tokens.Length >= 3 && tokens[0].Length == 3 && tokens[0].All(c => "TSC.".Contains(c)) && tokens[2].Contains("->"))
-                result.Add(tokens[1]);
+        foreach (var line in Lines(output))
+        {
+            var t = line.Split((char[]?)null, 5, StringSplitOptions.RemoveEmptyEntries);
+            if (t.Length < 3) continue;
+            for (var pad = 2; pad <= 3 && pad < t.Length; pad++)
+            {
+                if (!PadTypes.IsMatch(t[pad])) continue;
+                var flags = t.Take(pad - 1).ToList();
+                var name = t[pad - 1];
+                if (flags.All(f => f.Length <= 4 && f.All(c => char.IsLetter(c) || c == '.')) && name.All(c => char.IsLetterOrDigit(c) || c == '_'))
+                    result.Add(name);
+                break;
+            }
+        }
         return result;
     }
 
@@ -109,19 +127,11 @@ public sealed class FfmpegCapabilities
             {
                 // The legend and the data are separated by a dashed line in encoders/decoders/muxers.
                 if (trimmed.Length >= 2 && trimmed.All(c => c == '-')) inData = true;
-                else if (LooksLikeFilterRow(trimmed)) { inData = true; yield return Split(trimmed); }
                 continue;
             }
             if (trimmed.Length == 0) continue;
             yield return Split(trimmed);
         }
-    }
-
-    // `-filters` has no separator line; the legend uses "= " lines, data rows have 3 flag chars + name + "A->A".
-    private static bool LooksLikeFilterRow(string trimmed)
-    {
-        var t = Split(trimmed);
-        return t.Length >= 3 && t[0].Length == 3 && t[0].All(c => "TSC.".Contains(c)) && t[2].Contains("->");
     }
 
     private static string[] Split(string line) =>

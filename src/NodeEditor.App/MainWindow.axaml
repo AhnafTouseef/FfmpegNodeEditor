@@ -97,29 +97,61 @@
                       ToolTip.Tip="Stops playback and everything FFmpeg is doing for it. Deleting the Viewer node does the same." />
             </Grid>
           </Border>
-          <!-- every control in one row under the picture -->
+          <!-- one row under the picture: icon buttons only, and the seek bar takes all the space that is left -->
           <Border DockPanel.Dock="Bottom" Padding="6,4">
-            <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled">
-              <WrapPanel Orientation="Horizontal">
-                <WrapPanel.Styles><Style Selector="WrapPanel > Control"><Setter Property="Margin" Value="0,0,4,4" /></Style></WrapPanel.Styles>
-                <Button Content="Start" Command="{Binding RewindCommand}" />
-                <Button Content="◀ Frame" Command="{Binding StepBackCommand}" />
-                <Button Content="{Binding PlayLabel}" Command="{Binding PlayPauseCommand}" MinWidth="64" />
-                <Button Content="Frame ▶" Command="{Binding StepForwardCommand}" />
-                <Slider Name="SeekBar" Minimum="0" Maximum="1" VerticalAlignment="Center" Width="80" Margin="4,0" />
-                <SelectableTextBlock Name="PositionLabel" Text="{Binding PositionText}" VerticalAlignment="Center" Margin="2,0,8,0" MinWidth="54"
-                                     ToolTip.Tip="Select the time with the mouse and Ctrl+C, or right-click for more ways to copy it (seconds, timecode, frame number)." />
-                <ComboBox ItemsSource="{Binding Qualities}" SelectedItem="{Binding Quality, Mode=TwoWay}" MinWidth="70" VerticalAlignment="Center"
-                          ToolTip.Tip="Full: exact size (at most 1280 wide). Half and Quarter: smaller and faster. Proxy: small and light (360p, 15 fps)." />
-                <TextBox Text="{Binding RangeStart, Mode=TwoWay}" Watermark="from (s)" Width="70" VerticalAlignment="Center" ToolTip.Tip="Play from this many seconds into the clip." />
-                <TextBox Text="{Binding RangeLength, Mode=TwoWay}" Watermark="length (s)" Width="82" VerticalAlignment="Center" ToolTip.Tip="Play only this many seconds (empty: to the end)." />
-                <CheckBox Content="Loop" IsChecked="{Binding Loop, Mode=TwoWay}" VerticalAlignment="Center" Margin="4,0,8,4" />
-                <CheckBox Content="Mute" IsChecked="{Binding Muted, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,8,4" />
-                <Slider Minimum="0" Maximum="100" Value="{Binding Volume, Mode=TwoWay}" Width="48" Margin="0,0,6,4" VerticalAlignment="Center" ToolTip.Tip="Volume" />
-                <Button Name="PreviewButton" Content="Preview" Command="{Binding PreviewCommand}"
-                        ToolTip.Tip="Plays the Viewer again from the start with the graph exactly as it is now (F5). Handy when you want to see a change at once." />
-                <Button Content="Full screen" Click="OnPreviewFullScreen" />
-                <Button Name="CompareButton" Content="Compare ▾" ToolTip.Tip="Play two Viewers side by side, before and after">
+            <Grid ColumnDefinitions="Auto,Auto,*,Auto" VerticalAlignment="Center">
+              <Grid.Styles>
+                <Style Selector="Button.tool, ToggleButton.tool">
+                  <Setter Property="Width" Value="32" />
+                  <Setter Property="Height" Value="30" />
+                  <Setter Property="MinWidth" Value="0" />
+                  <Setter Property="Padding" Value="0" />
+                  <Setter Property="Margin" Value="0,0,3,0" />
+                  <Setter Property="HorizontalContentAlignment" Value="Center" />
+                  <Setter Property="VerticalContentAlignment" Value="Center" />
+                </Style>
+                <Style Selector="PathIcon"><Setter Property="Width" Value="16" /><Setter Property="Height" Value="16" /></Style>
+              </Grid.Styles>
+              <StackPanel Grid.Column="0" Orientation="Horizontal">
+                <Button Name="StartButton" Classes="tool" Command="{Binding RewindCommand}" ToolTip.Tip="Back to the start"><PathIcon Data="{StaticResource Ic.Start}" /></Button>
+                <Button Name="StepBackButton" Classes="tool" Command="{Binding StepBackCommand}" ToolTip.Tip="One frame back (,)"><PathIcon Data="{StaticResource Ic.StepBack}" /></Button>
+                <Button Name="PlayButton" Classes="tool" Command="{Binding PlayPauseCommand}" ToolTip.Tip="Play / pause (Space)">
+                  <Panel>
+                    <PathIcon Data="{StaticResource Ic.Play}" IsVisible="{Binding !IsPlaying}" />
+                    <PathIcon Data="{StaticResource Ic.Pause}" IsVisible="{Binding IsPlaying}" />
+                  </Panel>
+                </Button>
+                <Button Name="StepForwardButton" Classes="tool" Command="{Binding StepForwardCommand}" ToolTip.Tip="One frame forward (.)"><PathIcon Data="{StaticResource Ic.StepForward}" /></Button>
+              </StackPanel>
+              <SelectableTextBlock Grid.Column="1" Name="PositionLabel" Text="{Binding PositionText}" VerticalAlignment="Center" Margin="8,0,4,0" MinWidth="64"
+                                   ToolTip.Tip="Select the time with the mouse and Ctrl+C, or right-click for more ways to copy it (seconds, timecode, frame number)." />
+              <Slider Grid.Column="2" Name="SeekBar" Minimum="0" Maximum="1" VerticalAlignment="Center" Margin="4,0,10,0" MinWidth="60" />
+              <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                <ComboBox ItemsSource="{Binding Qualities}" SelectedItem="{Binding Quality, Mode=TwoWay}" MinWidth="70" Margin="0,0,6,0" VerticalAlignment="Center"
+                          ToolTip.Tip="Quality. Full: exact size (at most 1280 wide). Half and Quarter: smaller and faster. Proxy: small and light (360p, 15 fps)." />
+                <Button Name="RangeButton" Classes="tool" ToolTip.Tip="Play only part of the clip: where to start and how long">
+                  <PathIcon Data="{StaticResource Ic.Range}" />
+                  <Button.Flyout>
+                    <Flyout Placement="TopEdgeAlignedRight">
+                      <StackPanel Width="230" Spacing="6">
+                        <TextBlock Text="Play only part of it" FontWeight="SemiBold" />
+                        <TextBox Text="{Binding RangeStart, Mode=TwoWay}" Watermark="from (seconds)" ToolTip.Tip="Play from this many seconds into the clip." />
+                        <TextBox Text="{Binding RangeLength, Mode=TwoWay}" Watermark="length (seconds, empty: to the end)" ToolTip.Tip="Play only this many seconds (empty: to the end)." />
+                      </StackPanel>
+                    </Flyout>
+                  </Button.Flyout>
+                </Button>
+                <ToggleButton Name="LoopButton" Classes="tool" IsChecked="{Binding Loop, Mode=TwoWay}" ToolTip.Tip="Loop: start again when it ends"><PathIcon Data="{StaticResource Ic.Loop}" /></ToggleButton>
+                <ToggleButton Name="MuteButton" Classes="tool" IsChecked="{Binding Muted, Mode=TwoWay}" ToolTip.Tip="Mute">
+                  <Panel>
+                    <PathIcon Data="{StaticResource Ic.Volume}" IsVisible="{Binding !Muted}" />
+                    <PathIcon Data="{StaticResource Ic.Mute}" IsVisible="{Binding Muted}" />
+                  </Panel>
+                </ToggleButton>
+                <Slider Minimum="0" Maximum="100" Value="{Binding Volume, Mode=TwoWay}" Width="64" Margin="0,0,8,0" VerticalAlignment="Center" ToolTip.Tip="Volume" />
+                <Button Name="PreviewButton" Classes="tool" Command="{Binding PreviewCommand}"
+                        ToolTip.Tip="Preview again (F5): plays the Viewer from the start with the graph exactly as it is now. Handy when you want to see a change at once."><PathIcon Data="{StaticResource Ic.Replay}" /></Button>
+                <Button Name="CompareButton" Classes="tool" ToolTip.Tip="Compare: play two Viewers side by side, before and after"><PathIcon Data="{StaticResource Ic.Compare}" />
                   <Button.Flyout>
                     <Flyout Placement="TopEdgeAlignedRight">
                       <StackPanel Name="ComparePanel" Width="280" Spacing="6">
@@ -133,8 +165,9 @@
                     </Flyout>
                   </Button.Flyout>
                 </Button>
-              </WrapPanel>
-            </ScrollViewer>
+                <Button Name="FullScreenButton" Classes="tool" Margin="0" Click="OnPreviewFullScreen" ToolTip.Tip="Full screen"><PathIcon Data="{StaticResource Ic.FullScreen}" /></Button>
+              </StackPanel>
+            </Grid>
           </Border>
           <app:VideoView Name="Video" />
         </DockPanel>

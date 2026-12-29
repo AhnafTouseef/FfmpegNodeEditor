@@ -7,7 +7,23 @@ namespace NodeEditor.App;
 
 public sealed partial class SettingsWindow : Window
 {
-    public SettingsWindow() => InitializeComponent();
+    public SettingsWindow()
+    {
+        InitializeComponent();
+        Opened += (_, _) => FitToScreen();
+    }
+
+    /// <summary>Never taller or wider than the screen it is on; the content scrolls instead.</summary>
+    private void FitToScreen()
+    {
+        if (Screens.ScreenFromWindow(this) is not { } screen) return;
+        var area = screen.WorkingArea; var scale = screen.Scaling <= 0 ? 1 : screen.Scaling;
+        MaxHeight = Math.Max(MinHeight, area.Height / scale - 40);
+        MaxWidth = Math.Max(MinWidth, area.Width / scale - 40);
+        if (Height > MaxHeight) Height = MaxHeight;
+        if (Width > MaxWidth) Width = MaxWidth;
+        Position = new Avalonia.PixelPoint(Math.Max(area.X, Position.X), Math.Max(area.Y, Position.Y));
+    }
 
     public SettingsWindow(SettingsViewModel vm) : this() => DataContext = vm;
 

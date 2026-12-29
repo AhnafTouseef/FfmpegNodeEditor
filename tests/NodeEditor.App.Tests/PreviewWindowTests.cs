@@ -59,7 +59,7 @@ internal static class PreviewWindowTests
         var ffmpegBefore = Running("ffmpeg"); var ffplayBefore = Running("ffplay");
 
         Console.WriteLine("Preview panel (Viewer only)");
-        Check(window.GetVisualDescendants().OfType<Button>().Count(b => b.Content as string == "Preview") == 1, "there is one Preview button, in the Preview tab, that replays the Viewer");
+        Check(window.GetVisualDescendants().OfType<Button>().Count(b => b.Name == "PreviewButton") == 1, "there is one Preview button, in the Preview tab, that replays the Viewer");
         Check(!window.GetVisualDescendants().OfType<Button>().Any(b => (b.Content as string)?.StartsWith("Preview selected") == true), "the Preview tab has no 'Preview selected node' button");
         Check(!window.GetVisualDescendants().OfType<Button>().Any(b => b.Content as string == "Clear preview cache"), "nothing is cached, so there is no cache button");
         Check(window.GetVisualDescendants().OfType<TabItem>().Any(t => t.Header as string == "Preview"), "bottom area has a Preview tab");

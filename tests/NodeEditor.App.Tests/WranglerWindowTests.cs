@@ -110,6 +110,7 @@ internal static class WranglerWindowTests
         window.MouseMove(Screen(home.X + 180, home.Y + 140)); Render();
         Check(Math.Abs(Tr().X - home.X) > 20, "the node follows the pointer");
         window.MouseDown(Screen(home.X + 180, home.Y + 140), MouseButton.Right); window.MouseUp(Screen(home.X + 180, home.Y + 140), MouseButton.Right); Render();
+        if (!(!canvas.IsGrabbing && Math.Abs(Tr().X - home.X) < 1 && Math.Abs(Tr().Y - home.Y) < 1 && c.Editor.UndoCount == marks)) Console.WriteLine($"DBG grabbing={canvas.IsGrabbing} tr=({Tr().X},{Tr().Y}) home=({home.X},{home.Y}) undo={c.Editor.UndoCount} marks={marks} canvas={canvas.Bounds} p={Screen(home.X + 180, home.Y + 140)}");
         Check(!canvas.IsGrabbing && Math.Abs(Tr().X - home.X) < 1 && Math.Abs(Tr().Y - home.Y) < 1 && c.Editor.UndoCount == marks, "right-click puts it back exactly, with no undo step");
         window.MouseMove(Screen(home.X + 60, home.Y + 20)); Render();
         Press(Key.G, PhysicalKey.G, "g");

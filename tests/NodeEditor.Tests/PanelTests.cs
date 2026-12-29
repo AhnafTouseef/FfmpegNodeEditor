@@ -169,4 +169,26 @@ public class PanelTests
         var text = string.Join("\n", ShortcutCatalog.Groups.SelectMany(g => g.Items.Select(i => i.Keys + " " + i.Action)));
         Assert.Contains("edge", text.ToLowerInvariant());
     }
+
+    [Fact]
+    public void Filter_lists_are_read_whatever_the_width_of_the_flags_column()
+    {
+        const string legend = "Filters:\n  T.. = Timeline support\n  .S. = Slice threading\n  A = Audio input/output\n  V = Video input/output\n  N = Dynamic number and/or type of input/output\n  | = Source or sink filter\n";
+        var threeFlags = legend + " T.C acompressor      A->A       Audio compressor.\n ... scale            V->V       Scale the input video.\n ... amix             N->A       Audio mixing.\n ... color            |->V       Provide an uniformly colored input.\n ... sidechaincompress AA->A     Sidechain compressor.\n";
+        var twoFlags = legend + " T. acompressor      A->A       Audio compressor.\n .S scale            V->V       Scale the input video.\n .. amix             N->A       Audio mixing.\n .. color            |->V       Provide an uniformly colored input.\n .. sidechaincompress AA->A     A -> B in a description.\n";
+        var want = new[] { "acompressor", "amix", "color", "scale", "sidechaincompress" };
+        Assert.Equal(want, NodeEditor.Media.Capabilities.FfmpegCapabilities.ParseFilters(threeFlags).OrderBy(x => x).ToArray());
+        Assert.Equal(want, NodeEditor.Media.Capabilities.FfmpegCapabilities.ParseFilters(twoFlags).OrderBy(x => x).ToArray());
+        Assert.Equal(want, NodeEditor.Media.Capabilities.FfmpegCapabilities.ParseFilters(twoFlags.Replace("\n", "\r\n")).OrderBy(x => x).ToArray());
+    }
+
+    [Fact]
+    public void The_real_ffmpeg_in_this_machine_lists_a_realistic_number_of_filters()
+    {
+        var ff = NodeEditor.Media.Probing.FfmpegTools.FindFfmpeg();
+        if (ff is null) return;
+        var caps = NodeEditor.Media.Capabilities.FfmpegCapabilities.DetectAsync(ff).GetAwaiter().GetResult();
+        Assert.True(caps.Filters.Count > 100, $"only {caps.Filters.Count} filters");
+        Assert.Contains("scale", caps.Filters);
+    }
 }

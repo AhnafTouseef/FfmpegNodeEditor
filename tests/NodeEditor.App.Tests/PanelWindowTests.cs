@@ -59,6 +59,8 @@ internal static class PanelWindowTests
         ZOrder(window, vm, c);
         Layout(window, vm, c, shots);
         Gestures(window, vm, c);
+        SettingsDialog(window, vm, shots);
+        PlayerRow(window, vm);
 
         Console.WriteLine($"Passed: {_passed}  Failed: {_failed}");
         return _failed;
@@ -273,5 +275,41 @@ internal static class PanelWindowTests
         window.MouseUp(edge, MouseButton.Left); Render();
         Check(c.Draft is null, "letting go ends the drag");
         Check(!canvas.TickEdgePan(), "nothing scrolls once the mouse is released");
+    }
+
+    private static void SettingsDialog(MainWindow window, MainViewModel vm, string shots)
+    {
+        Console.WriteLine("Settings window");
+        var dialog = new SettingsWindow(vm.SettingsPanel) { Height = 300 };           // far shorter than its content
+        dialog.Show(); Render();
+        var scroll = dialog.GetVisualDescendants().OfType<ScrollViewer>().First();
+        Check(scroll.Extent.Height > scroll.Viewport.Height + 20, "the sections do not fit a short window, so they scroll");
+        var apply = dialog.FindControl<Button>("ApplyButton")!; var close = dialog.FindControl<Button>("CloseButton")!;
+        var applyBottom = apply.TranslatePoint(new Point(0, apply.Bounds.Height), dialog)!.Value.Y;
+        Check(applyBottom <= dialog.Bounds.Height + 0.5 && close.IsEffectivelyVisible, "Apply and Close stay in view at the bottom");
+        Check(dialog.GetVisualDescendants().OfType<Border>().Count(b => b.Classes.Contains("section")) >= 5, "the settings are divided into separate sections");
+        Check(!scroll.GetVisualDescendants().Contains(apply), "the buttons are outside the scrolling part");
+        Check(dialog.MaxHeight < double.PositiveInfinity || dialog.Screens.ScreenFromWindow(dialog) is null, "the window is limited to the screen height");
+        Shot(dialog, Path.Combine(shots, "65-settings-short.png"));
+        dialog.Height = 700; Render();
+        Shot(dialog, Path.Combine(shots, "66-settings-tall.png"));
+        dialog.Close(); Render();
+    }
+
+    private static void PlayerRow(MainWindow window, MainViewModel vm)
+    {
+        Console.WriteLine("Player row");
+        vm.IsDockOpen = true; Render();
+        var buttons = new[] { "StartButton", "StepBackButton", "PlayButton", "StepForwardButton", "RangeButton", "LoopButton", "MuteButton", "PreviewButton", "CompareButton", "FullScreenButton" };
+        foreach (var name in buttons)
+        {
+            var b = window.GetVisualDescendants().OfType<ContentControl>().FirstOrDefault(x => x.Name == name);
+            Check(b is not null && b.Content is not string && b.GetVisualDescendants().OfType<Avalonia.Controls.PathIcon>().Any(), $"{name} shows an icon, not text");
+            Check(b is not null && Avalonia.Controls.ToolTip.GetTip(b) is string tip && tip.Length > 3, $"{name} has a tooltip saying what it does");
+        }
+        var seek = window.GetVisualDescendants().OfType<Slider>().First(x => x.Name == "SeekBar");
+        var area = window.GetVisualDescendants().OfType<VideoView>().First().Bounds.Width;
+        Check(seek.Bounds.Width > area * 0.4, $"the seek bar gets the space ({seek.Bounds.Width:0} of {area:0} px)");
+        vm.IsDockOpen = false; Render();
     }
 }
