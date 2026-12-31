@@ -120,6 +120,7 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>Keeps the result inside every inspection node up to date (Studio mode).</summary>
     public LiveAnalysis LiveAnalysis { get; private set; } = null!;
     public LiveWaveforms LiveWaveforms { get; private set; } = null!;
+    public LiveFrames LiveFrames { get; private set; } = null!;
 
     public RelayCommand UndoCommand { get; }
     public RelayCommand RedoCommand { get; }
@@ -287,6 +288,9 @@ public sealed class MainViewModel : ObservableObject
         var oldWaves = LiveWaveforms;
         LiveWaveforms = new LiveWaveforms(canvas, _media, () => Execution.FfmpegPath) { UiInvoke = a => UiInvoke(a) };
         oldWaves?.Dispose();
+        var oldFrames = LiveFrames;
+        LiveFrames = new LiveFrames(canvas, _media, () => Execution.FfmpegPath) { UiInvoke = a => UiInvoke(a) };
+        oldFrames?.Dispose();
         Search = new NodeSearchViewModel(canvas, Help, Templates);
         AddMenu = new AddMenuViewModel(canvas, Palette);
         Ask = new AskViewModel(canvas, () => Execution.FfmpegPath);
@@ -299,6 +303,7 @@ public sealed class MainViewModel : ObservableObject
         _savedRevision = workflow.Revision;
         LiveAnalysis.Schedule();                          // inspection nodes in a project that was just opened measure themselves
         LiveWaveforms.Schedule();
+        LiveFrames.Schedule();
 
         canvas.MediaUpdated += () => LiveAnalysis.RefreshValueInspectors();          // a length that just became known fills in Trim's times
         canvas.Editor.Changed += () =>
@@ -307,6 +312,7 @@ public sealed class MainViewModel : ObservableObject
             ScheduleViewerRefresh(canvas);
             LiveAnalysis.Schedule();
             LiveWaveforms.Schedule();
+            LiveFrames.Schedule();
             UndoCommand.RaiseCanExecuteChanged(); RedoCommand.RaiseCanExecuteChanged();
             Raise(nameof(IsDirty)); Raise(nameof(WindowTitle));
         };

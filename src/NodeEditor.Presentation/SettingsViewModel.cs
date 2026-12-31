@@ -44,6 +44,12 @@ public sealed class SettingsViewModel : ObservableObject
             Raise();
         }
     }
+    /// <summary>Which side the graph is on in the big editors with a picture beside it. Remembered; the next editor you open uses it.</summary>
+    public bool GraphOnLeft
+    {
+        get => _main.Settings.GraphOnLeft;
+        set { if (_main.Settings.GraphOnLeft == value) return; _main.Settings.GraphOnLeft = value; _main.Settings.Save(); Raise(); }
+    }
     /// <summary>Write timecodes with frames at the end (00:01:02:06) instead of milliseconds (00:01:02.250) in the player and when copying times. Applies at once and is remembered.</summary>
     public bool TimecodeWithFrames
     {

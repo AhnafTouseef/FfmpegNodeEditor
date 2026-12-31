@@ -239,9 +239,36 @@ public static class FilterCompilers
             case "channelmap":
                 f = f with { Channels = ChannelsOf(T("channel_layout")) };
                 break;
-            case "framestep":
+            case "framestep":                                       // every step-th frame stays: the rate drops, the length does not
                 var step = D("step");
-                f = f with { Fps = f.Fps is { } fp && step >= 1 ? fp / step : null, FpsText = f.Fps is { } fp2 && step >= 1 ? N(fp2 / step) : null };
+                f = step >= 1 && before.Fps is { } fp ? f with { Fps = fp / step, FpsText = N(fp / step) } : f;
+                break;
+            case "telecine":                                        // the pattern digits are fields per frame: 23 makes 5 fields from 2 frames, so 24 fps becomes 30
+                var digits = T("pattern").Where(char.IsDigit).Select(ch => ch - '0').ToArray();
+                f = digits.Length > 0 && digits.Sum() > 0 && before.Fps is { } tf
+                    ? f with { Fps = tf * digits.Sum() / 2.0 / digits.Length, FpsText = N(tf * digits.Sum() / 2.0 / digits.Length) } : f;
+                break;
+            case "mpdecimate":                                      // drops near-duplicate frames: the real rate varies, so the nominal one stays
+                f = f with { Fps = before.Fps, FpsText = before.FpsText };
+                break;
+            case "tpad":                                            // padding in seconds wins over padding in frames; stop=-1 never ends
+            {
+                double Pad(string frames, string seconds) => D(seconds) > 0 ? D(seconds) : D(frames) <= 0 ? 0 : D(frames) / (before.Fps ?? double.NaN);
+                var (pre, post) = (Pad("start", "start_duration"), Pad("stop", "stop_duration"));
+                f = before.Duration is { } td && D("stop") >= 0 && !double.IsNaN(pre) && !double.IsNaN(post) ? f with { Duration = td + pre + post } : f;
+                break;
+            }
+            case "loop":                                            // 'size' frames from 'start' repeat 'loop' more times; -1 repeats forever
+                f = before.Duration is { } ld && before.Fps is { } lf && D("loop") >= 0 && D("size") >= 0
+                    ? f with { Duration = ld + D("loop") * Math.Min(D("size"), ld * lf) / lf } : f;
+                break;
+            case "aloop":
+                f = before.Duration is { } ad && before.SampleRate is { } ar && D("loop") >= 0 && D("size") >= 0
+                    ? f with { Duration = ad + D("loop") * Math.Min(D("size"), ad * ar) / ar } : f;
+                break;
+            case "apad":                                            // whole_dur makes the audio at least that long; pad_dur adds that much silence
+                f = before.Duration is { } pd
+                    ? f with { Duration = D("whole_dur") > 0 ? Math.Max(pd, D("whole_dur")) : pd + Math.Max(0, D("pad_dur")) } : f;
                 break;
             case "minterpolate" or "zoompan":
                 var text = T("fps");

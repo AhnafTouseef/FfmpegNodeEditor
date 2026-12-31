@@ -11,6 +11,14 @@ namespace NodeEditor.Core.Nodes;
 /// <paramref name="UnitSetting"/> = "time" the markers set <paramref name="TimeStart"/> and <paramref name="TimeEnd"/> (seconds along the bar);
 /// in "normalized" they set <paramref name="FractionStart"/> and <paramref name="FractionEnd"/> (0 to 1). In any other mode no ramp is shown.
 /// </summary>
+/// <summary>
+/// Tells a node to draw a picture of what is plugged in with a draggable rectangle above its other settings. The four settings named
+/// hold the rectangle (left, top, width, height in pixels of that picture): the rectangle only edits them, so saved files, sockets and the command
+/// keep working as before. <see cref="Kind"/> says what the rectangle means: <c>crop</c> (the kept part), <c>cover</c> (a part that is hidden or
+/// blurred), <c>box</c> (a box drawn on the picture) or <c>pad</c> (a canvas around the picture that may reach past its edges).
+/// </summary>
+public sealed record RegionDef(string Kind, string X, string Y, string Width, string Height);
+
 public sealed record RampDef(string UnitSetting, string TimeStart, string TimeEnd, string? TimeDuration, string FractionStart, string FractionEnd);
 
 /// <summary>What an inspector node shows inside itself: a heading and up to eight lines.</summary>
@@ -613,6 +621,8 @@ public sealed class NodeDef : NodeDefinition
     public bool Bridge { get; init; }
     /// <summary>When set, the node shows a ramp slider (two markers on a bar) that edits the settings it names, above its other settings.</summary>
     public RampDef? Ramp { get; init; }
+    /// <summary>Shows a picture with a rectangle for four number settings.</summary>
+    public RegionDef? Region { get; init; }
     public NodeHelp? HelpText { get; init; }
 
     public override NodeHelp? Help => HelpText;

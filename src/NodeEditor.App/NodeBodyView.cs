@@ -45,8 +45,8 @@ public sealed class NodeBodyView : Border
     public void Sync()
     {
         string Key(SettingViewModel s) => (s.IsDriven ? s.Id + "=" + s.DrivenText : s.Id) + (s.ChoiceKey.Length > 0 ? "?" + s.ChoiceKey : "");     // a field fed by a socket shows what arrives
-        var signature = _node.HasRoller + "|" + string.Join(",", _node.PrimarySettings.Select(Key)) + "|" + string.Join(",", _node.AdvancedSettings.Select(Key)) + "|" + _node.AdvancedOpen + "|" + _node.RampMode + "|" + _node.RampWave + "|" + ResultKey();
-        if (signature == _signature) { _ramp?.Refresh(); RefreshRoller(); return; }
+        var signature = _node.HasRoller + "|" + string.Join(",", _node.PrimarySettings.Select(Key)) + "|" + string.Join(",", _node.AdvancedSettings.Select(Key)) + "|" + _node.AdvancedOpen + "|" + _node.RampMode + "|" + _node.RampWave + "|" + _node.Region?.Kind + "|" + _node.HasRegion + "|" + _node.Graph + "|" + ResultKey();
+        if (signature == _signature) { _ramp?.Refresh(); RefreshRoller(); _region?.Refresh(); _curve?.Refresh(); _eq?.Refresh(); _channels?.Refresh(); return; }
         _signature = signature;
         Detach();
         Child = Build();
@@ -55,7 +55,7 @@ public sealed class NodeBodyView : Border
     public void Detach()
     {
         foreach (var undo in _cleanup) undo();
-        _cleanup.Clear(); _editors.Clear(); _ramp = null; _roller = null;
+        _cleanup.Clear(); _editors.Clear(); _ramp = null; _roller = null; _region = null; _curve = null; _eq = null; _channels = null;
     }
 
     private TimeRoller? _roller;
@@ -105,6 +105,15 @@ public sealed class NodeBodyView : Border
     }
 
     private RampControl? _ramp;
+    private RegionPicker? _region;
+    private CurveGraph? _curve;
+    private EqGraph? _eq;
+    private ChannelGrid? _channels;
+    public CurveGraph? Curve => _curve;
+    public EqGraph? Eq => _eq;
+    public ChannelGrid? Channels => _channels;
+    /// <summary>The picture with a rectangle on it (Crop, Delogo, Drawbox, Pad; null on other nodes).</summary>
+    public RegionPicker? Region => _region;
     public RampControl? Ramp => _ramp;
 
     private string ResultKey() => !_node.HasResult ? "" : _node.Analysis is { } a ? a.Phase + a.Title + string.Join("\n", a.Lines.Take(NodeLayout.MaxResultLines)) : "none";
@@ -143,6 +152,17 @@ public sealed class NodeBodyView : Border
     {
         var stack = new StackPanel { Orientation = Orientation.Vertical };
         if (_node.HasRamp) { _ramp = new RampControl(_node, _vm); stack.Children.Add(_ramp); }
+        if (_node.HasRegion) { _region = new RegionPicker(_node, _vm, large: false) { Margin = new Thickness(FieldMargin - 4, 2, 6, 4) }; stack.Children.Add(_region); }
+        if (_node.HasGraph)
+        {
+            var margin = new Thickness(FieldMargin - 4, 2, 6, 4);
+            switch (_node.Graph)
+            {
+                case GraphKind.Curve: _curve = new CurveGraph(_node, _vm, large: false) { Margin = margin }; stack.Children.Add(_curve); break;
+                case GraphKind.Eq: _eq = new EqGraph(_node, _vm, large: false) { Margin = margin }; stack.Children.Add(_eq); break;
+                default: _channels = new ChannelGrid(_node, _vm, large: false) { Margin = margin }; stack.Children.Add(_channels); break;
+            }
+        }
         if (_node.HasRoller) { _roller = BuildRoller(); stack.Children.Add(_roller); }
         foreach (var s in _node.PrimarySettings) stack.Children.Add(Row(s));
 

@@ -55,6 +55,56 @@ public sealed partial class MainWindow : Window
         _vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.Execution)) HookExecution(); };
     }
 
+    private CanvasViewModel? _rampCanvas;
+    private TrimEditorWindow? _trimEditor;
+
+    /// <summary>The big Trim editor (modal, because it edits the node as one step).</summary>
+    public Task? OpenTrimEditor(NodeViewModel node)
+    {
+        if (_trimEditor is not null) { _trimEditor.Activate(); return null; }
+        var editor = new TrimEditorWindow(_vm.Canvas, node, _vm.LiveWaveforms, _vm.Settings.TimecodeStyle);
+        _trimEditor = editor;
+        editor.Closed += (_, _) => _trimEditor = null;
+        return editor.ShowDialog(this);
+    }
+
+    public TrimEditorWindow? TrimEditor => _trimEditor;
+
+    private void OnRampEditorRequested(NodeViewModel node) => Dispatcher.UIThread.Post(() => OpenTrimEditor(node));
+
+    private GraphEditorWindow? _graphEditor;
+
+    /// <summary>The big editor for a node's curve, frequency band or channel grid (modal, one undo step).</summary>
+    public Task? OpenGraphEditor(NodeViewModel node)
+    {
+        if (_graphEditor is not null) { _graphEditor.Activate(); return null; }
+        if (node.Graph is null) return null;
+        var editor = new GraphEditorWindow(_vm.Canvas, node, _vm.LiveFrames, _vm.Settings.GraphOnLeft);
+        _graphEditor = editor;
+        editor.Closed += (_, _) => _graphEditor = null;
+        return editor.ShowDialog(this);
+    }
+
+    public GraphEditorWindow? GraphEditor => _graphEditor;
+
+    private void OnGraphEditorRequested(NodeViewModel node) => Dispatcher.UIThread.Post(() => OpenGraphEditor(node));
+
+    private RegionEditorWindow? _regionEditor;
+
+    /// <summary>The big rectangle editor (modal, one undo step).</summary>
+    public Task? OpenRegionEditor(NodeViewModel node)
+    {
+        if (_regionEditor is not null) { _regionEditor.Activate(); return null; }
+        var editor = new RegionEditorWindow(_vm.Canvas, node, _vm.LiveFrames);
+        _regionEditor = editor;
+        editor.Closed += (_, _) => _regionEditor = null;
+        return editor.ShowDialog(this);
+    }
+
+    public RegionEditorWindow? RegionEditor => _regionEditor;
+
+    private void OnRegionEditorRequested(NodeViewModel node) => Dispatcher.UIThread.Post(() => OpenRegionEditor(node));
+
     private ExecutionViewModel? _hookedExecution;
     private NodeControlsLayer? _nodeControls;
     private CanvasOverlay? _canvasOverlay;
@@ -70,6 +120,10 @@ public sealed partial class MainWindow : Window
         if (_canvasOverlay is not null) host.Children.Remove(_canvasOverlay);
         var at = host.Children.IndexOf(canvas) + 1;
         _nodeControls = new NodeControlsLayer(canvas, _vm.Canvas, s => _ = BrowseAsync(s));
+        if (_rampCanvas is not null) _rampCanvas.RampEditorRequested -= OnRampEditorRequested;
+        _rampCanvas = _vm.Canvas; _rampCanvas.RampEditorRequested += OnRampEditorRequested;
+        _rampCanvas.GraphEditorRequested -= OnGraphEditorRequested; _rampCanvas.GraphEditorRequested += OnGraphEditorRequested;
+        _rampCanvas.RegionEditorRequested -= OnRegionEditorRequested; _rampCanvas.RegionEditorRequested += OnRegionEditorRequested;
         _canvasOverlay = new CanvasOverlay(canvas);
         host.Children.Insert(at, _nodeControls);
         host.Children.Insert(at + 1, _canvasOverlay);

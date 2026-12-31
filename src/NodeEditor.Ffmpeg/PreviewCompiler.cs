@@ -95,6 +95,21 @@ public sealed class LiveGraph
         return args;
     }
 
+    /// <summary>FFmpeg arguments that write the single picture at <paramref name="position"/> seconds into the part as a PNG on standard output. Needs <see cref="Video"/>.</summary>
+    public IReadOnlyList<string> FrameArguments(double position)
+    {
+        if (Video is null) throw new InvalidOperationException("There is no picture in this graph.");
+        var filters = FilterGraphPruner.Prune(Filters.ToList(), new[] { Video.AsMapArgument });
+        var args = new List<string> { "-hide_banner", "-nostdin", "-nostats", "-loglevel", "error" };
+        args.AddRange(InputArguments);
+        if (filters.Count > 0) { args.Add("-filter_complex"); args.Add(string.Join(';', filters)); }
+        args.AddRange(new[] { "-map", Video.AsMapArgument, "-an", "-sn", "-dn" });
+        var from = RangeStart + Math.Max(0, position);
+        if (from > 0) { args.Add("-ss"); args.Add(from.ToString("0.###", CultureInfo.InvariantCulture)); }
+        args.AddRange(new[] { "-frames:v", "1", "-c:v", "png", "-f", "image2pipe", "pipe:1" });
+        return args;
+    }
+
     /// <summary>FFmpeg arguments that decode only the sound to quiet 8 kHz mono samples on standard output (for drawing a waveform). Needs <see cref="Audio"/>.</summary>
     public IReadOnlyList<string> WaveformArguments()
     {

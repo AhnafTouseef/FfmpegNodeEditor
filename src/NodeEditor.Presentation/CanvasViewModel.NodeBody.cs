@@ -30,7 +30,14 @@ public sealed partial class CanvasViewModel
         }
         else rampMode = null;
         var rampWave = rampMode is not null && reader.OptionalString("target") is not "video";      // frames have no sound to draw
-        var rampChanged = rampMode != vm.RampMode || rampWave != vm.RampWave;
+        var region = RegionIdsOf(vm);
+        var regionChanged = region != vm.Region;
+        vm.Region = region;
+        var graph = GraphKindOf(vm);
+        var graphChanged = graph != vm.Graph;
+        vm.Graph = graph;
+        if (regionChanged && region is null && graph is null) { vm.SetFrame(null); vm.SetOutFrame(null); }
+        var rampChanged = rampMode != vm.RampMode || rampWave != vm.RampWave || regionChanged || graphChanged;
         vm.RampMode = rampMode;
         vm.RampWave = rampWave;
         var driven = Workflow.IncomingTo(vm.Id).Any() ? Core.Values.ValueGraph.DrivenSettings(Workflow, _catalog, vm.Node) : null;

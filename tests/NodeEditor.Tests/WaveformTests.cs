@@ -41,11 +41,11 @@ public class WaveformTests
     {
         var data = Pcm((Waveform.SampleRate, 16384), (Waveform.SampleRate, 0), (Waveform.SampleRate / 2, 32767));
         var w = Waveform.FromPcm(new MemoryStream(data));
-        Assert.Equal(125, w.Peaks.Length);
+        Assert.Equal((int)(2.5 * Waveform.PeaksPerSecond), w.Peaks.Length);
         Assert.Equal(2.5, w.Seconds, 3);
         Assert.InRange(w.Peaks[10], 0.49f, 0.51f);
-        Assert.Equal(0f, w.Peaks[60]);
-        Assert.InRange(w.Peaks[110], 0.99f, 1f);
+        Assert.Equal(0f, w.Peaks[(int)(1.5 * Waveform.PeaksPerSecond)]);
+        Assert.InRange(w.Peaks[(int)(2.25 * Waveform.PeaksPerSecond)], 0.99f, 1f);
         Assert.InRange(w.Loudest, 0.99f, 1f);
     }
 
@@ -56,6 +56,18 @@ public class WaveformTests
         var whole = Waveform.FromPcm(new MemoryStream(data));
         var odd = Waveform.FromPcm(new Trickle(data, 7));
         Assert.Equal(whole.Peaks, odd.Peaks);
+    }
+
+    [Fact]
+    public void Range_shows_any_part_of_the_sound_zoomed_in_or_out()
+    {
+        var w = new Waveform(new float[] { 0.1f, 0.9f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f, 0.7f });
+        double S(int peaks) => peaks / (double)Waveform.PeaksPerSecond;
+        Assert.Equal(new[] { 0.9f, 0.3f }, w.Range(2, 0, S(4)));                    // peaks 0-1 and 2-3 under two columns
+        Assert.Equal(new[] { 0.4f, 0.5f, 0.6f, 0.7f }, w.Range(4, S(4), S(8)));     // a window that starts later
+        Assert.Equal(new[] { 0f, 0f, 0.1f, 0.9f }, w.Range(4, -S(2), S(2)));        // before the start: silence
+        Assert.Equal(new[] { 0.7f, 0f }, w.Range(2, S(7), S(9)));                   // past the end: silence
+        Assert.All(w.Range(5, S(20), S(30)), v => Assert.Equal(0f, v));
     }
 
     [Fact]

@@ -154,7 +154,35 @@ public sealed class NodeViewModel : ObservableObject
     public bool HasRoller => !Collapsed && Definition is NodeDef { Roller: not null };
     public double RollerHeight => HasRoller ? NodeLayout.RollerRowHeight : 0;
     /// <summary>Whatever sits above the settings (the Trim ramp, the time rollers): the settings and their field sockets start below it.</summary>
-    public double TopWidgetHeight => RampHeight + RollerHeight;
+    public double TopWidgetHeight => RampHeight + RollerHeight + RegionHeight + GraphHeight;
+
+    /// <summary>The settings that hold the rectangle while the node shows a picture to drag it on (Crop, Delogo, Drawbox, Pad); otherwise null.</summary>
+    public RegionIds? Region { get; internal set; }
+    public bool HasRegion => !Collapsed && Region is not null;
+    public double RegionHeight => HasRegion ? NodeLayout.RegionRowHeight : 0;
+    /// <summary>Which graph (tone curves, frequency band, channel grid) the node shows for the filter it has selected; null when none.</summary>
+    public GraphKind? Graph { get; internal set; }
+    public bool HasGraph => !Collapsed && Graph is not null;
+    public double GraphHeight => !HasGraph ? 0 : Graph switch { GraphKind.Curve => NodeLayout.CurveRowHeight, GraphKind.Eq => NodeLayout.EqRowHeight, _ => NodeLayout.MatrixRowHeight };
+    /// <summary>The picture the node produces, at the same time as <see cref="Frame"/> (only while a big editor with a live preview is open).</summary>
+    public FrameState? OutFrame { get; private set; }
+    internal void SetOutFrame(FrameState? state)
+    {
+        if (Equals(OutFrame, state)) return;
+        OutFrame = state;
+        Raise(nameof(OutFrame));
+    }
+    /// <summary>The picture of what is plugged into the node, at the time chosen for it (or why there is none).</summary>
+    public FrameState? Frame { get; private set; }
+    /// <summary>The time, in seconds into what is plugged in, whose picture the node shows. Not saved.</summary>
+    public double RegionTime { get; internal set; }
+
+    internal void SetFrame(FrameState? state)
+    {
+        if (Equals(Frame, state)) return;
+        Frame = state;
+        Raise(nameof(Frame));
+    }
     public double RampHeight => HasRamp ? NodeLayout.RampRowHeight + (RampWave ? NodeLayout.RampWaveExtra : 0) : 0;
 
     /// <summary>True while the ramp is taller because it draws the sound's waveform (Trim of a clip or of audio samples).</summary>

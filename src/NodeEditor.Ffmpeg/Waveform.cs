@@ -4,13 +4,13 @@ using System.Globalization;
 namespace NodeEditor.Ffmpeg;
 
 /// <summary>
-/// The loudness of a sound over time, small enough to draw: the highest level in each 20 milliseconds (0 = silence, 1 = the loudest possible).
+/// The loudness of a sound over time, small enough to draw: the highest level in each 5 milliseconds (0 = silence, 1 = the loudest possible).
 /// It is read by decoding the sound to a quiet 8 kHz mono stream and keeping the peaks, so it is quick even for long files.
 /// </summary>
 public sealed class Waveform
 {
     public const int SampleRate = 8000;
-    public const int PeaksPerSecond = 50;
+    public const int PeaksPerSecond = 200;
     private const int BlockSamples = SampleRate / PeaksPerSecond;
 
     public Waveform(float[] peaks) { Peaks = peaks; }
@@ -63,6 +63,26 @@ public sealed class Waveform
             if (from >= Peaks.Length) break;
             var top = 0f;
             for (var i = from; i < Math.Min(to, Peaks.Length); i++) if (Peaks[i] > top) top = Peaks[i];
+            result[c] = top;
+        }
+        return result;
+    }
+
+    /// <summary>The peaks for a picture <paramref name="columns"/> wide that shows the part of the sound from <paramref name="from"/> to <paramref name="to"/> seconds (zoomed in or out): the highest peak under each column.</summary>
+    public float[] Range(int columns, double from, double to)
+    {
+        var result = new float[Math.Max(1, columns)];
+        if (Peaks.Length == 0 || to <= from) return result;
+        var perColumn = (to - from) * PeaksPerSecond / result.Length;
+        var first = from * PeaksPerSecond;
+        for (var c = 0; c < result.Length; c++)
+        {
+            var a = (int)Math.Floor(first + c * perColumn);
+            var b = Math.Max(a + 1, (int)Math.Ceiling(first + (c + 1) * perColumn));
+            if (b <= 0) continue;
+            if (a >= Peaks.Length) break;
+            var top = 0f;
+            for (var i = Math.Max(0, a); i < Math.Min(b, Peaks.Length); i++) if (Peaks[i] > top) top = Peaks[i];
             result[c] = top;
         }
         return result;

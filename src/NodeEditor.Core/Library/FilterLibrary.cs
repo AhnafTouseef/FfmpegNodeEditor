@@ -29,9 +29,21 @@ public sealed record FilterOption(
     private static string Fmt(double? v) => v is null ? "no limit" : v.Value.ToString("0.######", CultureInfo.InvariantCulture);
 }
 
+/// <summary>The option keys of a filter whose four numbers are a rectangle on the picture (see <see cref="NodeEditor.Core.Nodes.RegionDef"/>).</summary>
+/// <summary>The option keys of a filter whose tone curves are drawn and dragged on a graph (Curves).</summary>
+public sealed record FilterCurve(string Master, string Red, string Green, string Blue, string Preset, string Interp);
+
+/// <summary>The option keys of a filter whose bands are dragged on a frequency graph (the equalizers and tone filters). Kind is peak, lowshelf, highshelf, highpass, lowpass, bandpass or bandreject.</summary>
+public sealed record FilterEq(string Kind, string Frequency, string Width, string WidthType, string Gain);
+
+/// <summary>The option key of a filter whose text is a grid of channel mixes (Pan) or a list of channel numbers (Channel Map).</summary>
+public sealed record FilterMatrix(string Kind, string Text, string Layout);
+
+public sealed record FilterRegion(string Kind, string X, string Y, string Width, string Height);
+
 public sealed record FilterSpec(
     string Name, string Family, string Title, string Quick, string What, string Why, string When, string? Tip, string Effect,
-    IReadOnlyList<string> Keywords, bool Timeline, string FfDescription, IReadOnlyList<FilterOption> Options)
+    IReadOnlyList<string> Keywords, bool Timeline, string FfDescription, IReadOnlyList<FilterOption> Options, FilterRegion? Region = null, FilterCurve? Curve = null, FilterEq? Eq = null, FilterMatrix? Matrix = null)
 {
     public string SettingId(FilterOption o) => o.SettingId(Name);
     public string ActiveFromId => FilterLibrary.SettingId(Name, "activeFrom");
@@ -96,7 +108,11 @@ public static class FilterLibrary
     private static FilterSpec ReadFilter(JsonElement f) => new(
         S(f, "name"), S(f, "family"), S(f, "title"), S(f, "quick"), S(f, "what"), S(f, "why"), S(f, "when"), SN(f, "tip"), S(f, "effect"),
         Strings(f, "keywords"), f.TryGetProperty("timeline", out var t) && t.ValueKind == JsonValueKind.True, S(f, "ffDescription"),
-        f.GetProperty("options").EnumerateArray().Select(ReadOption).ToList());
+        f.GetProperty("options").EnumerateArray().Select(ReadOption).ToList(),
+        f.TryGetProperty("region", out var r) && r.ValueKind == JsonValueKind.Object ? new FilterRegion(S(r, "kind"), S(r, "x"), S(r, "y"), S(r, "width"), S(r, "height")) : null,
+        f.TryGetProperty("curve", out var cv) && cv.ValueKind == JsonValueKind.Object ? new FilterCurve(S(cv, "master"), S(cv, "red"), S(cv, "green"), S(cv, "blue"), S(cv, "preset"), S(cv, "interp")) : null,
+        f.TryGetProperty("eq", out var eq) && eq.ValueKind == JsonValueKind.Object ? new FilterEq(S(eq, "kind"), S(eq, "frequency"), S(eq, "width"), S(eq, "widthType"), S(eq, "gain")) : null,
+        f.TryGetProperty("matrix", out var mx) && mx.ValueKind == JsonValueKind.Object ? new FilterMatrix(S(mx, "kind"), S(mx, "text"), S(mx, "layout")) : null);
 
     private static FilterOption ReadOption(JsonElement o)
     {

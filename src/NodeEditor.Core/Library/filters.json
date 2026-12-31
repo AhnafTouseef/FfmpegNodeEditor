@@ -635,7 +635,15 @@
      "ffDefault": "natural",
      "default": "natural"
     }
-   ]
+   ],
+   "curve": {
+    "master": "master",
+    "red": "red",
+    "green": "green",
+    "blue": "blue",
+    "preset": "preset",
+    "interp": "interp"
+   }
   },
   {
    "name": "colorlevels",
@@ -4292,7 +4300,14 @@
      "ffDefault": "0/1",
      "default": "0/1"
     }
-   ]
+   ],
+   "region": {
+    "kind": "pad",
+    "x": "x",
+    "y": "y",
+    "width": "width",
+    "height": "height"
+   }
   },
   {
    "name": "perspective",
@@ -5486,7 +5501,14 @@
      "ffDefault": false,
      "default": false
     }
-   ]
+   ],
+   "region": {
+    "kind": "cover",
+    "x": "x",
+    "y": "y",
+    "width": "w",
+    "height": "h"
+   }
   },
   {
    "name": "vignette",
@@ -6303,7 +6325,14 @@
      "ffDefault": false,
      "default": false
     }
-   ]
+   ],
+   "region": {
+    "kind": "box",
+    "x": "x",
+    "y": "y",
+    "width": "width",
+    "height": "height"
+   }
   },
   {
    "name": "drawgrid",
@@ -10490,7 +10519,14 @@
      "ffDefault": 0,
      "default": 0
     }
-   ]
+   ],
+   "eq": {
+    "kind": "peak",
+    "frequency": "frequency",
+    "width": "width",
+    "widthType": "width_type",
+    "gain": "gain"
+   }
   },
   {
    "name": "bass",
@@ -10762,7 +10798,14 @@
      "ffDefault": 0,
      "default": 0
     }
-   ]
+   ],
+   "eq": {
+    "kind": "lowshelf",
+    "frequency": "frequency",
+    "width": "width",
+    "widthType": "width_type",
+    "gain": "gain"
+   }
   },
   {
    "name": "treble",
@@ -11035,7 +11078,14 @@
      "ffDefault": 0,
      "default": 0
     }
-   ]
+   ],
+   "eq": {
+    "kind": "highshelf",
+    "frequency": "frequency",
+    "width": "width",
+    "widthType": "width_type",
+    "gain": "gain"
+   }
   },
   {
    "name": "highpass",
@@ -11295,7 +11345,14 @@
      "ffDefault": 0,
      "default": 0
     }
-   ]
+   ],
+   "eq": {
+    "kind": "highpass",
+    "frequency": "frequency",
+    "width": "width",
+    "widthType": "width_type",
+    "gain": ""
+   }
   },
   {
    "name": "lowpass",
@@ -11554,7 +11611,14 @@
      "ffDefault": 0,
      "default": 0
     }
-   ]
+   ],
+   "eq": {
+    "kind": "lowpass",
+    "frequency": "frequency",
+    "width": "width",
+    "widthType": "width_type",
+    "gain": ""
+   }
   },
   {
    "name": "bandpass",
@@ -11810,7 +11874,14 @@
      "ffDefault": 0,
      "default": 0
     }
-   ]
+   ],
+   "eq": {
+    "kind": "bandpass",
+    "frequency": "frequency",
+    "width": "width",
+    "widthType": "width_type",
+    "gain": ""
+   }
   },
   {
    "name": "bandreject",
@@ -12057,7 +12128,14 @@
      "ffDefault": 0,
      "default": 0
     }
-   ]
+   ],
+   "eq": {
+    "kind": "bandreject",
+    "frequency": "frequency",
+    "width": "width",
+    "widthType": "width_type",
+    "gain": ""
+   }
   },
   {
    "name": "allpass",
@@ -12299,7 +12377,14 @@
      "ffDefault": "auto",
      "default": "auto"
     }
-   ]
+   ],
+   "eq": {
+    "kind": "allpass",
+    "frequency": "frequency",
+    "width": "width",
+    "widthType": "width_type",
+    "gain": ""
+   }
   },
   {
    "name": "lowshelf",
@@ -12570,7 +12655,14 @@
      "ffDefault": 0,
      "default": 0
     }
-   ]
+   ],
+   "eq": {
+    "kind": "lowshelf",
+    "frequency": "frequency",
+    "width": "width",
+    "widthType": "width_type",
+    "gain": "gain"
+   }
   },
   {
    "name": "highshelf",
@@ -12842,7 +12934,14 @@
      "ffDefault": 0,
      "default": 0
     }
-   ]
+   ],
+   "eq": {
+    "kind": "highshelf",
+    "frequency": "frequency",
+    "width": "width",
+    "widthType": "width_type",
+    "gain": "gain"
+   }
   },
   {
    "name": "aecho",
@@ -16766,7 +16865,12 @@
      "ffDefault": "",
      "default": "stereo|c0=c0|c1=c1"
     }
-   ]
+   ],
+   "matrix": {
+    "kind": "pan",
+    "text": "args",
+    "layout": ""
+   }
   },
   {
    "name": "channelmap",
@@ -16809,7 +16913,12 @@
      "ffDefault": "",
      "default": "stereo"
     }
-   ]
+   ],
+   "matrix": {
+    "kind": "map",
+    "text": "map",
+    "layout": "channel_layout"
+   }
   },
   {
    "name": "aformat",

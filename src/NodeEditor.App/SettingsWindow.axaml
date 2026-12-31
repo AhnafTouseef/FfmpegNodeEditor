@@ -62,6 +62,14 @@
       </Border>
       <Border Classes="section">
         <StackPanel Spacing="8">
+      <TextBlock Text="Big editors" FontWeight="SemiBold" FontSize="16" />
+      <CheckBox Name="GraphOnLeftBox" Content="Put the graph on the left and the picture on the right" IsChecked="{Binding GraphOnLeft, Mode=TwoWay}" />
+      <TextBlock TextWrapping="Wrap" Opacity="0.7" Text="The Curves editor shows your picture with the curve applied beside the curve. Off (default): picture on the left, curve on the right, where a right-handed mouse hand is. On: the other way round. The next editor you open uses it." />
+
+        </StackPanel>
+      </Border>
+      <Border Classes="section">
+        <StackPanel Spacing="8">
       <TextBlock Text="Time" FontWeight="SemiBold" FontSize="16" />
       <CheckBox Name="TimecodeFramesBox" Content="Timecodes with frames (HH:MM:SS:FF)" IsChecked="{Binding TimecodeWithFrames, Mode=TwoWay}" />
       <TextBlock TextWrapping="Wrap" Opacity="0.7" Text="The player shows and copies times as hours:minutes:seconds:frames instead of hours:minutes:seconds.milliseconds. Every time field accepts both: frames are read at the frame rate of the clip (Trim) or of the node (Time Convert, Timecode Math)." />

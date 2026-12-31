@@ -18,6 +18,8 @@ public sealed class AppSettings
     public bool ShowGridLines { get; set; }
     /// <summary>Whether the command you copy in Studio mode starts with the full path of the chosen ffmpeg (on) or just "ffmpeg" (off, the default).</summary>
     public bool FullPathInCommands { get; set; }
+    /// <summary>In the big editors that show a picture next to a graph (Curves), the graph is on the left and the picture on the right. Off (default): picture left, graph right, under the right hand.</summary>
+    public bool GraphOnLeft { get; set; }
     public bool AlignGuides { get; set; } = true;
     /// <summary>Whether the properties panel on the right is shown (N toggles it).</summary>
     public bool ShowSidebar { get; set; } = true;

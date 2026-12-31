@@ -35,7 +35,7 @@ public static class ExtendedCompilers
             if (w <= 0 || h <= 0) throw c.Fail("The crop width and height must be larger than 0.");
             if (f.Width is { } pw && f.Height is { } ph && (x < 0 || y < 0 || x + w > pw || y + h > ph))
                 throw c.Fail($"The crop area ({w}\u00d7{h} starting at {x},{y}) does not fit inside the picture ({pw}\u00d7{ph}).",
-                    "Make the width and height smaller, or move the crop's left and top edges.");
+                    "Drag the rectangle on the node's picture, or make the width and height smaller. (A new Crop starts at 1280\u00d7720, which is only the whole picture on a 1280\u00d7720 video.)");
             return ($"crop={w}:{h}:{x}:{y}", f with { Width = w, Height = h });
         });
         Vfx(r, VideoTransform, (c, f) => c.Settings.String("mode") switch
@@ -207,7 +207,7 @@ public static class ExtendedCompilers
         if (frames is null && samples is null) throw c.Fail("Nothing is connected to this node.", "Connect video frames, audio samples or both.");
         var vf = frames?.Format; var af = samples?.Format;
         var format = new ClipFormat(vf?.Width, vf?.Height, vf?.Fps, vf?.FpsText, vf?.SampleAspectRatio ?? (frames is null ? null : "1:1"),
-            af?.SampleRate, af?.Channels, vf?.Duration ?? af?.Duration);
+            af?.SampleRate, af?.Channels, vf?.Duration is { } vd && af?.Duration is { } ad ? Math.Max(vd, ad) : vf?.Duration ?? af?.Duration);   // the file lasts as long as its longest stream
         c.SetOutput("clip", new ClipValue(frames?.Ref, samples?.Ref, format));
     }
 

@@ -522,6 +522,12 @@ public static class ExtendedNodes
         KeywordList = keys, InputPorts = new[] { FramesIn() }, OutputPorts = new[] { FramesOut() }, SettingList = settings, HelpText = help,
     };
 
+    /// <summary>A picture effect whose four numbers are a rectangle: the node shows the picture with that rectangle to drag.</summary>
+    private static NodeDef FxRegion(RegionDef region, string id, string name, NodeCategory cat, string[] keys, NodeHelp help, params SettingDefinition[] settings) => new(id, name, cat)
+    {
+        KeywordList = keys, InputPorts = new[] { FramesIn() }, OutputPorts = new[] { FramesOut() }, SettingList = settings, HelpText = help, Region = region,
+    };
+
     private static NodeDef AFx(string id, string name, string[] keys, NodeHelp help, params SettingDefinition[] settings) => new(id, name, NodeCategory.AudioProcessing)
     {
         KeywordList = keys, InputPorts = new[] { SamplesIn() }, OutputPorts = new[] { SamplesOut() }, SettingList = settings, HelpText = help,
@@ -529,7 +535,7 @@ public static class ExtendedNodes
 
     private static void RegisterVideo(NodeCatalog c)
     {
-        c.Register(Fx(ExtendedNodeIds.VideoCrop, "Crop", NodeCategory.VideoProcessing, new[] { "cut out", "region", "trim picture", "remove borders", "zoom" },
+        c.Register(FxRegion(new RegionDef("crop", "x", "y", "width", "height"), ExtendedNodeIds.VideoCrop, "Crop", NodeCategory.VideoProcessing, new[] { "cut out", "region", "trim picture", "remove borders", "zoom" },
             new NodeHelp("Keeps only a rectangular part of the picture.",
                 "The area starting at X, Y with the given width and height is kept; everything else is cut away. The frame becomes that size.",
                 "Removes black bars, focuses on a subject, or turns a wide shot into a vertical one.",

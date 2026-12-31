@@ -63,6 +63,11 @@ public static class NodeLayout
     public const double RampRowHeight = 54;
     /// <summary>The height of the roller time picker (Make Time Code): the timestamp field, the four rollers and their labels.</summary>
     public const double RollerRowHeight = 150;
+    /// <summary>The height of the picture with a draggable rectangle (Crop, Delogo, Drawbox, Pad).</summary>
+    public const double RegionRowHeight = 176;
+    public const double CurveRowHeight = 206;
+    public const double EqRowHeight = 168;
+    public const double MatrixRowHeight = 150;
     /// <summary>How much taller the ramp row is when it draws a waveform.</summary>
     public const double RampWaveExtra = 36;
     /// <summary>The result box of an inspection node: a heading, then one row per line (at most <see cref="MaxResultLines"/>).</summary>

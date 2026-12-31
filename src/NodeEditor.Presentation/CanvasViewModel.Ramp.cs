@@ -19,8 +19,11 @@ public sealed partial class CanvasViewModel
 {
     private static readonly Lazy<CompilerRegistry> LengthRegistry = new(() => StandardCompilers.RegisterAll(new CompilerRegistry()));
 
-    /// <summary>How long (seconds) the thing plugged into the node's first connected input is, when that is known (Studio mode with the file inspected).</summary>
-    public double? InputLength(NodeViewModel node)
+    /// <summary>
+    /// What is known (size, frame rate, length, sample rate, channels) about the thing plugged into the node's first connected input, as the
+    /// graph would produce it at that point, after every node upstream has had its say. Null when nothing is plugged in or it cannot be told yet.
+    /// </summary>
+    public ClipFormat? InputFormat(NodeViewModel node)
     {
         if (node.Definition is null) return null;
         var link = Workflow.IncomingTo(node.Id).FirstOrDefault(c => node.Definition.GetInputs(_catalog.Settings(node.Node)).Any(p => p.Id == c.ToPort && !p.IsValue));
@@ -31,11 +34,13 @@ public sealed partial class CanvasViewModel
             var session = new CompileSession(Workflow, _catalog, LengthRegistry.Value, _media) { Scope = scope };
             var outputs = session.Evaluate(link.FromNode);
             if (!outputs.TryGetValue(link.FromPort, out var value)) return null;
-            var length = value switch { ClipValue c => c.Format.Duration, DecodedValue d => d.Format?.Duration, _ => null };
-            return length is > 0 ? length : null;
+            return value switch { ClipValue c => c.Format, DecodedValue d => d.Format, _ => null };
         }
         catch { return null; }
     }
+
+    /// <summary>How long (seconds) the thing plugged into the node's first connected input is, when that is known (Studio mode with the file inspected).</summary>
+    public double? InputLength(NodeViewModel node) => InputFormat(node)?.Duration is > 0 and var length ? length : null;
 
     /// <summary>The ids of the ramp's settings that arrive through a socket right now, and so cannot be dragged.</summary>
     private (bool Start, bool End) LockedMarkers(NodeViewModel node, RampDef ramp, string mode)
@@ -92,6 +97,11 @@ public sealed partial class CanvasViewModel
         Editor.SetSetting(node.Id, ramp.TimeEnd, end01 >= 0.9995 ? null : Seconds(end01 * length));
         if (ramp.TimeDuration is { } dur) Editor.SetSetting(node.Id, dur, null);     // an end and a duration would disagree
     }
+
+    /// <summary>Raised when a Trim node's ramp asks for the big editor (its expand icon or a double-click); the window opens it.</summary>
+    public event Action<NodeViewModel>? RampEditorRequested;
+
+    public void RequestRampEditor(NodeViewModel node) => RampEditorRequested?.Invoke(node);
 
     public IDisposable BeginRamp(NodeViewModel node) => Editor.BeginGroup("Trim range");
 

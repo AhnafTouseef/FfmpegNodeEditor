@@ -27,6 +27,8 @@ internal static class SliderWindowTests
         Dispatcher.UIThread.RunJobs();
     }
 
+    private static T Find<T>(Visual root, string name) where T : Control => root.GetVisualDescendants().OfType<T>().First(x => x.Name == name);
+
     private static void Shot(Window w, string path) { Render(); w.CaptureRenderedFrame()?.Save(path); }
 
     public static int RunAll(string shots)
@@ -145,6 +147,78 @@ internal static class SliderWindowTests
         Check(trim.Settings.First(s => s.Id == "end").Text == endSetting, "the End field in the node shows the same value");
         c.Undo(); Render();
         Check(string.IsNullOrEmpty(Convert.ToString(c.Workflow.Nodes.First(n => n.Id == trim.Id).Settings.GetValueOrDefault("end"))), "undo restores it");
+
+        // ---- the big editor
+        {
+            var iconAt = ramp!.TranslatePoint(new Point(ramp.ExpandIcon.Center.X, ramp.ExpandIcon.Center.Y), window)!.Value;
+            Check(ramp.CanOpenEditor, "the ramp offers the big editor when it knows the length");
+            window.MouseMove(iconAt); Render();
+            window.MouseDown(iconAt, MouseButton.Left); window.MouseUp(iconAt, MouseButton.Left);
+            for (var i = 0; i < 20 && window.TrimEditor is null; i++) Render();
+            var editor = window.TrimEditor;
+            Check(editor is not null, "the icon under the ramp opens the big editor");
+            if (editor is not null)
+            {
+                Render();
+                var model = editor.Model; var line = editor.Timeline;
+                Check(Math.Abs(model.Length - 10) < 0.01 && model.CanEdit, $"the editor knows the length ({model.Length:0.##} s)");
+                for (var i = 0; i < 300 && !(trim.Wave is { Phase: WavePhase.Ready }); i++) { Render(); Thread.Sleep(30); }
+                Render();
+                Check(trim.Wave is { Phase: WavePhase.Ready, Wave.Peaks.Length: > 1000 }, $"the editor has the waveform at 5 ms detail ({trim.Wave?.Wave?.Peaks.Length} peaks)");
+                Check(line.Bounds.Width > 800 && line.Bounds.Height > 250, $"the timeline is big ({line.Bounds.Width:0} x {line.Bounds.Height:0})");
+                Shot(editor, Path.Combine(shots, "52-trim-editor.png"));
+                Point At(double t, double y = 120) => line.TranslatePoint(new Point(line.TimeToX(t), y), editor)!.Value;
+
+                // wheel zooms around the pointer
+                var span0 = line.ViewSpan;
+                editor.MouseWheel(At(5), new Vector(0, 3)); Render();
+                Check(line.ViewSpan < span0 * 0.6, $"the wheel zooms in ({span0:0.##} s -> {line.ViewSpan:0.##} s)");
+                line.SetView(4, 2); Render();
+                Check(Math.Abs(line.ViewStart - 4) < 1e-6 && Math.Abs(line.ViewSpan - 2) < 1e-6, "the view can be set to a 2 s window");
+
+                // drag the end marker inside that window: it lands on the exact millisecond
+                var undo = c.Editor.UndoCount;
+                editor.MouseDown(At(5.5, 120), MouseButton.Left);                          // the end marker (10 s) is off-screen and nearer than the start: it is brought here
+                editor.MouseMove(At(5.123)); editor.MouseMove(At(5.123)); Render();
+                editor.MouseUp(At(5.123), MouseButton.Left); Render();
+                Check(Math.Abs(model.End - 5.123) < 0.002, $"pressing on the timeline puts the nearest marker there ({model.End:0.000} s)");
+                Check(Math.Abs(model.Start) < 1e-9, "the other marker stayed put");
+
+                // nudge and type
+                var endBefore = model.End;
+                editor.KeyPress(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, null); Render();
+                line.SelectedMarker = 1; editor.KeyPress(Key.Right, RawInputModifiers.Shift, PhysicalKey.ArrowRight, null); Render();
+                Check(model.End > endBefore + 0.005, $"the arrow keys nudge the selected marker ({endBefore:0.000} -> {model.End:0.000})");
+                var endBox = Find<TextBox>(editor, "EndBox");
+                endBox.Focus(); endBox.Text = "00:00:07.250"; Render();
+                editor.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null); Render();
+                Check(Math.Abs(model.End - 7.25) < 0.001, $"typing a time in the End box moves the marker ({model.End:0.000})");
+                Find<Button>(editor, "M0Plus10").Focus(); Render();
+                var startNow = model.Start;
+                var plus = Find<Button>(editor, "M0Plus10");
+                plus.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Render();
+                Check(model.Start > startNow + 0.005, $"the +10 button moves the start marker ({model.Start:0.000})");
+                Check(trim.Settings.First(x => x.Id == "end").Text.StartsWith("7.25"), "the node follows while the editor is open");
+
+                // Cancel puts everything back
+                var startSetting = Convert.ToString(c.Workflow.Nodes.First(n => n.Id == trim.Id).Settings.GetValueOrDefault("start"));
+                Find<Button>(editor, "CancelButton").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Render();
+                Check(window.TrimEditor is null, "Cancel closes the editor");
+                Check(c.Editor.UndoCount == undo && string.IsNullOrEmpty(Convert.ToString(c.Workflow.Nodes.First(n => n.Id == trim.Id).Settings.GetValueOrDefault("end"))),
+                    $"Cancel leaves the node exactly as it was ({c.Editor.UndoCount - undo} extra undo steps)");
+
+                // OK keeps it as ONE undo step
+                window.OpenTrimEditor(trim); Render();
+                var e2 = window.TrimEditor!;
+                var okDepth = c.Editor.UndoCount;
+                e2.Model.SetMarker(0, 1.5); e2.Model.SetMarker(1, 4.25); e2.Model.Nudge(1, 3);
+                Find<Button>(e2, "OkButton").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Render();
+                Check(window.TrimEditor is null && c.Editor.UndoCount == okDepth + 1, $"OK keeps the whole session as one undo step ({c.Editor.UndoCount - okDepth})");
+                Check(Math.Abs(double.Parse(Convert.ToString(c.Workflow.Nodes.First(n => n.Id == trim.Id).Settings["start"], System.Globalization.CultureInfo.InvariantCulture)!, System.Globalization.CultureInfo.InvariantCulture) - 1.5) < 0.002, "the start is where it was put");
+                c.Undo(); Render();
+                Check(string.IsNullOrEmpty(Convert.ToString(c.Workflow.Nodes.First(n => n.Id == trim.Id).Settings.GetValueOrDefault("end"))), "one undo takes the whole session back");
+            }
+        }
 
         // switch to the normalized method
         c.Editor.SetSetting(trim.Id, "unit", "normalized"); Render();

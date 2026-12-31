@@ -62,7 +62,7 @@ public sealed class RampControl : Control
         if (!ReferenceEquals(_wave, _node.Wave)) { _wave = _node.Wave; _columns = null; InvalidateVisual(); }
         ToolTip.SetTip(this, s is null ? null :
             s.Enabled && (s.StartLocked || s.EndLocked) ? (s.CanDrag ? "A marker shown in amber is fed by a socket and follows it; the other can be dragged." : "Both markers are fed by sockets and follow them. Disconnect a socket to drag its marker.")
-            : s.Enabled ? "Drag the two markers to choose the part to keep (Shift: slower, Ctrl: snap). The values can also be typed below."
+            : s.Enabled ? "Drag the two markers to choose the part to keep (Shift: slower, Ctrl: snap). The values can also be typed below. Double-click, or the icon at the bottom right, opens the big editor for frame-exact work."
                       : "This needs the length of what is plugged in, which is not known here. Type the times below, or use Normalized (0 to 1).");
     }
 
@@ -97,8 +97,23 @@ public sealed class RampControl : Control
         var y1 = BarTop + BarHeight + 8; var y2 = y1 + 14;
         Draw(ctx, s.StartText, Text, Pad, y1, TextAlignment.Left, w);
         Draw(ctx, s.EndText, Text, Pad, y1, TextAlignment.Right, w);
-        Draw(ctx, s.Summary, Dim, Pad, y2, TextAlignment.Center, w);
+        Draw(ctx, s.Summary, Dim, Pad + 22, y2, TextAlignment.Center, w - 44);
+        if (CanOpenEditor)
+        {
+            var r = ExpandIcon;                                           // the big editor, one click away (double-clicking the bar does the same)
+            var pen = new Pen(_hover == 2 ? Brushes.White : Dim, 1.4);
+            ctx.DrawLine(pen, new Point(r.Right - 1, r.Y + 1), new Point(r.Right - 6, r.Y + 1)); ctx.DrawLine(pen, new Point(r.Right - 1, r.Y + 1), new Point(r.Right - 1, r.Y + 6));
+            ctx.DrawLine(pen, new Point(r.Right - 1, r.Y + 1), new Point(r.Right - 8, r.Y + 8));
+            ctx.DrawLine(pen, new Point(r.X + 1, r.Bottom - 1), new Point(r.X + 6, r.Bottom - 1)); ctx.DrawLine(pen, new Point(r.X + 1, r.Bottom - 1), new Point(r.X + 1, r.Bottom - 6));
+            ctx.DrawLine(pen, new Point(r.X + 1, r.Bottom - 1), new Point(r.X + 8, r.Bottom - 8));
+        }
     }
+
+    /// <summary>The big editor needs the length of what is plugged in.</summary>
+    public bool CanOpenEditor => _state is { Enabled: true, Length: > 0 };
+
+    /// <summary>Where the expand icon is, under the bar at the right.</summary>
+    public Rect ExpandIcon => new(Bounds.Width - Pad - 14, BarTop + BarHeight + 8 + 15, 14, 14);
 
     /// <summary>Draws the sound's peaks inside the bar (mirrored around its middle): dim everywhere, bright inside the kept part. False when there is nothing to draw (a note is shown instead).</summary>
     private bool DrawWave(DrawingContext ctx, RampState s, Rect bar, double x0, double x1)
@@ -150,7 +165,14 @@ public sealed class RampControl : Control
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
-        if (_state is not { CanDrag: true } s || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        if (CanOpenEditor && (e.ClickCount == 2 || ExpandIcon.Inflate(3).Contains(e.GetPosition(this))))
+        {
+            e.Handled = true;
+            _vm.RequestRampEditor(_node);
+            return;
+        }
+        if (_state is not { CanDrag: true } s) return;
         var x = e.GetPosition(this).X;
         _active = NearestMarker(FractionAt(x));
         _length = s.Length ?? 0;
@@ -169,6 +191,9 @@ public sealed class RampControl : Control
         var x = e.GetPosition(this).X;
         if (_active < 0)
         {
+            var overIcon = CanOpenEditor && ExpandIcon.Inflate(3).Contains(e.GetPosition(this));
+            if (overIcon != (_hover == 2)) { _hover = overIcon ? 2 : -1; InvalidateVisual(); }
+            if (overIcon) return;
             if (_state is not { CanDrag: true } s) return;
             var near = !s.StartLocked && Math.Abs(x - MarkerX(0)) <= 8 ? 0 : !s.EndLocked && Math.Abs(x - MarkerX(1)) <= 8 ? 1 : -1;
             if (near != _hover) { _hover = near; InvalidateVisual(); }

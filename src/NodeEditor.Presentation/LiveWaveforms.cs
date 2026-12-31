@@ -44,7 +44,14 @@ public sealed class LiveWaveforms : IDisposable
     /// <summary>Raised on the UI thread when a node's waveform changed (tests wait on it).</summary>
     public event Action? Changed;
 
-    private IEnumerable<NodeViewModel> Wanted() => _canvas.Nodes.Where(n => n.HasRamp && n.RampWave);
+    private readonly HashSet<Guid> _pinned = new();
+
+    private IEnumerable<NodeViewModel> Wanted() => _canvas.Nodes.Where(n => (n.HasRamp && n.RampWave) || _pinned.Contains(n.Id));
+
+    /// <summary>Asks for a node's waveform even though its ramp is not showing one (the big Trim editor needs it). Release it with <see cref="Unpin"/>.</summary>
+    public void Pin(NodeViewModel node) { _pinned.Add(node.Id); Schedule(); }
+
+    public void Unpin(NodeViewModel node) { _pinned.Remove(node.Id); Schedule(); }
 
     /// <summary>Call after every change to the graph.</summary>
     public void Schedule()
@@ -64,7 +71,7 @@ public sealed class LiveWaveforms : IDisposable
 
     private void ClearOthers()
     {
-        foreach (var n in _canvas.Nodes.Where(n => n.Wave is not null && !(n.HasRamp && n.RampWave))) n.SetWave(null);
+        foreach (var n in _canvas.Nodes.Where(n => n.Wave is not null && !(n.HasRamp && n.RampWave) && !_pinned.Contains(n.Id))) n.SetWave(null);
     }
 
     /// <summary>Reads whatever is out of date now. Returns when everything has settled (or a newer change took over).</summary>

@@ -342,7 +342,10 @@ public static class StandardCompilers
                 if (end is { } e2) aParts.Add($"end={Num(e2 / fps)}");
                 audioArgs = string.Join(':', aParts);
             }
-            newDuration = null;
+            // the frame numbers give the length when the rate (and the full length, for an open end) are known
+            newDuration = clip.Format.Fps is { } rate && rate > 0 && (end is not null || clip.Format.Duration is not null)
+                ? Math.Max(0, ((end is { } last ? Math.Min(last, clip.Format.Duration is { } whole ? whole * rate : last) : clip.Format.Duration!.Value * rate) - start) / rate)
+                : null;
         }
         else
         {
